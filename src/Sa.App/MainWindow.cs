@@ -10,10 +10,10 @@ namespace Sa.App;
 
 /// <summary>
 /// 툴의 창 하나(docs/PLAN.md §4) — 머리(프로젝트의 이름 · 자리 · 탐색기에서 보기 · 새로 고침 · 다른 프로젝트 열기) · 탭(인물 · 그림 · 소리 · 점검) · 알림 줄.
-/// 단추의 이름은 하는 일이다(§8.4 F1) — 프로젝트를 고르는 것과 탐색기로 여는 것을 가른다. 재료를 넣고 바꾸는 일은 탐색기로 한다(이 판은 보기만 한다) —
-/// 탭마다 넣는 법과 그 폴더로 가는 길을 둔다(F3).
+/// 단추의 이름은 하는 일이다(§8.4 F1) — 프로젝트를 고르는 것과 탐색기로 여는 것을 가른다. 재료는 탭의 칸에 끌어 놓거나 「넣기…」로 넣고,
+/// 오른쪽 클릭 메뉴로 휴지통에 뺀다(N2 — <c>MainWindow.Intake.cs</c>). 탭마다 그 폴더로 가는 길도 둔다(F3).
 ///
-/// 화면은 <see cref="AssetLibrary"/>가 훑은 재료와 <see cref="AssetChecks"/>가 낸 점검을 그린다. 읽기만 한다 — 아무것도 고치지 않는다.
+/// 화면은 <see cref="AssetLibrary"/>가 훑은 재료와 <see cref="AssetChecks"/>가 낸 점검을 그린다. 쓰는 것은 인물 파일 · 요청 파일 · 넣은 재료 · 휴지통으로 보내기다(docs/PLAN.md §9.2).
 /// 폴더가 진실이다 — 창이 쥔 것은 마지막으로 훑은 모습뿐이고, 폴더가 바뀌면 통째로 다시 훑고 다시 짓는다.
 /// 대본과 맞대는 일(<see cref="IScriptQuery"/> — <c>st</c>를 부른다)은 뒤에서 돈다 — 창을 막지 않고, 답이 오면 점검을 다시 짓는다.
 /// 탭마다의 모양은 맡은 일별 partial에 둔다 — <c>MainWindow.Characters.cs</c> · <c>MainWindow.Pictures.cs</c> · <c>MainWindow.Sounds.cs</c> · <c>MainWindow.Check.cs</c>.
@@ -141,12 +141,15 @@ public sealed partial class MainWindow : Window
             return;
         }
 
+        _actionStatus = null;
         Load(project);
     }
 
-    /// <summary>지금 프로젝트의 폴더를 다시 훑는다.</summary>
-    internal void Reload()
+    /// <summary>지금 프로젝트의 폴더를 다시 훑는다. <paramref name="action"/>은 방금 한 일(넣기 · 빼기) — 알림 줄에 남는다.</summary>
+    internal void Reload(string? action = null)
     {
+        _actionStatus = action;
+
         // 기다리던 고침을 먼저 쓴다 — 바깥에서 바뀌었으면 쓰지 않고 다시 읽는다.
         FlushCharacterEdit();
 
@@ -196,7 +199,8 @@ public sealed partial class MainWindow : Window
         Rebuild();
 
         SetStatus(
-            _library.Problems.Count > 0 ? string.Join(" · ", _library.Problems)
+            _actionStatus is { } action ? action
+            : _library.Problems.Count > 0 ? string.Join(" · ", _library.Problems)
             : !_library.HasAssetsFolder ? $"이 프로젝트에는 {AssetProject.AssetsFolder}/ 폴더가 없다 — 재료를 넣으면 여기에 보인다"
             : $"읽었다 — 인물 {_library.Characters.Count} · 그림 {_library.PictureCount} · 소리 {_library.Sounds.Count} · 점검에 걸린 것 {_findings.Count}");
     }
@@ -242,6 +246,8 @@ public sealed partial class MainWindow : Window
         // 연 프로젝트가 있으면 「다른」 프로젝트다 — 없으면 그냥 연다.
         _open.Content = _library is null ? "프로젝트 열기…" : "다른 프로젝트 열기…";
         _places.Clear();
+        _dropZones.Clear();
+        _removables.Clear();
 
         if (_library is null)
         {
@@ -295,7 +301,9 @@ public sealed partial class MainWindow : Window
         shell.Children.Add(header);
         shell.Children.Add(statusBar);
         shell.Children.Add(_body);
-        return shell;
+
+        // 넣기 · 새 인물 · 빼기의 확인은 창 위에 덮는 한 장이다(MainWindow.Intake.cs).
+        return new Panel { Children = { shell, _sheet } };
     }
 
     private static Control BuildWelcome() => new StackPanel

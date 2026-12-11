@@ -14,7 +14,8 @@ internal sealed record CharacterDetailView(string Key, CharacterSheet Sheet, IRe
 
 // 인물 탭 — 왼쪽은 인물의 목록, 오른쪽은 고른 인물(값 · 플레이어에 세워 보기 · 옷마다의 표정).
 // 인물이 가운데다(docs/PLAN.md §2) — 초상 · 값이 인물에 매달려 보인다.
-// 그림을 넣고 바꾸는 일은 탐색기로 한다 — 머리의 안내와 인물 폴더로 가는 단추(§8.4 F3). 값은 오른쪽 칸에서 고친다(MainWindow.CharacterEdit.cs — M2a).
+// 표정은 옷의 칸에 끌어 놓거나 「넣기…」로 넣고, 새 옷은 「새 옷」 칸에, 새 인물은 목록 위의 「새 인물…」로(N2 — MainWindow.Intake.cs).
+// 표정은 오른쪽 클릭 · 옷과 인물은 머리의 단추로 휴지통에 뺀다. 값은 오른쪽 칸에서 고친다(MainWindow.CharacterEdit.cs — M2a).
 public sealed partial class MainWindow
 {
     private const double CharacterListWidth = 250;
@@ -45,10 +46,15 @@ public sealed partial class MainWindow
         _characterDetail = new ContentControl();
 
         Control guide = Guide(
-            $"인물을 넣거나 표정을 바꾸는 일은 탐색기로 한다 — {AssetProject.AssetsFolder}/{AssetProject.PortraitsFolder}/<인물>/<옷>/<표정 번호>.png(01.png). " +
-            $"같은 이름의 그림으로 덮어쓰면 바뀐다. 배율 · 서는 자리 · 이모지의 자리는 오른쪽에서 고친다 — 곧 인물 폴더의 {AssetProject.CharacterFileName}에 쓰고, " +
+            "새 인물은 「새 인물…」로 만들고, 표정은 옷의 칸에 PNG를 끌어 놓거나 「넣기…」로 넣는다 — " +
+            $"{AssetProject.AssetsFolder}/{AssetProject.PortraitsFolder}/<인물>/<옷>/<표정 번호>.png로 간다. 빼려면 표정을 오른쪽 클릭하거나 옷 · 인물의 「… 빼기…」 — 휴지통으로 간다. " +
+            $"배율 · 서는 자리 · 이모지의 자리는 오른쪽에서 고친다 — 곧 인물 폴더의 {AssetProject.CharacterFileName}에 쓰고, " +
             "켜 둔 플레이어가 다시 읽는다 — 「플레이어에 세워 보기」로 그 인물을 무대에 세워 두고 보며 맞춘다.",
             PlaceButton("인물", AssetsPath(AssetProject.PortraitsFolder)));
+
+        Button newCharacter = new() { Content = "새 인물…", Margin = new Thickness(0, 8, 0, 0) };
+        newCharacter.Click += (_, _) => StartNewCharacter();
+        ToolTip.SetTip(newCharacter, "이름 · 첫 옷 · 표정 그림으로 인물을 만든다 — 인물 파일은 화면 높이에 맞춘다");
 
         if (library.Characters.Count == 0)
         {
@@ -56,7 +62,7 @@ public sealed partial class MainWindow
             DockPanel empty = new();
             DockPanel.SetDock(guide, Dock.Top);
             empty.Children.Add(guide);
-            empty.Children.Add(Padded(Hint("인물이 없다 — 위의 꼴로 그림을 넣으면 인물이 생긴다.")));
+            empty.Children.Add(Padded(new StackPanel { Spacing = 8, Children = { Hint("인물이 없다 — 「새 인물…」로 만든다."), newCharacter } }));
             return empty;
         }
 
@@ -81,11 +87,16 @@ public sealed partial class MainWindow
         string selected = library.Characters.Any(character => character.Key == _selectedCharacter) ? _selectedCharacter! : library.Characters[0].Key;
         SelectCharacter(selected);
 
+        DockPanel side = new() { Width = CharacterListWidth };
+        DockPanel.SetDock(newCharacter, Dock.Top);
+        side.Children.Add(newCharacter);
+        side.Children.Add(list);
+
         DockPanel panel = new();
         DockPanel.SetDock(guide, Dock.Top);
         panel.Children.Add(guide);
-        DockPanel.SetDock(list, Dock.Left);
-        panel.Children.Add(list);
+        DockPanel.SetDock(side, Dock.Left);
+        panel.Children.Add(side);
         panel.Children.Add(new ScrollViewer { HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled, Content = _characterDetail });
         return panel;
     }
@@ -129,6 +140,7 @@ public sealed partial class MainWindow
                 new TextBlock { Text = character.Key, FontSize = 22, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Bottom },
                 new TextBlock { Text = sheet.Summary, FontSize = 12, Opacity = 0.65, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 3) },
                 PlaceButton("고른 인물", character.Folder),
+                RemoveButton("인물 빼기…", "인물", character.Key, AssetRemoval.ForCharacter(character)),
             },
         });
 
@@ -146,20 +158,49 @@ public sealed partial class MainWindow
 
             foreach (Expression expression in outfit.Expressions)
             {
-                expressions.Children.Add(NamedTile(BuildTile(expression.File, expression.Code, $"{expression.Width}×{expression.Height}", ExpressionTileWidth, ExpressionTileHeight), expression.Code));
+                Control tile = BuildTile(expression.File, expression.Code, $"{expression.Width}×{expression.Height}", ExpressionTileWidth, ExpressionTileHeight);
+                Removable(tile, "표정", $"{outfit.Key}/{expression.Code}", AssetRemoval.ForExpression(character, outfit, expression));
+                expressions.Children.Add(NamedTile(tile, expression.Code));
             }
 
-            detail.Children.Add(new StackPanel
+            void Take(IReadOnlyList<string> files) => OpenIntake(IntakeTarget.Outfit(character, outfit.Key), files);
+
+            detail.Children.Add(DropZone($"옷 {outfit.Key}", new StackPanel
             {
                 Spacing = 6,
-                Children = { new TextBlock { Text = title, FontSize = 13, FontWeight = FontWeight.SemiBold, Opacity = 0.85 }, expressions },
-            });
+                Children =
+                {
+                    new StackPanel
+                    {
+                        Orientation = Orientation.Horizontal,
+                        Spacing = 10,
+                        Children =
+                        {
+                            new TextBlock { Text = title, FontSize = 13, FontWeight = FontWeight.SemiBold, Opacity = 0.85, VerticalAlignment = VerticalAlignment.Center },
+                            PickButton($"옷 {outfit.Key}에 넣을 표정 그림", sounds: false, Take),
+                            RemoveButton("옷 빼기…", "옷", outfit.Key, AssetRemoval.ForOutfit(character, outfit)),
+                        },
+                    },
+                    expressions,
+                },
+            }, Take));
         }
 
-        if (character.Outfits.Count == 0)
+        // 새 옷 — 여기에 놓으면 옷의 이름(다음 알파벳)을 묻는다.
+        string next = AssetIntake.NextOutfit(character);
+        void TakeNew(IReadOnlyList<string> files) => OpenIntake(IntakeTarget.Outfit(character, next), files, character);
+
+        detail.Children.Add(DropZone("새 옷", new StackPanel
         {
-            detail.Children.Add(Hint("읽을 표정이 없다 — <옷>/<표정 번호>.png 로 넣는다(01.png)."));
-        }
+            Orientation = Orientation.Horizontal,
+            Spacing = 10,
+            Children =
+            {
+                new TextBlock { Text = "＋ 새 옷", FontSize = 13, FontWeight = FontWeight.SemiBold, Opacity = 0.85, VerticalAlignment = VerticalAlignment.Center },
+                Hint($"여기에 표정 그림을 끌어 놓거나 「넣기…」 — 옷의 이름을 묻는다(제안 {next})"),
+                PickButton("새 옷의 표정 그림", sounds: false, TakeNew),
+            },
+        }, TakeNew, outlined: true));
 
         CharacterDetail = new CharacterDetailView(character.Key, sheet, outfitViews);
         _characterDetail.Content = detail;

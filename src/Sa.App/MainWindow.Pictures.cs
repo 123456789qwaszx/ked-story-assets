@@ -11,7 +11,8 @@ namespace Sa.App;
 internal sealed record PictureSectionView(string Title, IReadOnlyList<string> Keys, IReadOnlyList<string> Stories);
 
 // 그림 탭 — 종류마다 작은 그림과 이름(대본이 부르는 그 이름). 대본과 맞댔으면 그림마다 쓰는 이야기를 적는다.
-// 종류의 폴더가 비어 있어도 칸은 보인다 — 어디에 넣으면 되는지를 그 자리에서 알린다. 넣고 바꾸는 일은 탐색기로 한다 — 종류마다 그 폴더로 가는 단추(§8.4 F3).
+// 종류의 폴더가 비어 있어도 칸은 보인다 — 종류의 칸이 끌어 놓는 자리이고, 머리에 「넣기…」와 그 폴더로 가는 단추(§8.4 F3 · N2).
+// 그림을 오른쪽 클릭하면 「휴지통으로 보내기…」(N2).
 // 이모지 그림은 대본이 부르지 않는다(대본은 이모지의 이름을 부르고, 그림은 움직임 파일이 부른다) — 쓰는 이야기를 적지 않는다.
 public sealed partial class MainWindow
 {
@@ -28,20 +29,23 @@ public sealed partial class MainWindow
         List<PictureSectionView> views = [];
         StackPanel sections = new() { Spacing = 18, Margin = new Thickness(16, 12, 12, 16) };
         sections.Children.Add(Guide(
-            "그림을 넣거나 바꾸는 일은 탐색기로 한다 — 종류마다 그 폴더에 PNG를 넣는다. 파일의 이름이 대본이 부르는 이름이고, " +
-            "같은 이름의 그림으로 덮어쓰면 바뀐다. 창으로 돌아오면 다시 읽는다."));
+            "그림을 넣으려면 종류의 칸에 PNG를 끌어 놓거나 「넣기…」를 누른다 — 넣기 전에 갈 자리와 이름을 한 번 보인다. 파일의 이름이 대본이 부르는 이름이고, " +
+            "같은 이름이면 바꿔 넣을지 고른다. 빼려면 그림을 오른쪽 클릭한다 — 휴지통으로 간다."));
         sections.Children[0].Margin = new Thickness(0);
 
-        (string Label, string Folder, IReadOnlyList<Picture> Pictures, UseKind? Kind)[] kinds =
+        (string Label, string Folder, IReadOnlyList<Picture> Pictures, UseKind? Kind, IntakeKind Intake)[] kinds =
         [
-            ("배경", AssetProject.BackgroundsFolder, library.Backgrounds, UseKind.Background),
-            ("컷인 판", AssetProject.CutInPanelsFolder, library.CutInPanels, UseKind.CutInPanel),
-            ("팝업", AssetProject.PopupsFolder, library.Popups, UseKind.Popup),
-            ("이모지", AssetProject.EmojisFolder, library.Emojis, null),
+            ("배경", AssetProject.BackgroundsFolder, library.Backgrounds, UseKind.Background, IntakeKind.Background),
+            ("컷인 판", AssetProject.CutInPanelsFolder, library.CutInPanels, UseKind.CutInPanel, IntakeKind.CutInPanel),
+            ("팝업", AssetProject.PopupsFolder, library.Popups, UseKind.Popup, IntakeKind.Popup),
+            ("이모지", AssetProject.EmojisFolder, library.Emojis, null, IntakeKind.Emoji),
         ];
 
-        foreach ((string label, string folder, IReadOnlyList<Picture> pictures, UseKind? kind) in kinds)
+        foreach ((string label, string folder, IReadOnlyList<Picture> pictures, UseKind? kind, IntakeKind intake) in kinds)
         {
+            string zone = $"그림 {label}";
+            void Take(IReadOnlyList<string> files) => OpenIntake(IntakeTarget.Pictures(library, intake), files);
+
             string title = $"{label} {pictures.Count}";
             List<string> stories = pictures.Select(picture => usage is not null && kind is { } k ? usage.StoriesText(k, picture.Key) : string.Empty).ToList();
             views.Add(new PictureSectionView(title, pictures.Select(picture => picture.Key).ToList(), stories));
@@ -55,13 +59,14 @@ public sealed partial class MainWindow
                 {
                     new TextBlock { Text = title, FontSize = 13, FontWeight = FontWeight.SemiBold, Opacity = 0.85 },
                     new TextBlock { Text = $"{AssetProject.AssetsFolder}/{folder}/", FontSize = 11, Opacity = 0.5, VerticalAlignment = VerticalAlignment.Bottom },
-                    PlaceButton($"그림 {label}", AssetsPath(folder)),
+                    PlaceButton(zone, AssetsPath(folder)),
+                    PickButton($"{label}으로 넣을 PNG", sounds: false, Take),
                 },
             });
 
             if (pictures.Count == 0)
             {
-                section.Children.Add(Hint("없다 — 이 폴더에 PNG를 넣으면 보인다. 파일의 이름이 대본이 부르는 이름이다."));
+                section.Children.Add(Hint("없다 — 여기에 PNG를 끌어 놓거나 「넣기…」로 넣는다. 파일의 이름이 대본이 부르는 이름이다."));
             }
             else
             {
@@ -70,13 +75,15 @@ public sealed partial class MainWindow
                 for (int i = 0; i < pictures.Count; i++)
                 {
                     Picture picture = pictures[i];
-                    tiles.Children.Add(BuildTile(picture.File, picture.Key, $"{picture.Width}×{picture.Height}", PictureTileWidth, PictureTileHeight, stories[i]));
+                    Control tile = BuildTile(picture.File, picture.Key, $"{picture.Width}×{picture.Height}", PictureTileWidth, PictureTileHeight, stories[i]);
+                    Removable(tile, zone, picture.Key, AssetRemoval.ForPicture(library, label, kind, picture));
+                    tiles.Children.Add(tile);
                 }
 
                 section.Children.Add(tiles);
             }
 
-            sections.Children.Add(section);
+            sections.Children.Add(DropZone(zone, section, Take));
         }
 
         PictureSections = views;

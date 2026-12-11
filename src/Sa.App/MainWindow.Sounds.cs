@@ -13,7 +13,8 @@ internal sealed record SoundSectionView(string Title, IReadOnlyList<string> Keys
 // 소리 탭 — 소리마다 이름(대본이 부르는 그 이름) · 길이 · 형식. 소리를 틀지 않는다(무대와 소리는 플레이어가 낸다 — docs/PLAN.md §2).
 // 폴더는 배경 음악 · 효과음 · 목소리를 가르지 않는다 — 어느 커맨드로 부르는지는 대본이 안다. 그래서 대본과 맞댔으면
 // 부르는 커맨드로 묶는다(배경 음악 · 효과음 · 목소리 · 부르는 대본이 없는 소리 — 둘로 부르는 소리는 두 묶음에 다 선다).
-// 맞대지 못했으면 한 묶음이다. 넣고 바꾸는 일은 탐색기로 한다 — 머리에 그 폴더로 가는 단추(§8.4 F3).
+// 맞대지 못했으면 한 묶음이다. 탭 전체가 끌어 놓는 자리이고(쓰임을 묻지 않는다 — 폴더는 가르지 않는다), 머리에 「넣기…」와 그 폴더로 가는 단추(§8.4 F3 · N2).
+// 소리 줄을 오른쪽 클릭하면 「휴지통으로 보내기…」(N2).
 public sealed partial class MainWindow
 {
     /// <summary>소리 탭의 묶음들 — 시험이 본다.</summary>
@@ -24,12 +25,14 @@ public sealed partial class MainWindow
         StackPanel sections = new() { Spacing = 18, Margin = new Thickness(16, 12, 12, 16) };
         List<SoundSectionView> views = [];
 
+        void Take(IReadOnlyList<string> files) => OpenIntake(IntakeTarget.Sounds(library), files);
+
         Control guide = Guide(
-            $"소리를 넣거나 바꾸는 일은 탐색기로 한다 — {AssetProject.AssetsFolder}/{AssetProject.AudioFolder}/에 WAV를 넣는다. " +
-            $"대본에는 {AssetProject.AudioFolder}/<이름>으로 적고, 같은 이름으로 덮어쓰면 바뀐다. 창으로 돌아오면 다시 읽는다.",
+            $"소리를 넣으려면 이 탭에 WAV를 끌어 놓거나 「넣기…」를 누른다 — {AssetProject.AssetsFolder}/{AssetProject.AudioFolder}/로 간다(쓰임은 묻지 않는다 — 대본이 부르는 커맨드가 가른다). " +
+            $"대본에는 {AssetProject.AudioFolder}/<이름>으로 적는다. 같은 이름이면 바꿔 넣을지 고른다. 빼려면 소리를 오른쪽 클릭한다 — 휴지통으로 간다.",
             PlaceButton("소리", AssetsPath(AssetProject.AudioFolder)));
         guide.Margin = new Thickness(0);
-        sections.Children.Add(guide);
+        sections.Children.Add(new StackPanel { Spacing = 6, Children = { guide, PickButton("넣을 WAV", sounds: true, Take) } });
 
         void Add(string label, IReadOnlyList<Sound> sounds, string? empty)
         {
@@ -44,7 +47,7 @@ public sealed partial class MainWindow
             sections.Children.Add(BuildSoundSection(title, sounds, stories, empty ?? string.Empty));
         }
 
-        string noSounds = $"없다 — {AssetProject.AssetsFolder}/{AssetProject.AudioFolder}/에 WAV를 넣으면 보인다. 대본에는 {AssetProject.AudioFolder}/<이름>으로 적는다.";
+        string noSounds = $"없다 — 여기에 WAV를 끌어 놓거나 「넣기…」로 넣는다. 대본에는 {AssetProject.AudioFolder}/<이름>으로 적는다.";
 
         if (usage is null || library.Sounds.Count == 0)
         {
@@ -59,10 +62,10 @@ public sealed partial class MainWindow
         }
 
         SoundSections = views;
-        return new ScrollViewer { HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Content = sections };
+        return DropZone("소리", new ScrollViewer { HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Content = sections }, Take);
     }
 
-    private static Control BuildSoundSection(string title, IReadOnlyList<Sound> sounds, IReadOnlyList<string> stories, string empty)
+    private Control BuildSoundSection(string title, IReadOnlyList<Sound> sounds, IReadOnlyList<string> stories, string empty)
     {
         StackPanel section = new() { Spacing = 6 };
         section.Children.Add(new StackPanel
@@ -84,7 +87,9 @@ public sealed partial class MainWindow
 
         for (int i = 0; i < sounds.Count; i++)
         {
-            section.Children.Add(BuildSoundRow(sounds[i], stories[i]));
+            Control row = BuildSoundRow(sounds[i], stories[i]);
+            Removable(row, "소리", sounds[i].Key, AssetRemoval.ForSound(sounds[i]));
+            section.Children.Add(row);
         }
 
         return section;
