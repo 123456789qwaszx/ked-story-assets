@@ -3,7 +3,7 @@ using System.Diagnostics;
 namespace Sa.Core;
 
 /// <summary>
-/// 툴 밖으로 가는 길 — 점검 줄의 「폴더에서 보기」와 「Story Tools에서 열기」(docs/PLAN.md §4.2). 진짜는 <see cref="DesktopOutside"/>,
+/// 툴 밖으로 가는 길 — 점검 줄의 「폴더에서 보기」와 「Story Tools에서 열기」(docs/PLAN.md §4.2), 인물 탭의 「플레이어에 세워 보기」(M2b). 진짜는 <see cref="DesktopOutside"/>,
 /// 시험은 가짜를 준다(프로세스를 켜지 않는다). 던지지 않는다 — 못 했으면 까닭을 돌려주고, 화면은 알림 줄에 적는다.
 /// </summary>
 public interface IOutside
@@ -13,11 +13,17 @@ public interface IOutside
 
     /// <summary>Story Tools를 켜고 경로 하나(이야기 폴더)를 넘긴다. 했으면 <c>null</c>, 못 했으면 까닭.</summary>
     string? OpenStoryTools(string path);
+
+    /// <summary>플레이어의 실행 파일 — PC의 자리 파일(<c>player.txt</c>)을 읽기만 한다. 없으면 <c>null</c>과 까닭.</summary>
+    string? FindPlayer(out string why);
+
+    /// <summary>플레이어를 켠다 — 인자는 하나씩 넘긴다(<see cref="PlayerLink"/>가 정한다). 했으면 <c>null</c>, 못 했으면 까닭.</summary>
+    string? StartPlayer(string player, IReadOnlyList<string> arguments);
 }
 
 /// <summary>
-/// 진짜 바깥 — 탐색기(Windows는 <c>explorer.exe /select,</c>)와 Story Tools(<c>st</c> 곁의 <c>St.App.exe</c> — 릴리스의 묶음이 한 폴더에 둔다).
-/// Story Tools의 자리는 <c>st</c>와 같이 자리 파일(<c>st.txt</c>)로 찾는다(<see cref="StScriptQuery.FindSt"/>).
+/// 진짜 바깥 — 탐색기(Windows는 <c>explorer.exe /select,</c>)와 Story Tools(<c>st</c> 곁의 <c>St.App.exe</c> — 릴리스의 묶음이 한 폴더에 둔다) · 플레이어.
+/// Story Tools의 자리는 <c>st</c>와 같이 자리 파일(<c>st.txt</c>)로, 플레이어의 자리는 <c>player.txt</c>로 찾는다 — 둘 다 같은 폴더(<see cref="StScriptQuery.DefaultProgramsFolder"/>)에 있고 읽기만 한다.
 /// </summary>
 public sealed class DesktopOutside(StScriptQuery st) : IOutside
 {
@@ -83,6 +89,57 @@ public sealed class DesktopOutside(StScriptQuery st) : IOutside
         catch (Exception exception) when (exception is InvalidOperationException or System.ComponentModel.Win32Exception or IOException)
         {
             return $"Story Tools를 켜지 못했다 — {exception.Message}";
+        }
+    }
+
+    public string? FindPlayer(out string why)
+    {
+        string file = Path.Combine(StScriptQuery.DefaultProgramsFolder(), PlayerLink.LocationFileName);
+
+        try
+        {
+            string written = File.Exists(file) ? File.ReadAllText(file).Trim() : string.Empty;
+
+            if (written.Length == 0)
+            {
+                why = $"플레이어의 자리가 없다({file}) — 런처에서 Player를 받거나 플레이어를 한 번 켠다";
+                return null;
+            }
+
+            if (!File.Exists(written))
+            {
+                why = $"플레이어의 자리에 실행 파일이 없다({written}) — 런처에서 Player를 다시 받는다";
+                return null;
+            }
+
+            why = string.Empty;
+            return written;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            why = $"플레이어의 자리를 읽지 못했다 — {file}: {exception.Message}";
+            return null;
+        }
+    }
+
+    public string? StartPlayer(string player, IReadOnlyList<string> arguments)
+    {
+        try
+        {
+            ProcessStartInfo info = new(player) { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(player) ?? string.Empty };
+
+            // 인자는 하나씩 넘긴다 — 빈칸이 든 경로를 따옴표로 싸는 일은 운영체제에 맞게 해 준다.
+            foreach (string argument in arguments)
+            {
+                info.ArgumentList.Add(argument);
+            }
+
+            using Process? process = Process.Start(info);
+            return process is null ? "플레이어를 켜지 못했다" : null;
+        }
+        catch (Exception exception) when (exception is InvalidOperationException or System.ComponentModel.Win32Exception or IOException)
+        {
+            return $"플레이어를 켜지 못했다 — {exception.Message}";
         }
     }
 }
