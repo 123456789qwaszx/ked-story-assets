@@ -75,7 +75,8 @@ public sealed class AssetIntakeTests
     {
         using Bench bench = new();
         string project = FakeProject.Make(bench.Work);
-        IntakePlan plan = AssetIntake.Plan(IntakeTarget.Pictures(AssetLibrary.Read(project), IntakeKind.Background), [Png(bench.Work, "old  \"well\".png")]);
+        // 원본의 이름은 Windows에서도 지을 수 있는 것이어야 한다 — 큰따옴표는 Windows의 파일 이름에 들지 못한다(작은따옴표는 든다).
+        IntakePlan plan = AssetIntake.Plan(IntakeTarget.Pictures(AssetLibrary.Read(project), IntakeKind.Background), [Png(bench.Work, "old  'well'.png")]);
 
         Assert.Equal("old_well", plan.Items[0].Name);
         Assert.Equal(IntakeState.Add, plan.Items[0].State);
@@ -83,6 +84,7 @@ public sealed class AssetIntakeTests
 
         // 사람이 고친 이름 — 빈칸은 막고, 하위 폴더는 이름의 일부, 밖은 막는다.
         Assert.Equal("빈칸 · 따옴표는 대본에 적을 수 없다 — _로 바꾼다", plan.WithName(0, "old well").Items[0].Why);
+        Assert.Equal("빈칸 · 따옴표는 대본에 적을 수 없다 — _로 바꾼다", plan.WithName(0, "old\"well").Items[0].Why);
         Assert.EndsWith(Path.Combine("backgrounds", "ep1", "well.png"), plan.WithName(0, "ep1/well").Items[0].Destination);
         Assert.Equal("폴더를 거슬러 오르거나 빈 폴더를 쓸 수 없다", plan.WithName(0, "../escape").Items[0].Why);
         Assert.Equal("이름은 /로 시작하거나 끝나지 않는다", plan.WithName(0, "/abs").Items[0].Why);
