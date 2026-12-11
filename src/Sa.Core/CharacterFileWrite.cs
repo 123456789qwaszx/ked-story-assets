@@ -139,7 +139,27 @@ public static partial class CharacterFile
            && Round(a.Offset) == Round(b.Offset)
            && (a.Emoji is { } ae ? b.Emoji is { } be && Round(ae) == Round(be) : b.Emoji is null)
            && a.OutfitEmoji.Count == b.OutfitEmoji.Count
-           && a.OutfitEmoji.All(pair => b.OutfitEmoji.TryGetValue(pair.Key, out Point2 other) && Round(pair.Value) == Round(other));
+           && a.OutfitEmoji.All(pair => b.OutfitEmoji.TryGetValue(pair.Key, out Point2 other) && Round(pair.Value) == Round(other))
+           && Names(a).Count == Names(b).Count
+           && Names(a).All(pair => Names(b).TryGetValue(pair.Key, out string? other) && other == pair.Value);
+
+    // 적을 이름 — 번호는 두 자리로, 이름은 앞뒤를 다듬고, 빈 이름은 없는 것이다.
+    private static Dictionary<string, string> Names(CharacterValues values)
+    {
+        Dictionary<string, string> names = new(StringComparer.Ordinal);
+
+        foreach ((string key, string name) in values.ExpressionNames)
+        {
+            string code = AssetLibrary.NormalizeExpressionCode(key);
+
+            if (code.Length > 0 && name.Trim() is { Length: > 0 } trimmed)
+            {
+                names[code] = trimmed;
+            }
+        }
+
+        return names;
+    }
 
     // 값을 칸에 넣는다 — 있던 칸의 자리는 그대로, 모르는 칸은 손대지 않는다.
     private static string Compose(JsonObject root, CharacterValues values)
@@ -191,6 +211,25 @@ public static partial class CharacterFile
         else
         {
             root.Remove("outfits");
+        }
+
+        // 표정의 이름 — 번호 순. 없으면 칸을 걷는다(툴만 쓰는 칸이다).
+        Dictionary<string, string> names = Names(values);
+
+        if (names.Count > 0)
+        {
+            JsonObject expressions = [];
+
+            foreach ((string code, string name) in names.OrderBy(pair => pair.Key, StringComparer.Ordinal))
+            {
+                expressions[code] = name;
+            }
+
+            root["expressions"] = expressions;
+        }
+        else
+        {
+            root.Remove("expressions");
         }
 
         StringBuilder text = new();

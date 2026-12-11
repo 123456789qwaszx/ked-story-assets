@@ -143,7 +143,7 @@ public sealed partial class MainWindow
 
             foreach (Expression expression in outfit.Expressions)
             {
-                expressions.Children.Add(BuildTile(expression.File, expression.Code, $"{expression.Width}×{expression.Height}", ExpressionTileWidth, ExpressionTileHeight));
+                expressions.Children.Add(NamedTile(BuildTile(expression.File, expression.Code, $"{expression.Width}×{expression.Height}", ExpressionTileWidth, ExpressionTileHeight), expression.Code));
             }
 
             detail.Children.Add(new StackPanel

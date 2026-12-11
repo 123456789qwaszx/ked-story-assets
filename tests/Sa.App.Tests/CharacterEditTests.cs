@@ -18,8 +18,7 @@ public sealed class CharacterEditTests
 
         HeadlessUi.Run(() =>
         {
-            MainWindow window = new(project, FakeScripts.None, new FakeOutside());
-            window.Show();
+            MainWindow window = Open(project);
 
             try
             {
@@ -59,8 +58,7 @@ public sealed class CharacterEditTests
 
         HeadlessUi.Run(() =>
         {
-            MainWindow window = new(project, FakeScripts.None, new FakeOutside());
-            window.Show();
+            MainWindow window = Open(project);
 
             try
             {
@@ -94,8 +92,7 @@ public sealed class CharacterEditTests
 
         HeadlessUi.Run(() =>
         {
-            MainWindow window = new(project, FakeScripts.None, new FakeOutside());
-            window.Show();
+            MainWindow window = Open(project);
 
             try
             {
@@ -126,8 +123,7 @@ public sealed class CharacterEditTests
 
         HeadlessUi.Run(() =>
         {
-            MainWindow window = new(project, FakeScripts.None, new FakeOutside());
-            window.Show();
+            MainWindow window = Open(project);
 
             try
             {
@@ -160,6 +156,68 @@ public sealed class CharacterEditTests
     }
 
     [Fact]
+    public void 표정의_이름은_옷이_달라도_같은_번호가_함께_바뀌고_인물_파일에_쓴다()
+    {
+        using Bench bench = new();
+        string project = Project(bench.Work);
+        string file = Path.Combine(project, "assets", "portraits", "mina", "character.json");
+
+        HeadlessUi.Run(() =>
+        {
+            MainWindow window = Open(project);
+
+            try
+            {
+                // mina의 01은 옷 a와 옷 b에 다 있다 — 칸이 둘이다.
+                Assert.Equal(new[] { string.Empty, string.Empty }, window.ExpressionNameTexts("01").ToArray());
+
+                window.SetExpressionName("01", "웃음");
+                Assert.Equal(new[] { "웃음", "웃음" }, window.ExpressionNameTexts("01").ToArray());
+
+                window.FlushCharacterEdit();
+                Assert.Equal("웃음", CharacterFile.Read(file).Values.ExpressionNames["01"]);
+                Assert.Contains("\"expressions\": {\n    \"01\": \"웃음\"\n  }", File.ReadAllText(file));
+
+                window.SetExpressionName("01", string.Empty);
+                window.FlushCharacterEdit();
+                Assert.DoesNotContain("expressions", File.ReadAllText(file));
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
+    [Fact]
+    public void 맞대기가_끝나_다시_지어도_넣던_값을_잃지_않는다()
+    {
+        using Bench bench = new();
+        string project = Project(bench.Work);
+        string file = Path.Combine(project, "assets", "portraits", "mina", "character.json");
+
+        HeadlessUi.Run(() =>
+        {
+            // 맞대기를 기다리지 않고 곧 고친다 — 사람이 창을 열자마자 고치는 것처럼.
+            MainWindow window = new(project, FakeScripts.None, new FakeOutside());
+            window.Show();
+
+            try
+            {
+                window.SetEditorNumber("배율", 0.66);
+                HeadlessUi.Pump(window.Matching);
+
+                Assert.Equal(0.66, CharacterFile.Read(file).Values.Scale);
+                Assert.Equal(0.66, window.CharacterEditor!.Values.Scale);
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
+    [Fact]
     public void 고른_인물을_바꾸면_앞_인물의_고침을_마저_쓴다()
     {
         using Bench bench = new();
@@ -168,8 +226,7 @@ public sealed class CharacterEditTests
 
         HeadlessUi.Run(() =>
         {
-            MainWindow window = new(project, FakeScripts.None, new FakeOutside());
-            window.Show();
+            MainWindow window = Open(project);
 
             try
             {
@@ -197,8 +254,7 @@ public sealed class CharacterEditTests
 
         HeadlessUi.Run(() =>
         {
-            MainWindow window = new(project, FakeScripts.None, new FakeOutside());
-            window.Show();
+            MainWindow window = Open(project);
 
             try
             {
@@ -226,8 +282,7 @@ public sealed class CharacterEditTests
 
         HeadlessUi.Run(() =>
         {
-            MainWindow window = new(project, FakeScripts.None, new FakeOutside());
-            window.Show();
+            MainWindow window = Open(project);
 
             try
             {
@@ -256,8 +311,7 @@ public sealed class CharacterEditTests
 
         HeadlessUi.Run(() =>
         {
-            MainWindow window = new(project, FakeScripts.None, new FakeOutside());
-            window.Show();
+            MainWindow window = Open(project);
 
             try
             {
@@ -282,8 +336,7 @@ public sealed class CharacterEditTests
 
         HeadlessUi.Run(() =>
         {
-            MainWindow window = new(project, FakeScripts.None, new FakeOutside());
-            window.Show();
+            MainWindow window = Open(project);
 
             try
             {
@@ -298,6 +351,15 @@ public sealed class CharacterEditTests
                 window.Close();
             }
         });
+    }
+
+    // 창을 띄우고 뒤에서 맞대기가 끝나기를 기다린다 — 끝나면 화면을 다시 짓는다.
+    private static MainWindow Open(string project)
+    {
+        MainWindow window = new(project, FakeScripts.None, new FakeOutside());
+        window.Show();
+        HeadlessUi.Pump(window.Matching);
+        return window;
     }
 
     // mina — 옷 둘 · 값을 맞춘 인물(배율 0.5 · 자리 (0, 200)), sora — 옷 하나 · 그림 높이 1845 · 인물 파일이 없다.

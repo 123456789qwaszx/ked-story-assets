@@ -13,7 +13,15 @@ public readonly record struct Point2(double X, double Y);
 /// <param name="OutfitEmoji">옷마다 다른 이모지의 자리 — 옷의 이름(적힌 그대로) → 자리.</param>
 public sealed record CharacterValues(double Scale, Point2 Offset, Point2? Emoji, IReadOnlyDictionary<string, Point2> OutfitEmoji)
 {
+    private static readonly IReadOnlyDictionary<string, string> NoNames = new Dictionary<string, string>();
+
     public static CharacterValues Default { get; } = new(1, new Point2(0, 0), null, new Dictionary<string, Point2>());
+
+    /// <summary>
+    /// 표정의 이름 — 두 자리 번호("01") → 이름. 인물마다 하나이고 옷이 함께 쓴다(docs/PLAN.md §7 A10).
+    /// 칸은 <c>"expressions"</c>이고 <b>툴만 쓴다</b> — 플레이어는 모르는 칸을 넘어간다(§4.3에 적어 넘긴다).
+    /// </summary>
+    public IReadOnlyDictionary<string, string> ExpressionNames { get; init; } = NoNames;
 }
 
 /// <summary>인물 파일을 읽은 결과.</summary>
@@ -129,7 +137,31 @@ public static partial class CharacterFile
             }
         }
 
-        return new CharacterFileRead(true, new CharacterValues(scale, offset ?? new Point2(0, 0), emoji, outfitEmoji), null);
+        return new CharacterFileRead(true, new CharacterValues(scale, offset ?? new Point2(0, 0), emoji, outfitEmoji) { ExpressionNames = ReadNames(root) }, null);
+    }
+
+    // 표정의 이름 — 툴만 쓰는 칸이라 꼴이 틀려도 파일을 깨진 것으로 보지 않는다(플레이어는 이 칸을 읽지 않고 그 인물을 바르게 세운다).
+    // 번호로 읽히지 않는 칸 · 글이 아닌 값 · 빈 이름은 넘어간다. 번호는 그림의 이름과 같게 두 자리로 맞춘다("1" → "01").
+    private static Dictionary<string, string> ReadNames(JsonObject root)
+    {
+        Dictionary<string, string> names = new(StringComparer.Ordinal);
+
+        if (root["expressions"] is not JsonObject expressions)
+        {
+            return names;
+        }
+
+        foreach ((string key, JsonNode? node) in expressions)
+        {
+            string code = AssetLibrary.NormalizeExpressionCode(key);
+
+            if (code.Length > 0 && node is JsonValue value && value.TryGetValue(out string? name) && name.Trim() is { Length: > 0 } trimmed)
+            {
+                names[code] = trimmed;
+            }
+        }
+
+        return names;
     }
 
     private static CharacterFileRead Broken(string problem) => new(true, CharacterValues.Default, problem);

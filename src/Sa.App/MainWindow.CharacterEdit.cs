@@ -22,6 +22,7 @@ public sealed partial class MainWindow
     private readonly DispatcherTimer _editTimer = new() { Interval = EditQuiet };
     private readonly Dictionary<string, NumericUpDown> _editorBoxes = new(StringComparer.Ordinal);
     private readonly Dictionary<string, CheckBox> _editorToggles = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, List<TextBox>> _nameBoxes = new(StringComparer.Ordinal);
     private CharacterEdit? _edit;
     private bool _editPending;
     private TextBlock? _editorFileLine;
@@ -41,6 +42,19 @@ public sealed partial class MainWindow
 
     /// <summary>「따로 정한다」를 켜고 끈다 — 시험이 쓴다.</summary>
     internal void SetEditorToggle(string field, bool on) => _editorToggles[field].IsChecked = on;
+
+    /// <summary>표정의 이름을 넣는다(그 번호의 첫 칸에 — 다른 옷의 칸이 따라온다) — 시험이 쓴다.</summary>
+    internal void SetExpressionName(string code, string name)
+    {
+        _nameBoxes[code][0].Text = name;
+
+        // 글 칸은 TextChanged를 뒤에 올린다 — 사람이 칠 때처럼 그 일을 마저 돌린다.
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    /// <summary>그 번호의 이름 칸들의 글(옷마다 하나) — 시험이 본다.</summary>
+    internal IReadOnlyList<string> ExpressionNameTexts(string code)
+        => _nameBoxes.TryGetValue(code, out List<TextBox>? boxes) ? boxes.Select(box => box.Text ?? string.Empty).ToList() : [];
 
     /// <summary>「화면 높이에 맞추기」를 누른다 — 시험이 쓴다.</summary>
     internal void PressFit() => _fitButton?.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
@@ -153,6 +167,7 @@ public sealed partial class MainWindow
     {
         _editorBoxes.Clear();
         _editorToggles.Clear();
+        _nameBoxes.Clear();
         _editPending = false;
         _editTimer.Stop();
 
@@ -254,6 +269,63 @@ public sealed partial class MainWindow
         {
             line.ClearValue(TextBlock.ForegroundProperty);
         }
+    }
+
+    // 표정의 작은 그림과 그 아래 이름 칸(A10) — 이름은 인물마다 하나라 옷이 달라도 같은 번호의 칸은 함께 바뀐다.
+    private Control NamedTile(Control tile, string code)
+    {
+        if (_edit is not { } edit)
+        {
+            return tile;
+        }
+
+        TextBox box = new()
+        {
+            Text = edit.ExpressionNames.GetValueOrDefault(code, string.Empty),
+            PlaceholderText = "이름",
+            FontSize = 11,
+            Width = ExpressionTileWidth + 12,
+            Margin = new Thickness(0, -4, 8, 8),
+            IsEnabled = edit.Editable,
+        };
+        ToolTip.SetTip(box, $"표정 {code}의 이름 — 붙여도 되고 안 붙여도 된다. 옷이 달라도 같은 번호는 같은 이름이다");
+
+        if (!_nameBoxes.TryGetValue(code, out List<TextBox>? boxes))
+        {
+            boxes = [];
+            _nameBoxes[code] = boxes;
+        }
+
+        boxes.Add(box);
+
+        box.TextChanged += (_, _) =>
+        {
+            string name = box.Text ?? string.Empty;
+
+            if ((edit.ExpressionNames.GetValueOrDefault(code, string.Empty)) == name)
+            {
+                return;
+            }
+
+            if (name.Trim().Length > 0)
+            {
+                edit.ExpressionNames[code] = name;
+            }
+            else
+            {
+                edit.ExpressionNames.Remove(code);
+            }
+
+            // 다른 옷의 같은 번호 칸을 따라 맞춘다 — 그 칸의 이벤트는 값이 같아 위에서 멈춘다.
+            foreach (TextBox other in boxes.Where(other => other != box))
+            {
+                other.Text = name;
+            }
+
+            EditChanged();
+        };
+
+        return new StackPanel { Children = { tile, box } };
     }
 
     // 이모지의 자리 한 줄 — 「따로 정한다」를 끄면 무대의 기본 자리(파일에서 칸을 걷는다).
@@ -371,6 +443,11 @@ public sealed partial class MainWindow
 
         public Dictionary<string, Point2> OutfitEmoji { get; } = new(values.OutfitEmoji, StringComparer.Ordinal);
 
-        public CharacterValues ToValues() => new(Scale, new Point2(OffsetX, OffsetY), Emoji, new Dictionary<string, Point2>(OutfitEmoji, StringComparer.Ordinal));
+        public Dictionary<string, string> ExpressionNames { get; } = new(values.ExpressionNames, StringComparer.Ordinal);
+
+        public CharacterValues ToValues() => new(Scale, new Point2(OffsetX, OffsetY), Emoji, new Dictionary<string, Point2>(OutfitEmoji, StringComparer.Ordinal))
+        {
+            ExpressionNames = new Dictionary<string, string>(ExpressionNames, StringComparer.Ordinal),
+        };
     }
 }

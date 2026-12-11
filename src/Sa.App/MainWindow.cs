@@ -188,6 +188,10 @@ public sealed partial class MainWindow : Window
             return;
         }
 
+        // 다시 짓기 전에 기다리던 고침을 쓴다 — 뒤에서 맞대기가 끝나 다시 지을 때 넣던 값을 잃지 않게.
+        // (쓰면 폴더를 다시 읽으므로 아래는 쓴 값으로 짓는다.)
+        FlushCharacterEdit();
+
         _findings = AssetChecks.Run(_library, _match);
         Rebuild();
 
