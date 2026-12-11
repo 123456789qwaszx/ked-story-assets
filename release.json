@@ -2,7 +2,7 @@
   "format": "ked-release/1",
   "tool": "ked-story-assets",
   "name": "Story Assets",
-  "summary": "인물 · 그림 · 소리 — 작품의 재료를 한곳에서 보고 점검한다",
+  "summary": "인물 · 그림 · 소리 — 작품의 재료를 한곳에서 보고 · 맞추고 · 점검한다",
   "version": "0.0.0",
   "packages": {
     "win-x64": {
@@ -10,5 +10,5 @@
       "run": "KedStoryAssets.exe"
     }
   },
-  "formats": { "reads": ["ked-project/1", "ked-character/1", "emojis/2", "st-assets/1"] }
+  "formats": { "reads": ["ked-project/1", "ked-character/1", "emojis/2", "st-assets/1"], "writes": ["ked-character/1"] }
 }
