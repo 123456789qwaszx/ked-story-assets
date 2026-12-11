@@ -198,13 +198,18 @@ public sealed class CharacterEditTests
 
         HeadlessUi.Run(() =>
         {
-            // 맞대기를 기다리지 않고 곧 고친다 — 사람이 창을 열자마자 고치는 것처럼.
-            MainWindow window = new(project, FakeScripts.None, new FakeOutside());
+            // 맞대기의 답을 붙잡아 두고 고친다 — 사람이 창을 열자마자(맞대기가 끝나기 전에) 고치는 것처럼.
+            // 답을 붙잡지 않으면 가짜는 곧 답해, 고치기 전에 다시 짓기가 끝날 수 있다(CI에서 그렇게 됐다).
+            FakeScripts scripts = FakeScripts.None.Hold();
+            MainWindow window = new(project, scripts, new FakeOutside());
             window.Show();
 
             try
             {
                 window.SetEditorNumber("배율", 0.66);
+                Assert.True(window.HasPendingEdit);
+
+                scripts.Release();
                 HeadlessUi.Pump(window.Matching);
 
                 Assert.Equal(0.66, CharacterFile.Read(file).Values.Scale);
