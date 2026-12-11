@@ -12,7 +12,7 @@ internal sealed record OutfitView(string Title, IReadOnlyList<string> Codes);
 /// <summary>인물 화면에서 고른 인물 — 시험이 본다. 글은 <see cref="CharacterSheet"/>가 정한 그대로다.</summary>
 internal sealed record CharacterDetailView(string Key, CharacterSheet Sheet, IReadOnlyList<OutfitView> Outfits);
 
-// 인물 탭 — 왼쪽은 인물의 목록, 오른쪽은 고른 인물(값 · 옷마다의 표정).
+// 인물 탭 — 왼쪽은 인물의 목록, 오른쪽은 고른 인물(값 · 플레이어에 세워 보기 · 옷마다의 표정).
 // 인물이 가운데다(docs/PLAN.md §2) — 초상 · 값이 인물에 매달려 보인다.
 // 그림을 넣고 바꾸는 일은 탐색기로 한다 — 머리의 안내와 인물 폴더로 가는 단추(§8.4 F3). 값은 오른쪽 칸에서 고친다(MainWindow.CharacterEdit.cs — M2a).
 public sealed partial class MainWindow
@@ -47,7 +47,7 @@ public sealed partial class MainWindow
         Control guide = Guide(
             $"인물을 넣거나 표정을 바꾸는 일은 탐색기로 한다 — {AssetProject.AssetsFolder}/{AssetProject.PortraitsFolder}/<인물>/<옷>/<표정 번호>.png(01.png). " +
             $"같은 이름의 그림으로 덮어쓰면 바뀐다. 배율 · 서는 자리 · 이모지의 자리는 오른쪽에서 고친다 — 곧 인물 폴더의 {AssetProject.CharacterFileName}에 쓰고, " +
-            "켜 둔 플레이어가 그 인물이 선 줄을 다시 튼다.",
+            "켜 둔 플레이어가 다시 읽는다 — 「플레이어에 세워 보기」로 그 인물을 무대에 세워 두고 보며 맞춘다.",
             PlaceButton("인물", AssetsPath(AssetProject.PortraitsFolder)));
 
         if (library.Characters.Count == 0)
@@ -112,6 +112,8 @@ public sealed partial class MainWindow
             _characterDetail.Content = null;
             _edit = null;
             _fitButton = null;
+            _standOutfit = _standExpression = _standBackgroundBox = _standBesideBox = null;
+            _standButton = null;
             return;
         }
 
@@ -131,6 +133,7 @@ public sealed partial class MainWindow
         });
 
         detail.Children.Add(Card(BuildEditor(character, sheet)));
+        detail.Children.Add(Card(BuildStand(character)));
 
         List<OutfitView> outfitViews = [];
 
