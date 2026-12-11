@@ -20,7 +20,8 @@ public sealed record CharacterValues(double Scale, Point2 Offset, Point2? Emoji,
 /// <param name="Exists">파일이 있다. 없으면 <paramref name="Values"/>는 기본값이고 까닭은 없다 — 흔한 일이다.</param>
 /// <param name="Values">읽은 값. 읽지 못했으면 기본값 — 플레이어도 그 인물을 기본값으로 세운다.</param>
 /// <param name="Problem">읽지 못한 까닭. 읽었으면 <c>null</c>.</param>
-public sealed record CharacterFileRead(bool Exists, CharacterValues Values, string? Problem);
+/// <param name="Text">읽은 글 그대로 — 쓸 때 "읽은 뒤 바깥에서 바뀌었는가"를 이것과 견준다(<see cref="CharacterFile.Write"/>). 없거나 읽지 못했으면 <c>null</c>.</param>
+public sealed record CharacterFileRead(bool Exists, CharacterValues Values, string? Problem, string? Text = null);
 
 /// <summary>
 /// <b>인물 파일</b> — <c>assets/portraits/&lt;인물&gt;/character.json</c>.
@@ -39,7 +40,7 @@ public sealed record CharacterFileRead(bool Exists, CharacterValues Values, stri
 /// <c>format</c>은 글자 그대로 같아야 하고, <c>scale</c>은 0보다 커야 하고, 자리는 수 둘의 배열이다. 모르는 칸은 넘어간다.
 /// 플레이어가 받지 않는 파일을 여기서 받으면, 툴은 괜찮다 하는데 틀면 기본값으로 서는 일이 생긴다.
 /// </summary>
-public static class CharacterFile
+public static partial class CharacterFile
 {
     public const string Format = "ked-character/1";
 
@@ -50,7 +51,13 @@ public static class CharacterFile
     {
         try
         {
-            return File.Exists(file) ? Parse(File.ReadAllText(file)) : Missing;
+            if (!File.Exists(file))
+            {
+                return Missing;
+            }
+
+            string text = File.ReadAllText(file);
+            return Parse(text) with { Text = text };
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
