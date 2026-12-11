@@ -38,6 +38,12 @@ public static class AssetProject
 
     public const string GameFolder = "game";
 
+    /// <summary>플레이어가 트는 대본이 든 곳 — <c>game/story/&lt;이야기&gt;/</c>. 이 툴은 대본을 읽지 않는다 — 바뀌었는지만 본다(<see cref="AssetLibrary.StampOf"/>).</summary>
+    public const string GameStoryFolder = "story";
+
+    /// <summary>대본 파일의 확장자.</summary>
+    public const string ScriptExtension = ".yarn";
+
     /// <summary>이모지의 움직임 — <c>game/emojis.json</c>(Character Rig가 쓴다).</summary>
     public const string EmojisFileName = "emojis.json";
 

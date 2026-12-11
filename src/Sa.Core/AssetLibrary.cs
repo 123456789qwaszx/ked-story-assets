@@ -57,7 +57,8 @@ public sealed record Stray(StrayKind Kind, string File, string? Reason = null);
 /// 소문자 · 겹치지 않게 · 이름 순. 꼴의 정본은 런타임 docs/emoji-format.md다.
 /// </param>
 /// <param name="Problem">읽지 못한 까닭. 읽었거나 파일이 없으면 <c>null</c>.</param>
-public sealed record EmojiMotions(bool Exists, IReadOnlyList<string> SpriteKeys, string? Problem);
+/// <param name="Names">이모지의 이름(<c>emojis[].name</c>) — 대본이 <c>emoji</c>로 부르는 이름. 적힌 그대로(플레이어는 대소문자를 가린다) · 이름 순.</param>
+public sealed record EmojiMotions(bool Exists, IReadOnlyList<string> SpriteKeys, string? Problem, IReadOnlyList<string> Names);
 
 /// <summary>
 /// <b>프로젝트의 재료를 훑은 모습</b> — 화면은 이것을 그리고, 점검(<see cref="AssetChecks"/>)은 이것을 본다.
@@ -123,13 +124,19 @@ public sealed record AssetLibrary(
 
     /// <summary>
     /// 재료의 표식 — 파일의 자리 · 크기 · 고친 시각을 이은 글. 같으면 바뀐 것이 없다.
-    /// 화면이 창으로 돌아올 때 견주어, 달라졌을 때만 다시 훑는다.
+    /// 화면이 창으로 돌아올 때 견주어, 달라졌을 때만 다시 훑는다(다시 훑으면 대본과도 다시 맞댄다).
+    /// 보는 것은 <c>assets/</c> 전부 · <c>game/emojis.json</c> · 플레이어가 트는 대본(<c>game/story/</c> 아래의 <c>*.yarn</c>) — 대본이 바뀌어도 다시 맞댄다.
     /// </summary>
     public static string StampOf(string project)
     {
         System.Text.StringBuilder stamp = new();
 
-        foreach (string root in new[] { Path.Combine(project, AssetProject.AssetsFolder), Path.Combine(project, AssetProject.GameFolder, AssetProject.EmojisFileName) })
+        foreach ((string root, string pattern) in new[]
+                 {
+                     (Path.Combine(project, AssetProject.AssetsFolder), "*"),
+                     (Path.Combine(project, AssetProject.GameFolder, AssetProject.EmojisFileName), "*"),
+                     (Path.Combine(project, AssetProject.GameFolder, AssetProject.GameStoryFolder), "*" + AssetProject.ScriptExtension),
+                 })
         {
             try
             {
@@ -141,7 +148,7 @@ public sealed record AssetLibrary(
                 }
                 else if (Directory.Exists(root))
                 {
-                    files.AddRange(Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories));
+                    files.AddRange(Directory.EnumerateFiles(root, pattern, SearchOption.AllDirectories));
                 }
 
                 foreach (string file in files.OrderBy(file => file, StringComparer.Ordinal))
@@ -320,15 +327,21 @@ public sealed record AssetLibrary(
         {
             if (!File.Exists(file))
             {
-                return new EmojiMotions(false, [], null);
+                return new EmojiMotions(false, [], null, []);
             }
 
             SortedSet<string> sprites = new(StringComparer.Ordinal);
+            SortedSet<string> names = new(StringComparer.Ordinal);
 
             if (JsonNode.Parse(File.ReadAllText(file)) is JsonObject root && root["emojis"] is JsonArray emojis)
             {
                 foreach (JsonObject definition in emojis.OfType<JsonObject>())
                 {
+                    if (definition["name"] is JsonValue nameValue && nameValue.TryGetValue(out string? emojiName) && !string.IsNullOrEmpty(emojiName))
+                    {
+                        names.Add(emojiName);
+                    }
+
                     // 리그의 기본 그림.
                     foreach (JsonObject rig in Objects(definition["rigs"]))
                     {
@@ -352,11 +365,11 @@ public sealed record AssetLibrary(
                 }
             }
 
-            return new EmojiMotions(true, sprites.ToList(), null);
+            return new EmojiMotions(true, sprites.ToList(), null, names.ToList());
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException)
         {
-            return new EmojiMotions(true, [], exception.Message);
+            return new EmojiMotions(true, [], exception.Message, []);
         }
     }
 

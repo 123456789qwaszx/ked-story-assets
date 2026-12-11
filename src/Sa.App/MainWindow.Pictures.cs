@@ -7,11 +7,12 @@ using Sa.Core;
 
 namespace Sa.App;
 
-/// <summary>그림 화면의 종류 하나("배경 5")와 그 그림의 이름들 — 시험이 본다.</summary>
-internal sealed record PictureSectionView(string Title, IReadOnlyList<string> Keys);
+/// <summary>그림 화면의 종류 하나("배경 5")와 그 그림의 이름들 · 이름마다 쓰는 이야기의 글(맞대지 못했거나 이모지면 빈 글) — 시험이 본다.</summary>
+internal sealed record PictureSectionView(string Title, IReadOnlyList<string> Keys, IReadOnlyList<string> Stories);
 
-// 그림 탭 — 종류마다 작은 그림과 이름(대본이 부르는 그 이름).
+// 그림 탭 — 종류마다 작은 그림과 이름(대본이 부르는 그 이름). 대본과 맞댔으면 그림마다 쓰는 이야기를 적는다.
 // 종류의 폴더가 비어 있어도 칸은 보인다 — 어디에 넣으면 되는지를 그 자리에서 알린다.
+// 이모지 그림은 대본이 부르지 않는다(대본은 이모지의 이름을 부르고, 그림은 움직임 파일이 부른다) — 쓰는 이야기를 적지 않는다.
 public sealed partial class MainWindow
 {
     private const double PictureTileWidth = 150;
@@ -22,23 +23,24 @@ public sealed partial class MainWindow
     /// <summary>그림 탭의 종류들 — 시험이 본다.</summary>
     internal IReadOnlyList<PictureSectionView> PictureSections { get; private set; } = [];
 
-    private Control BuildPicturesTab(AssetLibrary library)
+    private Control BuildPicturesTab(AssetLibrary library, AssetUsage? usage)
     {
         List<PictureSectionView> views = [];
         StackPanel sections = new() { Spacing = 18, Margin = new Thickness(16, 12, 12, 16) };
 
-        (string Label, string Folder, IReadOnlyList<Picture> Pictures)[] kinds =
+        (string Label, string Folder, IReadOnlyList<Picture> Pictures, UseKind? Kind)[] kinds =
         [
-            ("배경", AssetProject.BackgroundsFolder, library.Backgrounds),
-            ("컷인 판", AssetProject.CutInPanelsFolder, library.CutInPanels),
-            ("팝업", AssetProject.PopupsFolder, library.Popups),
-            ("이모지", AssetProject.EmojisFolder, library.Emojis),
+            ("배경", AssetProject.BackgroundsFolder, library.Backgrounds, UseKind.Background),
+            ("컷인 판", AssetProject.CutInPanelsFolder, library.CutInPanels, UseKind.CutInPanel),
+            ("팝업", AssetProject.PopupsFolder, library.Popups, UseKind.Popup),
+            ("이모지", AssetProject.EmojisFolder, library.Emojis, null),
         ];
 
-        foreach ((string label, string folder, IReadOnlyList<Picture> pictures) in kinds)
+        foreach ((string label, string folder, IReadOnlyList<Picture> pictures, UseKind? kind) in kinds)
         {
             string title = $"{label} {pictures.Count}";
-            views.Add(new PictureSectionView(title, pictures.Select(picture => picture.Key).ToList()));
+            List<string> stories = pictures.Select(picture => usage is not null && kind is { } k ? usage.StoriesText(k, picture.Key) : string.Empty).ToList();
+            views.Add(new PictureSectionView(title, pictures.Select(picture => picture.Key).ToList(), stories));
 
             StackPanel section = new() { Spacing = 6 };
             section.Children.Add(new StackPanel
@@ -60,9 +62,10 @@ public sealed partial class MainWindow
             {
                 WrapPanel tiles = new();
 
-                foreach (Picture picture in pictures)
+                for (int i = 0; i < pictures.Count; i++)
                 {
-                    tiles.Children.Add(BuildTile(picture.File, picture.Key, $"{picture.Width}×{picture.Height}", PictureTileWidth, PictureTileHeight));
+                    Picture picture = pictures[i];
+                    tiles.Children.Add(BuildTile(picture.File, picture.Key, $"{picture.Width}×{picture.Height}", PictureTileWidth, PictureTileHeight, stories[i]));
                 }
 
                 section.Children.Add(tiles);
@@ -75,14 +78,10 @@ public sealed partial class MainWindow
         return new ScrollViewer { HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Content = sections };
     }
 
-    // 작은 그림 하나 — 그림 · 이름 · 크기. 인물의 표정도 이 꼴을 쓴다.
-    private static Control BuildTile(string file, string name, string size, double width, double height) => new Border
+    // 작은 그림 하나 — 그림 · 이름 · 크기(· 쓰는 이야기). 인물의 표정도 이 꼴을 쓴다.
+    private static Control BuildTile(string file, string name, string size, double width, double height, string note = "")
     {
-        Background = CardBrush,
-        CornerRadius = new CornerRadius(6),
-        Padding = new Thickness(6),
-        Margin = new Thickness(0, 0, 8, 8),
-        Child = new StackPanel
+        StackPanel text = new()
         {
             Width = width,
             Spacing = 2,
@@ -92,6 +91,20 @@ public sealed partial class MainWindow
                 new TextBlock { Text = name, FontSize = 12, FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis },
                 new TextBlock { Text = size, FontSize = 10, Opacity = 0.55 },
             },
-        },
-    };
+        };
+
+        if (note.Length > 0)
+        {
+            text.Children.Add(new TextBlock { Text = note, FontSize = 10, Opacity = 0.75, TextTrimming = TextTrimming.CharacterEllipsis });
+        }
+
+        return new Border
+        {
+            Background = CardBrush,
+            CornerRadius = new CornerRadius(6),
+            Padding = new Thickness(6),
+            Margin = new Thickness(0, 0, 8, 8),
+            Child = text,
+        };
+    }
 }

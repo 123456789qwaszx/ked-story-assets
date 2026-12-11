@@ -41,7 +41,7 @@ public sealed class MainWindowTests
 
         HeadlessUi.Run(() =>
         {
-            MainWindow window = new(project);
+            MainWindow window = new(project, FakeScripts.None);
             window.Show();
 
             try
@@ -68,7 +68,7 @@ public sealed class MainWindowTests
         HeadlessUi.Run(() =>
         {
             // 런처는 프로젝트 폴더를 넘기지만, 그 안의 파일을 넘겨도 열린다.
-            MainWindow window = new(Path.Combine(project, "assets", "portraits", "mina", "a", "01.png"));
+            MainWindow window = new(Path.Combine(project, "assets", "portraits", "mina", "a", "01.png"), FakeScripts.None);
             window.Show();
 
             try
@@ -111,7 +111,7 @@ public sealed class MainWindowTests
 
         HeadlessUi.Run(() =>
         {
-            MainWindow window = new(project);
+            MainWindow window = new(project, FakeScripts.None);
             window.Show();
 
             try
@@ -139,7 +139,7 @@ public sealed class MainWindowTests
 
         HeadlessUi.Run(() =>
         {
-            MainWindow window = new(project);
+            MainWindow window = new(project, FakeScripts.None);
             window.Show();
 
             try
@@ -167,7 +167,7 @@ public sealed class MainWindowTests
 
         HeadlessUi.Run(() =>
         {
-            MainWindow window = new(project);
+            MainWindow window = new(project, FakeScripts.None);
             window.Show();
 
             try
@@ -201,7 +201,7 @@ public sealed class MainWindowTests
 
         HeadlessUi.Run(() =>
         {
-            MainWindow window = new(project);
+            MainWindow window = new(project, FakeScripts.None);
             window.Show();
 
             try
@@ -225,7 +225,7 @@ public sealed class MainWindowTests
 
         HeadlessUi.Run(() =>
         {
-            MainWindow window = new(project);
+            MainWindow window = new(project, FakeScripts.None);
             window.Show();
 
             try
@@ -256,7 +256,7 @@ public sealed class MainWindowTests
 
         HeadlessUi.Run(() =>
         {
-            MainWindow window = new(project);
+            MainWindow window = new(project, FakeScripts.None);
             window.Show();
 
             try

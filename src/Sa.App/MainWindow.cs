@@ -12,6 +12,7 @@ namespace Sa.App;
 ///
 /// 화면은 <see cref="AssetLibrary"/>가 훑은 재료와 <see cref="AssetChecks"/>가 낸 점검을 그린다. 읽기만 한다 — 아무것도 고치지 않는다.
 /// 폴더가 진실이다 — 창이 쥔 것은 마지막으로 훑은 모습뿐이고, 폴더가 바뀌면 통째로 다시 훑고 다시 짓는다.
+/// 대본과 맞대는 일(<see cref="IScriptQuery"/> — <c>st</c>를 부른다)은 뒤에서 돈다 — 창을 막지 않고, 답이 오면 점검을 다시 짓는다.
 /// 탭마다의 모양은 맡은 일별 partial에 둔다 — <c>MainWindow.Characters.cs</c> · <c>MainWindow.Pictures.cs</c> · <c>MainWindow.Sounds.cs</c> · <c>MainWindow.Check.cs</c>.
 /// </summary>
 public sealed partial class MainWindow : Window
@@ -28,9 +29,14 @@ public sealed partial class MainWindow : Window
     private readonly Button _reload = new() { Content = "다시 읽기", Margin = new Thickness(0, 0, 8, 0) };
     private readonly ContentControl _body = new();
 
+    private readonly IScriptQuery _scripts;
+
     private AssetLibrary? _library;
     private IReadOnlyList<Finding> _findings = [];
     private string _stamp = string.Empty;
+    private ScriptMatch? _match;
+    private bool _matching;
+    private int _matchGeneration;
     private TabControl? _tabs;
     private int _tabIndex;
 
@@ -42,7 +48,15 @@ public sealed partial class MainWindow : Window
 
     /// <param name="startPath">열 것 — 프로젝트 폴더나 그 안의 아무 자리. 없으면 빈 창이다.</param>
     public MainWindow(string? startPath)
+        : this(startPath, new StScriptQuery())
     {
+    }
+
+    /// <param name="startPath">열 것 — 프로젝트 폴더나 그 안의 아무 자리. 없으면 빈 창이다.</param>
+    /// <param name="scripts">대본에 묻는 쪽 — 시험은 가짜를 준다(진짜 <c>st</c>를 부르지 않는다).</param>
+    internal MainWindow(string? startPath, IScriptQuery scripts)
+    {
+        _scripts = scripts;
         Title = "Story Assets";
         Width = 1180;
         Height = 760;
@@ -78,6 +92,9 @@ public sealed partial class MainWindow : Window
     internal IReadOnlyList<string> TabTitles
         => _tabs?.Items.OfType<TabItem>().Select(tab => tab.Header as string ?? string.Empty).ToList() ?? [];
 
+    /// <summary>뒤에서 도는 맞대기 — 시험이 끝나기를 기다린다. 돌지 않으면 끝난 일이다.</summary>
+    internal Task Matching { get; private set; } = Task.CompletedTask;
+
     /// <summary>탭을 고른다 — 시험이 쓴다.</summary>
     internal void SelectTab(int index)
     {
@@ -110,7 +127,8 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    private void ReloadIfChanged()
+    /// <summary>폴더(재료 · 대본)가 바뀌었으면 다시 훑고 다시 맞댄다 — 창으로 돌아올 때 부른다. 시험도 부른다.</summary>
+    internal void ReloadIfChanged()
     {
         if (_library is not null && AssetLibrary.StampOf(_library.Project) != _stamp)
         {
@@ -118,17 +136,68 @@ public sealed partial class MainWindow : Window
         }
     }
 
+    // 폴더를 훑고 화면을 짓고, 뒤에서 대본과 맞대기를 건다. 같은 프로젝트를 다시 읽을 때는 앞서 맞댄 결과를 답이 올 때까지 쓴다
+    // (방금 바꾼 재료가 대본과 어긋나는지가 곧바로 보인다) — 다른 프로젝트면 버린다.
     private void Load(string project)
     {
+        if (_library?.Project != project)
+        {
+            _match = null;
+        }
+
         _library = AssetLibrary.Read(project);
-        _findings = AssetChecks.Run(_library);
         _stamp = AssetLibrary.StampOf(project);
+        StartMatching(project);
+        Check();
+    }
+
+    // 점검을 지금의 재료와 맞댄 결과로 다시 짓고 화면을 다시 그린다.
+    private void Check()
+    {
+        if (_library is null)
+        {
+            return;
+        }
+
+        _findings = AssetChecks.Run(_library, _match);
         Rebuild();
 
         SetStatus(
             _library.Problems.Count > 0 ? string.Join(" · ", _library.Problems)
             : !_library.HasAssetsFolder ? $"이 프로젝트에는 {AssetProject.AssetsFolder}/ 폴더가 없다 — 재료를 넣으면 여기에 보인다"
             : $"읽었다 — 인물 {_library.Characters.Count} · 그림 {_library.PictureCount} · 소리 {_library.Sounds.Count} · 점검에 걸린 것 {_findings.Count}");
+    }
+
+    // 뒤에서 st에게 묻는다. 그 사이에 다시 걸면 앞의 답은 버린다(차례 번호).
+    private void StartMatching(string project)
+    {
+        int generation = ++_matchGeneration;
+        _matching = true;
+        Matching = MatchAsync(project, generation);
+    }
+
+    private async Task MatchAsync(string project, int generation)
+    {
+        ScriptMatch match;
+
+        try
+        {
+            match = await Task.Run(() => _scripts.Ask(project));
+        }
+        catch (Exception exception)
+        {
+            // 묻는 쪽은 던지지 않기로 했다 — 그래도 던지면 까닭으로 받는다. 폴더만 보는 점검은 그대로 선다.
+            match = ScriptMatch.Failed($"st에게 묻다가 막혔다 — {exception.Message}");
+        }
+
+        if (generation != _matchGeneration || _library?.Project != project)
+        {
+            return;
+        }
+
+        _matching = false;
+        _match = match;
+        Check();
     }
 
     // 머리와 몸을 지금의 모습으로 다시 짓는다 — 고른 탭과 고른 인물은 지킨다.
@@ -150,9 +219,10 @@ public sealed partial class MainWindow : Window
 
         TabControl tabs = new() { Margin = new Thickness(8, 0, 8, 0) };
         tabs.Items.Add(new TabItem { Header = $"인물 {_library.Characters.Count}", Content = BuildCharactersTab(_library) });
-        tabs.Items.Add(new TabItem { Header = $"그림 {_library.PictureCount}", Content = BuildPicturesTab(_library) });
-        tabs.Items.Add(new TabItem { Header = $"소리 {_library.Sounds.Count}", Content = BuildSoundsTab(_library) });
-        tabs.Items.Add(new TabItem { Header = _findings.Count > 0 ? $"점검 {_findings.Count}" : "점검", Content = BuildCheckTab(_findings) });
+        AssetUsage? usage = AssetUsage.Of(_match);
+        tabs.Items.Add(new TabItem { Header = $"그림 {_library.PictureCount}", Content = BuildPicturesTab(_library, usage) });
+        tabs.Items.Add(new TabItem { Header = $"소리 {_library.Sounds.Count}", Content = BuildSoundsTab(_library, usage) });
+        tabs.Items.Add(new TabItem { Header = _findings.Count > 0 ? $"점검 {_findings.Count}" : "점검", Content = BuildCheckTab(_findings, MatchLine()) });
         tabs.SelectedIndex = Math.Clamp(_tabIndex, 0, tabs.Items.Count - 1);
 
         // 탭 안의 목록에서 고르는 것도 이 이벤트로 올라온다 — 어느 쪽이든 지금 고른 탭을 적어 두면 된다.
@@ -212,6 +282,23 @@ public sealed partial class MainWindow : Window
         {
             OpenProject(path);
         }
+    }
+
+    // 점검 탭의 맞대기 한 줄 — 맞대는 중이면 그렇다고, 아니면 맞댄 결과(st가 읽지 못한 대본도 함께).
+    private string MatchLine()
+    {
+        if (_matching)
+        {
+            return ScriptMatch.MatchingText;
+        }
+
+        if (_match is null)
+        {
+            return string.Empty;
+        }
+
+        string problems = string.Concat(_match.Problems.Select(problem => $"\n대본 {problem.File}을 Story Tools가 읽지 못했다 — {problem.Why}"));
+        return _match.Describe() + problems;
     }
 
     private void SetStatus(string text) => _status.Text = text;

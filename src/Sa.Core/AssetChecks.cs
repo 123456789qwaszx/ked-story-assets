@@ -10,9 +10,12 @@ public enum Severity
     Look,
 }
 
-/// <summary>점검의 규칙 — docs/PLAN.md §5의 표와 짝이 맞는다. 규칙을 더하면 그 표에도 적는다.</summary>
+/// <summary>점검의 규칙 — docs/PLAN.md §5의 표와 짝이 맞는다. 규칙을 더하면 그 표에도 적는다. 같은 무게 안에서는 이 차례로 선다.</summary>
 public enum CheckRule
 {
+    /// <summary>대본이 부르는데 없다(§5의 1) — 대본과 맞대야 안다.</summary>
+    CalledButMissing,
+
     /// <summary>읽지 못하는 파일 — PNG가 아니다 · 깨졌다.</summary>
     UnreadableFile,
 
@@ -34,6 +37,9 @@ public enum CheckRule
     /// <summary>값을 맞추지 않은 인물 — 인물 파일이 없다.</summary>
     UntunedCharacter,
 
+    /// <summary>있는데 아무 대본도 부르지 않는다(§5의 7) — 대본과 맞대야 안다.</summary>
+    NotCalled,
+
     /// <summary>이모지의 그림은 있는데 어느 움직임도 쓰지 않는다.</summary>
     UnusedEmojiPicture,
 }
@@ -48,16 +54,22 @@ public sealed record Finding(CheckRule Rule, Severity Severity, string What, str
 /// <summary>
 /// <b>재료의 점검</b> — 훑은 모습(<see cref="AssetLibrary"/>)을 보고 걸린 것을 낸다. 읽기만 한다 — 아무것도 고치지 않는다.
 ///
-/// 여기 있는 것은 <b>폴더만 보고 아는 규칙</b>이다(docs/PLAN.md §5 — M1a).
-/// 대본과 맞대야 아는 규칙("대본이 부르는데 없다" · "아무 대본도 부르지 않는다")은 M1b에서 더한다 —
-/// 대본이 무엇을 부르는지는 Story Tools(<c>st</c>)에게 묻는다. 이 툴이 yarn을 직접 읽지 않는다.
+/// <b>폴더만 보고 아는 규칙</b>(docs/PLAN.md §5의 2 ~ 6 · 4b · 8 · 9)과 <b>대본과 맞대야 아는 규칙</b>(1 · 7)이 있다.
+/// 대본이 무엇을 부르는지는 Story Tools(<c>st</c>)에게 물은 결과(<see cref="ScriptMatch"/>)로 안다 — 이 툴이 yarn을 직접 읽지 않는다.
+/// 맞대지 못했으면 1 · 7은 내지 않는다 — 폴더만 보는 점검은 그대로 선다.
 /// </summary>
 public static class AssetChecks
 {
-    /// <summary>걸린 것 — 잘못이 먼저, 그 안에서는 규칙의 차례.</summary>
-    public static IReadOnlyList<Finding> Run(AssetLibrary library)
+    /// <summary>걸린 것 — 잘못이 먼저, 그 안에서는 규칙의 차례. <paramref name="scripts"/>가 맞댄 결과면 대본과 맞대는 규칙도 본다.</summary>
+    public static IReadOnlyList<Finding> Run(AssetLibrary library, ScriptMatch? scripts = null)
     {
         List<Finding> findings = [];
+
+        if (AssetUsage.Of(scripts) is { } usage)
+        {
+            CalledButMissing(library, scripts!, findings);
+            NotCalled(library, usage, findings);
+        }
 
         Strays(library, findings);
         BrokenCharacterFiles(library, findings);
@@ -93,6 +105,184 @@ public static class AssetChecks
                 _ => new Finding(CheckRule.OutOfLayout, Severity.Wrong, "표정", name,
                     "표정 파일의 이름은 번호다(01.png) — 이 파일은 읽지 않는다", where),
             });
+        }
+    }
+
+    // §5의 1 — 대본이 부르는데 폴더에 없다. 같은 재료를 여러 곳에서 부르면 한 줄로 — 어디서는 처음 부른 곳과 그 밖의 수.
+    private static void CalledButMissing(AssetLibrary library, ScriptMatch scripts, List<Finding> findings)
+    {
+        Dictionary<(string What, string Name, string Why), List<ScriptUse>> missing = [];
+        List<(string What, string Name, string Why)> order = [];
+
+        foreach (ScriptUse use in scripts.Uses)
+        {
+            if (Miss(library, use) is not { } miss)
+            {
+                continue;
+            }
+
+            if (!missing.TryGetValue(miss, out List<ScriptUse>? uses))
+            {
+                missing[miss] = uses = [];
+                order.Add(miss);
+            }
+
+            uses.Add(use);
+        }
+
+        foreach ((string what, string name, string why) in order)
+        {
+            List<ScriptUse> uses = missing[(what, name, why)];
+            string more = uses.Count > 1 ? $" 외 {uses.Count - 1}곳" : string.Empty;
+            findings.Add(new Finding(CheckRule.CalledButMissing, Severity.Wrong, what, name, why, uses[0].Where + more));
+        }
+    }
+
+    // 대본의 한 곳이 폴더에서 빠졌으면 (무엇 · 이름 · 왜) — 있으면 null. 모르는 목록 · 인물을 모르는 표정은 넘어간다.
+    private static (string What, string Name, string Why)? Miss(AssetLibrary library, ScriptUse use)
+    {
+        if (AssetUsage.KindOf(use.Catalog) is not { } kind)
+        {
+            return null;
+        }
+
+        string key = AssetUsage.KeyOf(kind, use.Name);
+        const string assets = AssetProject.AssetsFolder;
+
+        switch (kind)
+        {
+            case UseKind.Background:
+                return MissingPicture(library, "배경", AssetProject.BackgroundsFolder, library.Backgrounds, key);
+
+            case UseKind.CutInPanel:
+                return MissingPicture(library, "컷인 판", AssetProject.CutInPanelsFolder, library.CutInPanels, key);
+
+            case UseKind.Popup:
+                return MissingPicture(library, "팝업", AssetProject.PopupsFolder, library.Popups, key);
+
+            case UseKind.Character:
+                return library.Characters.Any(character => character.Key == key)
+                    ? null
+                    : ("인물", key, $"대본이 부르는데 없다 — {assets}/{AssetProject.PortraitsFolder}/{key}/ 폴더가 없다. 틀면 인물이 서지 않는다");
+
+            case UseKind.Face:
+                return MissingFace(library, use);
+
+            case UseKind.Sound:
+                string what = use.Catalog switch { "bgm" => "배경 음악", "sfx" => "효과음", _ => "목소리" };
+
+                if (!key.StartsWith(AssetProject.AudioFolder + "/", StringComparison.Ordinal))
+                {
+                    return (what, key, $"대본이 부르는데 없다 — 소리의 키는 {AssetProject.AudioFolder}/로 시작해야 한다(소리는 {assets}/{AssetProject.AudioFolder}/ 아래에 둔다)");
+                }
+
+                if (library.Sounds.Any(sound => sound.Key == key))
+                {
+                    return null;
+                }
+
+                return (what, key, StrayOf(library, key) is { } stray
+                    ? $"대본이 부르는데 플레이어가 읽지 못한다 — {Path.GetFileName(stray.File)}은 있지만 읽을 수 있는 소리가 아니다(아래 '소리' 줄)"
+                    : $"대본이 부르는데 없다 — {assets}/{key}{AssetProject.SoundExtension}가 없다. 틀면 소리 없이 넘어간다");
+
+            default:   // 이모지 — 움직임 파일의 이름. 파일을 못 읽었으면 견줄 것이 없다.
+                if (library.EmojiMotions.Problem is not null)
+                {
+                    return null;
+                }
+
+                string emojis = $"{AssetProject.GameFolder}/{AssetProject.EmojisFileName}";
+
+                if (!library.EmojiMotions.Exists)
+                {
+                    return ("이모지", key, $"대본이 부르는데 없다 — 이모지의 움직임 파일({emojis})이 없다. 틀면 이모지가 뜨지 않는다");
+                }
+
+                return library.EmojiMotions.Names.Contains(key, StringComparer.Ordinal)
+                    ? null
+                    : ("이모지", key, $"대본이 부르는데 없다 — {emojis}에 이 이름의 이모지가 없다(이모지의 이름은 대소문자를 가린다). 틀면 이모지가 뜨지 않는다");
+        }
+    }
+
+    private static (string What, string Name, string Why)? MissingPicture(
+        AssetLibrary library, string what, string folder, IReadOnlyList<Picture> pictures, string key)
+    {
+        if (pictures.Any(picture => picture.Key == key))
+        {
+            return null;
+        }
+
+        string relative = $"{folder}/{key}";
+
+        return (what, key, StrayOf(library, relative) is { } stray
+            ? $"대본이 부르는데 플레이어가 읽지 못한다 — {Path.GetFileName(stray.File)}은 있지만 읽을 수 있는 PNG가 아니다(아래 '파일' 줄)"
+            : $"대본이 부르는데 없다 — {AssetProject.AssetsFolder}/{relative}{AssetProject.PictureExtension}가 없다. 틀면 그림이 꺼진다");
+    }
+
+    // 표정 — st가 그 슬롯의 인물을 알 때만 본다. 인물이 없으면 인물 줄이 이미 말한다(그 인물을 세운 캐스팅이 부른다).
+    private static (string What, string Name, string Why)? MissingFace(AssetLibrary library, ScriptUse use)
+    {
+        if (use.Character is not { Length: > 0 } written
+            || library.Characters.FirstOrDefault(character => character.Key == written.Trim().ToLowerInvariant()) is not { } character)
+        {
+            return null;
+        }
+
+        string outfit = (use.Pose ?? "a").Trim().ToLowerInvariant();
+        string code = AssetLibrary.NormalizeExpressionCode(use.Name);
+        string name = $"{character.Key} · 옷 {outfit} · {use.Name.Trim()}";
+        string folder = $"{AssetProject.AssetsFolder}/{AssetProject.PortraitsFolder}/{character.Key}/{outfit}";
+
+        if (code.Length == 0)
+        {
+            return ("표정", name, "표정 번호가 아니다 — 표정은 번호(01)로 부른다. 틀면 그 표정이 서지 않는다");
+        }
+
+        if (character.Outfits.FirstOrDefault(candidate => candidate.Key == outfit) is not { } found)
+        {
+            return ("표정", name, $"대본이 부르는데 없다 — 인물 {character.Key}에게 옷 {outfit}가 없다({folder}/). 틀면 그 표정이 서지 않는다");
+        }
+
+        return found.Expressions.Any(expression => expression.Code == code)
+            ? null
+            : ("표정", name, $"대본이 부르는데 없다 — {folder}/{code}{AssetProject.PictureExtension}가 없다. 틀면 그 표정이 서지 않는다");
+    }
+
+    // 읽지 않는 파일 가운데 그 키의 것 — assets/에서 본 자리에서 확장자를 뗀 글(소문자)이 같다.
+    private static Stray? StrayOf(AssetLibrary library, string key)
+    {
+        string assets = Path.Combine(library.Project, AssetProject.AssetsFolder);
+
+        return library.Strays.FirstOrDefault(stray =>
+            Path.ChangeExtension(Path.GetRelativePath(assets, stray.File), null).Replace('\\', '/').ToLowerInvariant() == key);
+    }
+
+    // §5의 7 — 있는데 아무 대본도 부르지 않는다. 배경 · 컷인 판 · 팝업 · 소리 · 인물(이모지 그림은 8번이 맡는다).
+    private static void NotCalled(AssetLibrary library, AssetUsage usage, List<Finding> findings)
+    {
+        const string why = "있는데 아무 대본도 부르지 않는다";
+
+        foreach ((string what, UseKind kind, IReadOnlyList<Picture> pictures) in new[]
+                 {
+                     ("배경", UseKind.Background, library.Backgrounds),
+                     ("컷인 판", UseKind.CutInPanel, library.CutInPanels),
+                     ("팝업", UseKind.Popup, library.Popups),
+                 })
+        {
+            foreach (Picture picture in pictures.Where(picture => usage.UsesOf(kind, picture.Key).Count == 0))
+            {
+                findings.Add(new Finding(CheckRule.NotCalled, Severity.Look, what, picture.Key, why, AssetProject.Relative(library.Project, picture.File)));
+            }
+        }
+
+        foreach (Sound sound in library.Sounds.Where(sound => usage.UsesOf(UseKind.Sound, sound.Key).Count == 0))
+        {
+            findings.Add(new Finding(CheckRule.NotCalled, Severity.Look, "소리", sound.Key, why, AssetProject.Relative(library.Project, sound.File)));
+        }
+
+        foreach (Character character in library.Characters.Where(character => usage.UsesOf(UseKind.Character, character.Key).Count == 0))
+        {
+            findings.Add(new Finding(CheckRule.NotCalled, Severity.Look, "인물", character.Key, why, AssetProject.Relative(library.Project, character.Folder) + "/"));
         }
     }
 

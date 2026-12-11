@@ -21,8 +21,13 @@ public sealed partial class MainWindow
     /// <summary>점검의 줄들 — 시험이 본다.</summary>
     internal IReadOnlyList<FindingView> FindingViews { get; private set; } = [];
 
-    private Control BuildCheckTab(IReadOnlyList<Finding> findings)
+    /// <summary>대본과 맞댄 한 줄("대본과 맞대는 중…" · "대본과 맞대지 못했다 — …") — 시험이 본다.</summary>
+    internal string MatchText { get; private set; } = string.Empty;
+
+    private Control BuildCheckTab(IReadOnlyList<Finding> findings, string matchLine)
     {
+        MatchText = matchLine;
+
         int wrong = findings.Count(finding => finding.Severity == Severity.Wrong);
         int look = findings.Count - wrong;
 
@@ -43,9 +48,14 @@ public sealed partial class MainWindow
             Children =
             {
                 new TextBlock { Text = CheckSummary, FontSize = 16, FontWeight = FontWeight.SemiBold },
-                Hint("잘못은 틀면 빠져 보이는 것, 살펴볼 것은 틀어지지는 않는 것이다. 지금은 폴더만 보고 아는 것을 점검한다 — 점검은 읽기만 하고 아무것도 고치지 않는다."),
+                Hint("잘못은 틀면 빠져 보이는 것, 살펴볼 것은 틀어지지는 않는 것이다. 대본이 무엇을 부르는지는 Story Tools에게 묻는다 — 점검은 읽기만 하고 아무것도 고치지 않는다."),
             },
         });
+
+        if (matchLine.Length > 0)
+        {
+            rows.Children.Add(new TextBlock { Text = matchLine, FontSize = 12, Opacity = 0.85, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 4) });
+        }
 
         foreach (Finding finding in findings)
         {

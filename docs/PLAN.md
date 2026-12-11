@@ -104,20 +104,25 @@ ked의 다른 툴(Story Director · Story Tools · Character Rig)을 유니티 �
 
 | | 규칙 | 무게 | 무엇으로 아는가 | 단계 | 코드(`CheckRule`) |
 |---|---|---|---|---|---|
-| 1 | 대본이 부르는데 없는 그림 · 소리 | 잘못 | `st`의 목록과 폴더 | M1b | — |
+| 1 | 대본이 부르는데 없다 — 배경 · 컷인 판 · 팝업 · 인물 · 표정(인물을 아는 것만) · 소리 · 이모지 | 잘못 | `st`의 목록과 폴더 | **M1b** | `CalledButMissing` |
 | 2 | 읽지 못하는 파일 — PNG가 아니다 · 깨졌다 | 잘못 | 폴더 | **M1a** | `UnreadableFile` |
 | 3 | 규칙 밖의 자리나 이름 — 초상이 `<인물>/<옷>/` 바로 아래가 아니다 · 표정 파일의 이름이 번호가 아니다 | 잘못 | 폴더 | **M1a** | `OutOfLayout` |
 | 4 | 깨진 인물 파일(`character.json`) | 잘못 | 폴더 | **M1a** | `BrokenCharacterFile` |
 | 4b | 이모지의 움직임이 부르는데 그림이 없다 | 잘못 | `game/emojis.json`과 `assets/emojis` | **M1a** | `MissingEmojiPicture` |
 | 5 | 한 옷 안에서 표정마다 그림 크기가 다르다 — 표정이 바뀔 때 인물이 튄다 | 살펴볼 것 | PNG의 머리에 적힌 크기 | **M1a** | `ExpressionSizeMismatch` |
 | 6 | 값을 맞추지 않은 인물 — 인물 파일이 없어 배율 1로 선다 | 살펴볼 것 | 폴더 | **M1a** | `UntunedCharacter` |
-| 7 | 있는데 아무 대본도 부르지 않는다 | 살펴볼 것 | `st`의 목록과 폴더 | M1b | — |
+| 7 | 있는데 아무 대본도 부르지 않는다 — 배경 · 컷인 판 · 팝업 · 소리 · 인물(이모지 그림은 8번) | 살펴볼 것 | `st`의 목록과 폴더 | **M1b** | `NotCalled` |
 | 8 | 그림은 있는데 어느 이모지의 움직임도 쓰지 않는다 | 살펴볼 것 | `game/emojis.json`과 `assets/emojis` | **M1a** | `UnusedEmojiPicture` |
 | 9 | 소리 파일을 플레이어가 읽지 못한다 — WAV가 아니다(ogg · mp3 …) · 플레이어가 받지 않는 WAV(압축된 WAV 등 — 받는 것은 PCM 8 · 16 · 24 · 32 · 부동소수 32) · 깨졌다 | 잘못 | `assets/audio`와 WAV의 머리 | **M1b** | `UnreadableSound` |
 
 - **잘못** = 틀면 빠져 보이는 것. **살펴볼 것** = 틀어지지는 않는 것. 무게의 나눔은 소유자가 정했다(12-11).
 - 안 쓰는 재료는 잘못이 아니다 — 미리 넣어 두는 일이 흔하다.
 - 5번은 일부러 크기를 달리 쓰는 작품이 나오면 뺀다.
+- **1 · 7번은 대본과 맞대야 안다** — `st assets <프로젝트> --json --utf8`(Story Tools 0.2.4 — 꼴 `st-assets/1`)에게 묻는다. 맞대지 못하면(`st`가 없다 · 옛 판이다 · 시간이 넘었다 · 출력을 읽지 못했다)
+  1 · 7번은 내지 않고 그 까닭을 점검 탭에 한 줄로 보인다 — 폴더만 보는 점검은 그대로 선다.
+  1번은 같은 재료를 여러 곳에서 부르면 한 줄이다 — 어디서는 처음 부른 곳(파일 · 줄)과 "외 N곳". 이름은 플레이어처럼 맞춘다(그림 · 소리 · 인물 · 옷은 대소문자를 가리지 않는다 · 표정 번호는 두 자리로 ·
+  이모지의 이름은 가린다). 소리의 이름이 `audio/`로 시작하지 않으면 플레이어가 찾지 않는다 — 그렇게 알린다. 파일은 있는데 플레이어가 읽지 못하면(jpg · 받지 않는 WAV) "있지만 읽지 못한다"고 말한다(2 · 9번이 함께 뜬다).
+  표정은 `st`가 그 슬롯의 인물과 옷을 알 때만 본다(그 인물이 없으면 인물 줄이 말한다). 포즈(옷)만 부르는 것은 보지 않는다.
 - 9번은 WAV의 머리만 읽어 안다(`WavHeader` — 형식 덩어리와 소리 덩어리의 길이). 못 읽는 까닭의 글은 플레이어(`WavReader`)의 글 그대로다 — 플레이어가 기록에 남기는 말과 같다.
   `assets/audio/`에 든 ogg · mp3 · flac 등은 "WAV만 읽는다"로, 글 · 메모 같은 다른 파일은 조용히 넘어간다(그림과 같다).
 - 4b · 8번(이모지)의 "쓴다"는 **리그의 기본 그림과 클립이 바꿔 끼우는 그림(`sprite` 채널의 키 `s`) 모두**다. 앞의 것만 보면 바꿔 끼우는 그림을 안 쓴다고 잘못 말한다
@@ -246,6 +251,8 @@ ked의 다른 툴(Story Director · Story Tools · Character Rig)을 유니티 �
 | 프로젝트 파일(`ked-project/1`) · 폴더의 이름 | `docs/PLAN_player.md` §4 | `AssetProject` |
 | 소리의 자리 · WAV만 · 키는 `audio/<이름>`(`assets/`에서 본 경로) · 대소문자를 가리지 않는다 · 훑는 곳은 `assets/audio/` 아래뿐 | `Assets/Ked.Presentation/Stage/Audio/ProjectSounds.cs` | `AssetLibrary.ReadSounds` |
 | 받는 WAV 형식과 못 읽는 까닭의 글 | `Assets/Ked.Presentation/Stage/Audio/WavReader.cs` | `WavHeader`(머리만 읽는다 — 소리를 풀지 않는다) |
+| 이모지의 이름은 대소문자를 가린다(`emojis[].name`) | `Core/Tuning/EmojisFileDto.cs`(`EmojiDefinitionLoader` — `StringComparer.Ordinal`) | `AssetUsage.KeyOf` · `AssetLibrary.ReadEmojiMotions` |
+| 대본의 이름을 폴더의 키로 맞추는 법(그림은 종류 폴더 아래 · 소리는 `assets/`에서 본 경로 · 인물 · 옷은 소문자 · 표정 번호는 두 자리) | 위의 정본들 | `AssetUsage.KeyOf` · `AssetChecks`(1 · 7번) |
 
 ### 9.2 다른 작업자에게
 
