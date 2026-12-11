@@ -38,6 +38,9 @@ public static class AssetProject
 
     public const string GameFolder = "game";
 
+    /// <summary>이야기마다의 원고 · 층이 든 곳 — <c>stories/&lt;이야기&gt;/</c>(Director · Story Tools의 것). 이 툴은 Story Tools에 넘길 때만 쓴다.</summary>
+    public const string StoriesFolder = "stories";
+
     /// <summary>플레이어가 트는 대본이 든 곳 — <c>game/story/&lt;이야기&gt;/</c>. 이 툴은 대본을 읽지 않는다 — 바뀌었는지만 본다(<see cref="AssetLibrary.StampOf"/>).</summary>
     public const string GameStoryFolder = "story";
 

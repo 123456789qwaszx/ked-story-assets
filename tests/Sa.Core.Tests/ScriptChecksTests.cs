@@ -167,6 +167,57 @@ public sealed class ScriptChecksTests
         Assert.NotEqual(before, AssetLibrary.StampOf(project));
     }
 
+    [Fact]
+    public void 걸린_줄은_다음에_갈_곳을_안다()
+    {
+        using Bench bench = new();
+        string project = Project(bench.Work);
+        FakeProject.AddFile(project, "assets/portraits/hana/b/smile.png");
+        FakeProject.AddPicture(project, AssetProject.PopupsFolder, "map");
+
+        IReadOnlyList<Finding> findings = Check(project,
+        [
+            .. AllUses(),
+            Use("background", "dune_day", line: "mn01_009"),
+            Use("face", "09", character: "Hana", pose: "B"),
+            Use("bgm", "audio/themes/rain"),
+            Use("emoji", "Sweat"),
+        ]);
+
+        string assets = Path.Combine(project, "assets");
+
+        Finding background = Single(findings, "배경 dune_day");
+        Assert.Equal(new FolderSpot(Path.Combine(assets, "backgrounds"), false), background.Folder);
+        Assert.Equal(("moon", "mn01_009"), (background.Story, background.Line));
+        Assert.Null(background.Character);
+
+        Finding face = Single(findings, "표정 hana · 옷 b · 09");
+        Assert.Equal(new FolderSpot(Path.Combine(assets, "portraits", "hana", "b"), false), face.Folder);
+        Assert.Equal("hana", face.Character);
+
+        Assert.Equal(new FolderSpot(Path.Combine(assets, "audio", "themes"), false), Single(findings, "배경 음악 audio/themes/rain").Folder);
+        Assert.Equal(new FolderSpot(Path.Combine(project, "game", "emojis.json"), true), Single(findings, "이모지 Sweat").Folder);
+
+        // 폴더만 보고 아는 줄 — 그 파일을 고르고, 인물의 것이면 그 인물.
+        Finding stray = Single(findings, "표정 smile.png");
+        Assert.Equal(new FolderSpot(Path.Combine(assets, "portraits", "hana", "b", "smile.png"), true), stray.Folder);
+        Assert.Equal("hana", stray.Character);
+        Assert.Null(stray.Story);
+
+        Finding unused = Single(findings, "팝업 map");
+        Assert.Equal(new FolderSpot(Path.Combine(assets, "popups", "map.png"), true), unused.Folder);
+    }
+
+    [Fact]
+    public void 진짜_바깥도_st가_없거나_파일이_없으면_켜지_않고_까닭으로_답한다()
+    {
+        using Bench bench = new();
+        DesktopOutside outside = new(new StScriptQuery(Path.Combine(bench.Work, "없는 곳")));
+
+        Assert.StartsWith("Story Tools를 찾지 못했다 — st의 자리가 없다", outside.OpenStoryTools(bench.Work));
+        Assert.StartsWith("없는 파일이다", outside.Reveal(new FolderSpot(Path.Combine(bench.Work, "없다.png"), true)));
+    }
+
     // 지어낸 작품 — 대본이 부르는 것(AllUses)이 모두 있다. 대본 파일은 표식을 보려고 둔 것이다(이 툴은 읽지 않는다).
     private static string Project(string work)
     {
@@ -203,4 +254,6 @@ public sealed class ScriptChecksTests
         => AssetChecks.Run(AssetLibrary.Read(project), ScriptMatch.Of(uses, []));
 
     private static string Why(IEnumerable<Finding> findings, string name) => Assert.Single(findings, finding => finding.Name == name).Why;
+
+    private static Finding Single(IEnumerable<Finding> findings, string title) => Assert.Single(findings, finding => $"{finding.What} {finding.Name}" == title);
 }

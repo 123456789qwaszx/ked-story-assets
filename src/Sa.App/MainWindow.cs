@@ -30,6 +30,7 @@ public sealed partial class MainWindow : Window
     private readonly ContentControl _body = new();
 
     private readonly IScriptQuery _scripts;
+    private readonly IOutside _outside;
 
     private AssetLibrary? _library;
     private IReadOnlyList<Finding> _findings = [];
@@ -52,11 +53,18 @@ public sealed partial class MainWindow : Window
     {
     }
 
+    private MainWindow(string? startPath, StScriptQuery st)
+        : this(startPath, st, new DesktopOutside(st))
+    {
+    }
+
     /// <param name="startPath">열 것 — 프로젝트 폴더나 그 안의 아무 자리. 없으면 빈 창이다.</param>
     /// <param name="scripts">대본에 묻는 쪽 — 시험은 가짜를 준다(진짜 <c>st</c>를 부르지 않는다).</param>
-    internal MainWindow(string? startPath, IScriptQuery scripts)
+    /// <param name="outside">탐색기 · Story Tools를 여는 쪽 — 시험은 가짜를 준다(프로세스를 켜지 않는다). 없으면 진짜.</param>
+    internal MainWindow(string? startPath, IScriptQuery scripts, IOutside? outside = null)
     {
         _scripts = scripts;
+        _outside = outside ?? new DesktopOutside(new StScriptQuery());
         Title = "Story Assets";
         Width = 1180;
         Height = 760;
@@ -94,6 +102,9 @@ public sealed partial class MainWindow : Window
 
     /// <summary>뒤에서 도는 맞대기 — 시험이 끝나기를 기다린다. 돌지 않으면 끝난 일이다.</summary>
     internal Task Matching { get; private set; } = Task.CompletedTask;
+
+    /// <summary>고른 탭의 차례 — 시험이 본다.</summary>
+    internal int SelectedTab => _tabs?.SelectedIndex ?? -1;
 
     /// <summary>탭을 고른다 — 시험이 쓴다.</summary>
     internal void SelectTab(int index)

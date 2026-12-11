@@ -44,12 +44,32 @@ public enum CheckRule
     UnusedEmojiPicture,
 }
 
-/// <summary>점검에 걸린 것 하나 — 화면의 한 줄이다. 글은 여기서 정한다(화면 없이 시험한다).</summary>
+/// <summary>
+/// 점검에 걸린 것 하나 — 화면의 한 줄이다. 글은 여기서 정한다(화면 없이 시험한다).
+/// 다음에 갈 곳(docs/PLAN.md §4.2)도 여기서 정한다 — 화면은 있는 것만 단추로 세운다.
+/// </summary>
 /// <param name="What">무엇의 종류 — "배경" · "표정" · "인물" · "파일".</param>
 /// <param name="Name">그것의 이름.</param>
 /// <param name="Why">왜 걸렸는가 — 그리고 틀면 어떻게 되는가.</param>
 /// <param name="Where">어디 — 프로젝트에서 본 자리나 견줄 값.</param>
-public sealed record Finding(CheckRule Rule, Severity Severity, string What, string Name, string Why, string Where);
+public sealed record Finding(CheckRule Rule, Severity Severity, string What, string Name, string Why, string Where)
+{
+    /// <summary>「폴더에서 보기」 — 탐색기에서 열 자리(절대 경로). 없으면 단추가 없다.</summary>
+    public FolderSpot? Folder { get; init; }
+
+    /// <summary>「인물 화면에서 보기」 — 그 인물의 키. 없으면 단추가 없다.</summary>
+    public string? Character { get; init; }
+
+    /// <summary>「Story Tools에서 열기」 — 이야기의 이름(<c>stories/&lt;이야기&gt;</c>). 그 줄은 넘기지 못한다 — <see cref="Line"/>은 사람이 찾는다.</summary>
+    public string? Story { get; init; }
+
+    /// <summary>그 이야기에서 찾을 줄의 ID — 알릴 때 쓴다(Story Tools는 줄을 받지 못한다).</summary>
+    public string? Line { get; init; }
+}
+
+/// <summary>탐색기에서 열 자리 — <paramref name="Select"/>면 그 파일(이나 폴더)을 고른 채 그 부모를, 아니면 그 폴더를 연다.</summary>
+/// <param name="Path">절대 경로. 고르지 않고 열 폴더는 아직 없을 수 있다 — 여는 쪽이 있는 위 폴더를 연다.</param>
+public sealed record FolderSpot(string Path, bool Select);
 
 /// <summary>
 /// <b>재료의 점검</b> — 훑은 모습(<see cref="AssetLibrary"/>)을 보고 걸린 것을 낸다. 읽기만 한다 — 아무것도 고치지 않는다.
@@ -85,12 +105,18 @@ public static class AssetChecks
 
     private static void Strays(AssetLibrary library, List<Finding> findings)
     {
+        string portraits = Path.Combine(library.Project, AssetProject.AssetsFolder, AssetProject.PortraitsFolder);
+
         foreach (Stray stray in library.Strays)
         {
             string where = AssetProject.Relative(library.Project, stray.File);
             string name = Path.GetFileName(stray.File);
 
-            findings.Add(stray.Kind switch
+            // 초상 폴더 안의 파일이면 그 인물 — 인물 화면에서 볼 수 있다.
+            string[] parts = Path.GetRelativePath(portraits, stray.File).Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            string? character = parts.Length > 1 && parts[0] != ".." ? parts[0].Trim().ToLowerInvariant() : null;
+
+            Finding finding = stray.Kind switch
             {
                 StrayKind.NotPng => new Finding(CheckRule.UnreadableFile, Severity.Wrong, "파일", name,
                     "PNG만 읽는다 — 이 파일은 없는 것으로 본다", where),
@@ -104,6 +130,12 @@ public static class AssetChecks
                     $"플레이어가 읽지 못하는 WAV다 — {stray.Reason}. 틀면 소리 없이 넘어간다", where),
                 _ => new Finding(CheckRule.OutOfLayout, Severity.Wrong, "표정", name,
                     "표정 파일의 이름은 번호다(01.png) — 이 파일은 읽지 않는다", where),
+            };
+
+            findings.Add(finding with
+            {
+                Folder = new FolderSpot(stray.File, true),
+                Character = character is not null && library.Characters.Any(known => known.Key == character) ? character : null,
             });
         }
     }
@@ -134,8 +166,36 @@ public static class AssetChecks
         {
             List<ScriptUse> uses = missing[(what, name, why)];
             string more = uses.Count > 1 ? $" 외 {uses.Count - 1}곳" : string.Empty;
-            findings.Add(new Finding(CheckRule.CalledButMissing, Severity.Wrong, what, name, why, uses[0].Where + more));
+            findings.Add(WithPlace(library, new Finding(CheckRule.CalledButMissing, Severity.Wrong, what, name, why, uses[0].Where + more), uses[0]));
         }
+    }
+
+    // 빠진 재료가 들어갈 자리 · 볼 인물 — 1번 줄의 다음에 갈 곳. 이모지는 움직임 파일을 고른다(이름은 그 파일이 짓는다).
+    private static Finding WithPlace(AssetLibrary library, Finding finding, ScriptUse use)
+    {
+        string assets = Path.Combine(library.Project, AssetProject.AssetsFolder);
+        UseKind? kind = AssetUsage.KindOf(use.Catalog);
+        string key = kind is { } k ? AssetUsage.KeyOf(k, use.Name) : use.Name;
+
+        FolderSpot? folder = kind switch
+        {
+            UseKind.Background => new FolderSpot(Path.Combine(assets, AssetProject.BackgroundsFolder), false),
+            UseKind.CutInPanel => new FolderSpot(Path.Combine(assets, AssetProject.CutInPanelsFolder), false),
+            UseKind.Popup => new FolderSpot(Path.Combine(assets, AssetProject.PopupsFolder), false),
+            UseKind.Character => new FolderSpot(Path.Combine(assets, AssetProject.PortraitsFolder), false),
+            UseKind.Face when use.Character is { } character
+                => new FolderSpot(Path.Combine(assets, AssetProject.PortraitsFolder, character.Trim().ToLowerInvariant(), (use.Pose ?? "a").Trim().ToLowerInvariant()), false),
+            UseKind.Sound when key.StartsWith(AssetProject.AudioFolder + "/", StringComparison.Ordinal)
+                => new FolderSpot(Path.GetDirectoryName(Path.Combine(assets, key.Replace('/', Path.DirectorySeparatorChar)))!, false),
+            UseKind.Sound => new FolderSpot(Path.Combine(assets, AssetProject.AudioFolder), false),
+            UseKind.Emoji when library.EmojiMotions.Exists
+                => new FolderSpot(Path.Combine(library.Project, AssetProject.GameFolder, AssetProject.EmojisFileName), true),
+            _ => null,
+        };
+
+        string? shown = kind == UseKind.Face && use.Character is { } who ? who.Trim().ToLowerInvariant() : null;
+
+        return finding with { Folder = folder, Character = shown, Story = use.Story, Line = use.Line };
     }
 
     // 대본의 한 곳이 폴더에서 빠졌으면 (무엇 · 이름 · 왜) — 있으면 null. 모르는 목록 · 인물을 모르는 표정은 넘어간다.
@@ -271,18 +331,28 @@ public static class AssetChecks
         {
             foreach (Picture picture in pictures.Where(picture => usage.UsesOf(kind, picture.Key).Count == 0))
             {
-                findings.Add(new Finding(CheckRule.NotCalled, Severity.Look, what, picture.Key, why, AssetProject.Relative(library.Project, picture.File)));
+                findings.Add(new Finding(CheckRule.NotCalled, Severity.Look, what, picture.Key, why, AssetProject.Relative(library.Project, picture.File))
+                {
+                    Folder = new FolderSpot(picture.File, true),
+                });
             }
         }
 
         foreach (Sound sound in library.Sounds.Where(sound => usage.UsesOf(UseKind.Sound, sound.Key).Count == 0))
         {
-            findings.Add(new Finding(CheckRule.NotCalled, Severity.Look, "소리", sound.Key, why, AssetProject.Relative(library.Project, sound.File)));
+            findings.Add(new Finding(CheckRule.NotCalled, Severity.Look, "소리", sound.Key, why, AssetProject.Relative(library.Project, sound.File))
+            {
+                Folder = new FolderSpot(sound.File, true),
+            });
         }
 
         foreach (Character character in library.Characters.Where(character => usage.UsesOf(UseKind.Character, character.Key).Count == 0))
         {
-            findings.Add(new Finding(CheckRule.NotCalled, Severity.Look, "인물", character.Key, why, AssetProject.Relative(library.Project, character.Folder) + "/"));
+            findings.Add(new Finding(CheckRule.NotCalled, Severity.Look, "인물", character.Key, why, AssetProject.Relative(library.Project, character.Folder) + "/")
+            {
+                Folder = new FolderSpot(character.Folder, true),
+                Character = character.Key,
+            });
         }
     }
 
@@ -292,9 +362,14 @@ public static class AssetChecks
         {
             if (character.File.Problem is { } problem)
             {
+                string file = Path.Combine(character.Folder, AssetProject.CharacterFileName);
                 findings.Add(new Finding(CheckRule.BrokenCharacterFile, Severity.Wrong, "인물", character.Key,
                     $"인물 파일을 읽지 못했다 — 기본값(배율 1 · 자리 0)으로 선다. {problem}",
-                    AssetProject.Relative(library.Project, Path.Combine(character.Folder, AssetProject.CharacterFileName))));
+                    AssetProject.Relative(library.Project, file))
+                {
+                    Folder = new FolderSpot(file, true),
+                    Character = character.Key,
+                });
             }
         }
     }
@@ -309,7 +384,10 @@ public static class AssetChecks
             {
                 findings.Add(new Finding(CheckRule.MissingEmojiPicture, Severity.Wrong, "이모지 그림", sprite,
                     "이모지의 움직임이 부르는데 그림이 없다",
-                    $"{AssetProject.AssetsFolder}/{AssetProject.EmojisFolder}/{sprite}{AssetProject.PictureExtension}"));
+                    $"{AssetProject.AssetsFolder}/{AssetProject.EmojisFolder}/{sprite}{AssetProject.PictureExtension}")
+                {
+                    Folder = new FolderSpot(Path.Combine(library.Project, AssetProject.AssetsFolder, AssetProject.EmojisFolder), false),
+                });
             }
         }
     }
@@ -338,7 +416,11 @@ public static class AssetChecks
 
                 findings.Add(new Finding(CheckRule.ExpressionSizeMismatch, Severity.Look, "인물", $"{character.Key} · 옷 {outfit.Key}",
                     "표정마다 그림 크기가 다르다 — 표정이 바뀔 때 인물이 튄다",
-                    $"대부분 {sizes[0].Key.Width}×{sizes[0].Key.Height} · {shown}{more}"));
+                    $"대부분 {sizes[0].Key.Width}×{sizes[0].Key.Height} · {shown}{more}")
+                {
+                    Folder = new FolderSpot(odd[0].File, true),
+                    Character = character.Key,
+                });
             }
         }
     }
@@ -351,7 +433,11 @@ public static class AssetChecks
             {
                 findings.Add(new Finding(CheckRule.UntunedCharacter, Severity.Look, "인물", character.Key,
                     "값을 맞추지 않았다 — 인물 파일이 없어 배율 1 · 자리 0으로 선다",
-                    AssetProject.Relative(library.Project, character.Folder) + "/"));
+                    AssetProject.Relative(library.Project, character.Folder) + "/")
+                {
+                    Folder = new FolderSpot(character.Folder, false),
+                    Character = character.Key,
+                });
             }
         }
     }
@@ -372,7 +458,10 @@ public static class AssetChecks
             {
                 findings.Add(new Finding(CheckRule.UnusedEmojiPicture, Severity.Look, "이모지 그림", picture.Key,
                     "그림은 있는데 어느 이모지의 움직임도 쓰지 않는다",
-                    AssetProject.Relative(library.Project, picture.File)));
+                    AssetProject.Relative(library.Project, picture.File))
+                {
+                    Folder = new FolderSpot(picture.File, true),
+                });
             }
         }
     }
