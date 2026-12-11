@@ -177,38 +177,26 @@ public sealed partial class MainWindow
         StackPanel rows = new() { Spacing = 8 };
 
         rows.Children.Add(Row("배율",
-            NumberField("배율", edit.Scale, 0.01, 10, 0.01, CharacterFile.ScaleDigits, (0.1, 2.0), 3, value => { edit.Scale = value; EditChanged(); })));
+            NumberField("배율", edit.Scale, 0.01, 10, 0.01, CharacterFile.ScaleDigits, (0.1, 2.0), 3, value => { edit.Scale = value; SyncOutfitRows(edit); EditChanged(); })));
 
         rows.Children.Add(Row("서는 자리 x",
-            NumberField("자리 x", edit.OffsetX, -5000, 5000, 1, CharacterFile.PointDigits, (-1080, 1080), 0, value => { edit.OffsetX = value; EditChanged(); })));
+            NumberField("자리 x", edit.OffsetX, -5000, 5000, 1, CharacterFile.PointDigits, (-1080, 1080), 0, value => { edit.OffsetX = value; SyncOutfitRows(edit); EditChanged(); })));
 
         rows.Children.Add(Row("서는 자리 y",
-            NumberField("자리 y", edit.OffsetY, -5000, 5000, 1, CharacterFile.PointDigits, (-1080, 1080), 0, value => { edit.OffsetY = value; EditChanged(); })));
+            NumberField("자리 y", edit.OffsetY, -5000, 5000, 1, CharacterFile.PointDigits, (-1080, 1080), 0, value => { edit.OffsetY = value; SyncOutfitRows(edit); EditChanged(); })));
 
         rows.Children.Add(EmojiRow("이모지", "이모지의 자리", edit.Emoji, character, edit.Scale, point => { edit.Emoji = point; EditChanged(); }));
 
-        // 옷마다의 이모지 자리 — 옷이 둘 이상이거나 파일에 이미 적혀 있으면.
-        List<string> outfits = character.Outfits.Select(outfit => outfit.Key).Union(edit.OutfitEmoji.Keys).Order(StringComparer.Ordinal).ToList();
-
-        if (outfits.Count > 1 || edit.OutfitEmoji.Count > 0)
+        // 옷마다의 이모지 자리는 옷의 줄에 있다(N3 — 소유자 12-11 안 B). 여기에는 폴더가 없는 옷에 적힌 것만 — 걷을 수 있게.
+        foreach (string outfit in edit.OutfitEmoji.Keys.Where(outfit => character.Outfits.All(o => o.Key != outfit)).Order(StringComparer.Ordinal).ToList())
         {
-            foreach (string outfit in outfits)
-            {
-                Point2? current = edit.OutfitEmoji.TryGetValue(outfit, out Point2 point) ? point : null;
-                rows.Children.Add(EmojiRow($"옷 {outfit} 이모지", $"옷 {outfit}의 이모지", current, character, edit.Scale, value =>
-                {
-                    if (value is { } p)
-                    {
-                        edit.OutfitEmoji[outfit] = p;
-                    }
-                    else
-                    {
-                        edit.OutfitEmoji.Remove(outfit);
-                    }
+            rows.Children.Add(OutfitEmojiRow(character, edit, outfit, $"옷 {outfit}의 이모지"));
+        }
 
-                    EditChanged();
-                }));
-            }
+        // 옷마다의 배율 · 서는 자리(N3).
+        if (BuildOutfitRows(character, edit) is { } outfitRows)
+        {
+            rows.Children.Add(outfitRows);
         }
 
         ScreenFit? fit = CharacterFit.ToScreenHeight(character);
@@ -220,6 +208,7 @@ public sealed partial class MainWindow
         {
             if (CharacterFit.ToScreenHeight(character) is { } answer)
             {
+                // 인물의 값만 — 옷에 적은 값은 그대로 둔다(옷은 옷의 줄에서 맞춘다).
                 SetEditorNumber("배율", answer.Scale);
                 SetEditorNumber("자리 y", answer.OffsetY);
 
@@ -328,8 +317,28 @@ public sealed partial class MainWindow
         return new StackPanel { Children = { tile, box } };
     }
 
+    // 옷 하나의 이모지 자리 한 줄 — 옷의 줄 안(라벨 「이모지」)이거나, 폴더가 없는 옷이면 인물의 값 아래.
+    private Control OutfitEmojiRow(Character character, CharacterEdit edit, string outfit, string label, double labelWidth = RowLabelWidth)
+    {
+        Point2? current = edit.OutfitEmoji.TryGetValue(outfit, out Point2 point) ? point : null;
+
+        return EmojiRow($"옷 {outfit} 이모지", label, current, character, edit.Scale, value =>
+        {
+            if (value is { } p)
+            {
+                edit.OutfitEmoji[outfit] = p;
+            }
+            else
+            {
+                edit.OutfitEmoji.Remove(outfit);
+            }
+
+            EditChanged();
+        }, labelWidth);
+    }
+
     // 이모지의 자리 한 줄 — 「따로 정한다」를 끄면 무대의 기본 자리(파일에서 칸을 걷는다).
-    private Control EmojiRow(string field, string label, Point2? current, Character character, double scale, Action<Point2?> changed)
+    private Control EmojiRow(string field, string label, Point2? current, Character character, double scale, Action<Point2?> changed, double labelWidth = RowLabelWidth)
     {
         // 처음 켤 때의 자리 — 그린 그림 높이의 4분의 3(머리께). 손으로 맞출 출발점일 뿐이다.
         double height = character.Outfits.SelectMany(outfit => outfit.Expressions).Select(expression => expression.Height).FirstOrDefault();
@@ -351,7 +360,7 @@ public sealed partial class MainWindow
 
         _editorToggles[field] = toggle;
         ToolTip.SetTip(toggle, "끄면 무대의 기본 자리에 뜬다 — 발에서 잰 px, y는 위");
-        return Row(label, toggle, x, y);
+        return Row(label, labelWidth, toggle, x, y);
     }
 
     // 수 칸 하나(· 슬라이더) — 슬라이더는 넓게 끌고, 칸은 정확히 넣는다. 둘은 서로 따라간다.
@@ -413,10 +422,14 @@ public sealed partial class MainWindow
         return box;
     }
 
-    private static Control Row(string label, params Control[] controls)
+    private const double RowLabelWidth = 110;
+
+    private static Control Row(string label, params Control[] controls) => Row(label, RowLabelWidth, controls);
+
+    private static Control Row(string label, double labelWidth, params Control[] controls)
     {
         StackPanel row = new() { Orientation = Orientation.Horizontal, Spacing = 8 };
-        row.Children.Add(new TextBlock { Text = label, Width = 110, FontSize = 13, VerticalAlignment = VerticalAlignment.Center });
+        row.Children.Add(new TextBlock { Text = label, Width = labelWidth, FontSize = 13, VerticalAlignment = VerticalAlignment.Center });
 
         foreach (Control control in controls)
         {
@@ -445,9 +458,34 @@ public sealed partial class MainWindow
 
         public Dictionary<string, string> ExpressionNames { get; } = new(values.ExpressionNames, StringComparer.Ordinal);
 
+        /// <summary>옷마다의 배율 · 서는 자리 — 파일에 적힌 옷의 이름 그대로.</summary>
+        public Dictionary<string, OutfitAnchor> OutfitAnchors { get; } = new(values.OutfitAnchors, StringComparer.Ordinal);
+
+        public OutfitAnchor? AnchorOf(string outfit) => ToValues().AnchorOf(outfit);
+
+        public double ScaleFor(string outfit) => AnchorOf(outfit)?.Scale ?? Scale;
+
+        public Point2 OffsetFor(string outfit) => AnchorOf(outfit)?.Offset ?? new Point2(OffsetX, OffsetY);
+
+        /// <summary>그 옷의 값을 바꾼다 — 비우면(<c>null</c> · 빈 값) 걷는다. 파일에 대소문자만 다른 이름이 있으면 그 이름에 적는다(같은 옷이 둘이 되지 않게).</summary>
+        public void SetAnchor(string outfit, OutfitAnchor? anchor)
+        {
+            string key = OutfitAnchors.Keys.LastOrDefault(existing => string.Equals(existing.Trim(), outfit.Trim(), StringComparison.OrdinalIgnoreCase)) ?? outfit;
+
+            if (anchor is null || anchor.IsEmpty)
+            {
+                OutfitAnchors.Remove(key);
+            }
+            else
+            {
+                OutfitAnchors[key] = anchor;
+            }
+        }
+
         public CharacterValues ToValues() => new(Scale, new Point2(OffsetX, OffsetY), Emoji, new Dictionary<string, Point2>(OutfitEmoji, StringComparer.Ordinal))
         {
             ExpressionNames = new Dictionary<string, string>(ExpressionNames, StringComparer.Ordinal),
+            OutfitAnchors = new Dictionary<string, OutfitAnchor>(OutfitAnchors, StringComparer.Ordinal),
         };
     }
 }

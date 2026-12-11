@@ -6,6 +6,16 @@ namespace Sa.Core;
 /// <summary>무대의 한 점(px) — 인물 파일의 <c>[x, y]</c>.</summary>
 public readonly record struct Point2(double X, double Y);
 
+/// <summary>
+/// 옷마다의 배율 · 서는 자리 — 인물 파일의 <c>outfits.&lt;옷&gt;.scale</c> · <c>offset</c>(플레이어 0.5부터 — 런타임 <c>docs/PLAN_player.md</c> §7.9).
+/// 적지 않은 칸(<c>null</c>)은 <b>칸마다</b> 인물의 값을 따른다.
+/// </summary>
+public sealed record OutfitAnchor(double? Scale, Point2? Offset)
+{
+    /// <summary>두 칸 모두 비었다 — 인물의 값을 따른다(파일에 적지 않는다).</summary>
+    public bool IsEmpty => Scale is null && Offset is null;
+}
+
 /// <summary>인물의 값 — 인물 파일에 적힌 것. 적지 않은 칸은 기본값이다.</summary>
 /// <param name="Scale">배율 — 기본 1.</param>
 /// <param name="Offset">서는 자리의 어긋남(px) — 기본 (0, 0).</param>
@@ -15,6 +25,9 @@ public sealed record CharacterValues(double Scale, Point2 Offset, Point2? Emoji,
 {
     private static readonly IReadOnlyDictionary<string, string> NoNames = new Dictionary<string, string>();
 
+    // Default보다 앞에 둔다 — 정적 칸은 적힌 차례로 채워진다.
+    private static readonly IReadOnlyDictionary<string, OutfitAnchor> NoAnchors = new Dictionary<string, OutfitAnchor>();
+
     public static CharacterValues Default { get; } = new(1, new Point2(0, 0), null, new Dictionary<string, Point2>());
 
     /// <summary>
@@ -22,6 +35,31 @@ public sealed record CharacterValues(double Scale, Point2 Offset, Point2? Emoji,
     /// 칸은 <c>"expressions"</c>이고 <b>툴만 쓴다</b> — 플레이어는 모르는 칸을 넘어간다(§4.3에 적어 넘긴다).
     /// </summary>
     public IReadOnlyDictionary<string, string> ExpressionNames { get; init; } = NoNames;
+
+    /// <summary>옷마다의 배율 · 서는 자리 — 옷의 이름(적힌 그대로) → 값. 빈 값은 담지 않는다.</summary>
+    public IReadOnlyDictionary<string, OutfitAnchor> OutfitAnchors { get; init; } = NoAnchors;
+
+    /// <summary>그 옷에 적힌 값 — 이름은 대소문자를 가리지 않는다(플레이어와 같다 · 같은 이름이 둘이면 나중 것). 없으면 <c>null</c>.</summary>
+    public OutfitAnchor? AnchorOf(string outfit)
+    {
+        OutfitAnchor? found = null;
+
+        foreach ((string key, OutfitAnchor anchor) in OutfitAnchors)
+        {
+            if (string.Equals(key.Trim(), outfit.Trim(), StringComparison.OrdinalIgnoreCase))
+            {
+                found = anchor;
+            }
+        }
+
+        return found;
+    }
+
+    /// <summary>그 옷으로 설 때의 배율 — 옷에 적었으면 그것, 아니면 인물의 배율(플레이어 0.5의 셈).</summary>
+    public double ScaleFor(string outfit) => AnchorOf(outfit)?.Scale ?? Scale;
+
+    /// <summary>그 옷으로 설 때의 서는 자리 — 옷에 적었으면 그것, 아니면 인물의 자리.</summary>
+    public Point2 OffsetFor(string outfit) => AnchorOf(outfit)?.Offset ?? Offset;
 }
 
 /// <summary>인물 파일을 읽은 결과.</summary>
@@ -40,12 +78,12 @@ public sealed record CharacterFileRead(bool Exists, CharacterValues Values, stri
 ///   "scale": 0.585366,
 ///   "offset": [0, 223.9024],
 ///   "emoji": [0, 800],
-///   "outfits": { "b": { "emoji": [0, 760] } }
+///   "outfits": { "b": { "scale": 0.52, "offset": [0, 190], "emoji": [0, 760] } }
 /// }
 /// </code>
 ///
 /// 읽는 규칙의 정본은 플레이어다 — 런타임의 <c>ProjectCharacters</c>. 여기는 그것과 같은 답을 내야 한다:
-/// <c>format</c>은 글자 그대로 같아야 하고, <c>scale</c>은 0보다 커야 하고, 자리는 수 둘의 배열이다. 모르는 칸은 넘어간다.
+/// <c>format</c>은 글자 그대로 같아야 하고, <c>scale</c>은 0보다 커야 하고(옷의 것도), 자리는 수 둘의 배열이다. 모르는 칸은 넘어간다.
 /// 플레이어가 받지 않는 파일을 여기서 받으면, 툴은 괜찮다 하는데 틀면 기본값으로 서는 일이 생긴다.
 /// </summary>
 public static partial class CharacterFile
@@ -115,29 +153,47 @@ public static partial class CharacterFile
         }
 
         Dictionary<string, Point2> outfitEmoji = new(StringComparer.Ordinal);
+        Dictionary<string, OutfitAnchor> outfitAnchors = new(StringComparer.Ordinal);
 
         if (root["outfits"] is { } outfitsNode)
         {
             if (outfitsNode is not JsonObject outfits)
             {
-                return Broken("\"outfits\"는 { \"옷\": { \"emoji\": [x, y] } } 꼴이어야 한다");
+                return Broken("\"outfits\"는 { \"옷\": { \"scale\": 1, \"offset\": [x, y], \"emoji\": [x, y] } } 꼴이어야 한다");
             }
 
             foreach ((string outfit, JsonNode? node) in outfits)
             {
-                if (node is not JsonObject values || !TryPoint(values, "emoji", out Point2? point))
+                if (node is not JsonObject values || !TryPoint(values, "emoji", out Point2? point) || !TryPoint(values, "offset", out Point2? outfitOffset))
                 {
-                    return Broken($"\"outfits\"의 \"{outfit}\"은 {{ \"emoji\": [x, y] }} 꼴이어야 한다");
+                    return Broken($"\"outfits\"의 \"{outfit}\"은 {{ \"scale\": 1, \"offset\": [x, y], \"emoji\": [x, y] }} 꼴이어야 한다");
+                }
+
+                double? outfitScale = null;
+
+                if (values["scale"] is { } outfitScaleNode)
+                {
+                    if (!TryNumber(outfitScaleNode, out double number) || !(number > 0))
+                    {
+                        return Broken($"\"outfits.{outfit}.scale\"은 0보다 큰 수여야 한다");
+                    }
+
+                    outfitScale = number;
                 }
 
                 if (point is { } position)
                 {
                     outfitEmoji[outfit] = position;
                 }
+
+                if (outfitScale is not null || outfitOffset is not null)
+                {
+                    outfitAnchors[outfit] = new OutfitAnchor(outfitScale, outfitOffset);
+                }
             }
         }
 
-        return new CharacterFileRead(true, new CharacterValues(scale, offset ?? new Point2(0, 0), emoji, outfitEmoji) { ExpressionNames = ReadNames(root) }, null);
+        return new CharacterFileRead(true, new CharacterValues(scale, offset ?? new Point2(0, 0), emoji, outfitEmoji) { ExpressionNames = ReadNames(root), OutfitAnchors = outfitAnchors }, null);
     }
 
     // 표정의 이름 — 툴만 쓰는 칸이라 꼴이 틀려도 파일을 깨진 것으로 보지 않는다(플레이어는 이 칸을 읽지 않고 그 인물을 바르게 세운다).

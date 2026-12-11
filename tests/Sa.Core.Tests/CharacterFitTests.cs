@@ -34,9 +34,9 @@ public sealed class CharacterFitTests
         ScreenFit fit = CharacterFit.ToScreenHeight(Character(("a", 1845), ("b", 2022)))!;
 
         Assert.Equal(0.585366, fit.Scale);
-        Assert.Equal("옷 · 표정마다 그림의 높이가 다르다(1845 · 2022) — 옷마다 배율은 아직 플레이어가 받지 않는다", fit.Note);
+        Assert.Equal("옷 · 표정마다 그림의 높이가 다르다(1845 · 2022) — 다른 옷은 옷의 줄에서 그 옷으로 맞춘다", fit.Note);
         Assert.Equal(
-            "화면 높이에 맞췄다 — 옷 a의 01의 높이 1845 → 배율 0.585366 · 자리 y 223.9024 · 옷 · 표정마다 그림의 높이가 다르다(1845 · 2022) — 옷마다 배율은 아직 플레이어가 받지 않는다",
+            "화면 높이에 맞췄다 — 옷 a의 01의 높이 1845 → 배율 0.585366 · 자리 y 223.9024 · 옷 · 표정마다 그림의 높이가 다르다(1845 · 2022) — 다른 옷은 옷의 줄에서 그 옷으로 맞춘다",
             fit.Describe());
     }
 

@@ -18,8 +18,8 @@ public sealed record ScreenFit(double Scale, double OffsetY, int PictureHeight, 
 public static class CharacterFit
 {
     /// <summary>
-    /// 그 인물의 첫 옷 · 첫 표정의 높이로 셈한다. 표정이 하나도 없으면 <c>null</c>(셈할 그림이 없다).
-    /// 옷 · 표정마다 높이가 다르면 그렇다고 덧붙인다 — 옷마다 배율은 플레이어가 받아야 한다(M2b · §4.3).
+    /// 그 인물의 첫 옷 · 첫 표정의 높이로 셈한다 — 인물의 값. 표정이 하나도 없으면 <c>null</c>(셈할 그림이 없다).
+    /// 옷마다 높이가 다르면 그렇다고 덧붙인다 — 옷마다의 값은 옷의 줄에서 그 옷으로 맞춘다(<see cref="ToScreenHeight(Character, string, int)"/>).
     /// </summary>
     public static ScreenFit? ToScreenHeight(Character character, int screenHeight = AssetProject.ScreenHeight)
     {
@@ -28,6 +28,27 @@ public static class CharacterFit
             return null;
         }
 
+        int[] heights = character.Outfits.SelectMany(o => o.Expressions).Select(expression => expression.Height).Distinct().Order().ToArray();
+        string note = heights.Length > 1
+            ? $"옷 · 표정마다 그림의 높이가 다르다({string.Join(" · ", heights)}) — 다른 옷은 옷의 줄에서 그 옷으로 맞춘다"
+            : string.Empty;
+
+        return Fit(outfit, screenHeight, note);
+    }
+
+    /// <summary>
+    /// 그 옷의 첫 표정의 높이로 셈한다 — 옷의 값(플레이어 0.5부터 읽는다). 옷이 없거나 표정이 없으면 <c>null</c>.
+    /// 옷의 이름은 대소문자를 가리지 않는다.
+    /// </summary>
+    public static ScreenFit? ToScreenHeight(Character character, string outfitKey, int screenHeight = AssetProject.ScreenHeight)
+    {
+        Outfit? outfit = character.Outfits.FirstOrDefault(o => string.Equals(o.Key, outfitKey, StringComparison.OrdinalIgnoreCase));
+
+        return outfit is null || outfit.Expressions.Count == 0 ? null : Fit(outfit, screenHeight, string.Empty);
+    }
+
+    private static ScreenFit? Fit(Outfit outfit, int screenHeight, string note)
+    {
         Expression basis = outfit.Expressions[0];
 
         if (basis.Height <= 0)
@@ -39,11 +60,6 @@ public static class CharacterFit
         double exact = (double)screenHeight / basis.Height;
         double scale = CharacterFile.RoundScale(exact);
         double offsetY = CharacterFile.RoundPoint((basis.Height - screenHeight) / 2.0 * exact);
-
-        int[] heights = character.Outfits.SelectMany(o => o.Expressions).Select(expression => expression.Height).Distinct().Order().ToArray();
-        string note = heights.Length > 1
-            ? $"옷 · 표정마다 그림의 높이가 다르다({string.Join(" · ", heights)}) — 옷마다 배율은 아직 플레이어가 받지 않는다"
-            : string.Empty;
 
         return new ScreenFit(scale, offsetY, basis.Height, $"옷 {outfit.Key}의 {basis.Code}", note);
     }

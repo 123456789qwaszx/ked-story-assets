@@ -135,6 +135,13 @@ public static class PlayerLink
     /// <summary>세워 보기를 아는 첫 판.</summary>
     public static readonly Version StandSince = new(0, 4, 0);
 
+    /// <summary>인물 파일의 옷마다 배율 · 서는 자리(<c>outfits.&lt;옷&gt;.scale</c> · <c>offset</c>)를 읽는 첫 판(런타임 <c>docs/PLAN_player.md</c> §7.9 — N3).</summary>
+    public static readonly Version OutfitAnchorsSince = new(0, 5, 0);
+
+    /// <summary>깔린 플레이어의 판 — 자리를 찾지 못했거나 판을 모르면 <c>null</c>. 던지지 않는다.</summary>
+    public static Version? InstalledVersion(IOutside outside)
+        => outside.FindPlayer(out _) is { } player ? ReadVersion(player) : null;
+
     public static PlayerLinkResult Stand(string project, StandRequest request, IOutside outside)
     {
         string? player = outside.FindPlayer(out string why);

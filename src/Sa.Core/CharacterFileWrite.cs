@@ -141,7 +141,17 @@ public static partial class CharacterFile
            && a.OutfitEmoji.Count == b.OutfitEmoji.Count
            && a.OutfitEmoji.All(pair => b.OutfitEmoji.TryGetValue(pair.Key, out Point2 other) && Round(pair.Value) == Round(other))
            && Names(a).Count == Names(b).Count
-           && Names(a).All(pair => Names(b).TryGetValue(pair.Key, out string? other) && other == pair.Value);
+           && Names(a).All(pair => Names(b).TryGetValue(pair.Key, out string? other) && other == pair.Value)
+           && Anchors(a).Count == Anchors(b).Count
+           && Anchors(a).All(pair => Anchors(b).TryGetValue(pair.Key, out OutfitAnchor? other) && SameAnchor(pair.Value, other));
+
+    // 적을 옷의 값 — 빈 값은 없는 것이다.
+    private static Dictionary<string, OutfitAnchor> Anchors(CharacterValues values)
+        => values.OutfitAnchors.Where(pair => !pair.Value.IsEmpty).ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal);
+
+    private static bool SameAnchor(OutfitAnchor a, OutfitAnchor b)
+        => (a.Scale is { } aScale ? b.Scale is { } bScale && RoundScale(aScale) == RoundScale(bScale) : b.Scale is null)
+           && (a.Offset is { } aOffset ? b.Offset is { } bOffset && Round(aOffset) == Round(bOffset) : b.Offset is null);
 
     // 적을 이름 — 번호는 두 자리로, 이름은 앞뒤를 다듬고, 빈 이름은 없는 것이다.
     private static Dictionary<string, string> Names(CharacterValues values)
@@ -178,22 +188,41 @@ public static partial class CharacterFile
         }
 
         JsonObject outfits = root["outfits"] as JsonObject ?? new JsonObject();
+        Dictionary<string, OutfitAnchor> anchors = Anchors(values);
 
-        // 값에 없는 옷의 이모지 자리는 걷는다 — 옷의 다른 칸은 지키고, 빈 옷은 걷는다.
+        // 값에 없는 옷의 칸은 걷는다 — 이모지의 자리 · 배율 · 서는 자리. 옷의 다른 칸(모르는 칸)은 지키고, 빈 옷은 걷는다.
         foreach (string outfit in outfits.Select(pair => pair.Key).ToList())
         {
-            if (!values.OutfitEmoji.ContainsKey(outfit) && outfits[outfit] is JsonObject owner)
+            if (outfits[outfit] is not JsonObject owner)
+            {
+                continue;
+            }
+
+            if (!values.OutfitEmoji.ContainsKey(outfit))
             {
                 owner.Remove("emoji");
+            }
 
-                if (owner.Count == 0)
-                {
-                    outfits.Remove(outfit);
-                }
+            OutfitAnchor? anchor = anchors.GetValueOrDefault(outfit);
+
+            if (anchor?.Scale is null)
+            {
+                owner.Remove("scale");
+            }
+
+            if (anchor?.Offset is null)
+            {
+                owner.Remove("offset");
+            }
+
+            if (owner.Count == 0)
+            {
+                outfits.Remove(outfit);
             }
         }
 
-        foreach ((string outfit, Point2 point) in values.OutfitEmoji.OrderBy(pair => pair.Key, StringComparer.Ordinal))
+        // 옷의 칸은 인물의 칸과 같은 차례로 — 배율 · 서는 자리 · 이모지.
+        foreach (string outfit in anchors.Keys.Union(values.OutfitEmoji.Keys).Order(StringComparer.Ordinal))
         {
             if (outfits[outfit] is not JsonObject owner)
             {
@@ -201,7 +230,23 @@ public static partial class CharacterFile
                 outfits[outfit] = owner;
             }
 
-            owner["emoji"] = PointNode(point);
+            if (anchors.TryGetValue(outfit, out OutfitAnchor? anchor))
+            {
+                if (anchor.Scale is { } scale)
+                {
+                    Put(owner, "scale", RoundScale(scale));
+                }
+
+                if (anchor.Offset is { } offset)
+                {
+                    Put(owner, "offset", PointNode(offset));
+                }
+            }
+
+            if (values.OutfitEmoji.TryGetValue(outfit, out Point2 point))
+            {
+                Put(owner, "emoji", PointNode(point));
+            }
         }
 
         if (outfits.Count > 0)
@@ -239,6 +284,33 @@ public static partial class CharacterFile
     }
 
     private static JsonArray PointNode(Point2 point) => [RoundPoint(point.X), RoundPoint(point.Y)];
+
+    // 칸에 값을 넣는다 — 있던 칸은 그 자리에서 바꾸고, 새 칸은 차례를 지켜 넣는다(배율 · 서는 자리 · 이모지 · 그 밖).
+    private static void Put(JsonObject owner, string name, JsonNode value)
+    {
+        if (owner.ContainsKey(name))
+        {
+            owner[name] = value;
+            return;
+        }
+
+        string[] order = ["scale", "offset", "emoji"];
+        int rank = Array.IndexOf(order, name);
+        int at = owner.Count;
+
+        for (int i = 0; i < owner.Count; i++)
+        {
+            int other = Array.IndexOf(order, owner.GetAt(i).Key);
+
+            if (other < 0 || other > rank)
+            {
+                at = i;
+                break;
+            }
+        }
+
+        owner.Insert(at, name, value);
+    }
 
     // 견본의 꼴 — 객체는 칸마다 한 줄(들여쓰기 두 칸), 수 · 글 · 참거짓만 든 배열은 한 줄, 나머지는 한 줄 JSON.
     private static void AppendNode(StringBuilder text, JsonNode? node, int depth)
