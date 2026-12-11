@@ -12,6 +12,12 @@ public static class AssetProject
 {
     public const string FileName = "ked-project.json";
 
+    /// <summary>
+    /// 화면 높이(px) — 플레이어 무대 캔버스의 기준(1920×1080 · 높이에 맞춰 늘고 준다). 인물의 배율 · 자리는 이 픽셀이다.
+    /// 플레이어의 창 크기와는 상관이 없다. 정본은 런타임의 무대 <c>CanvasScaler</c>(docs/PLAN.md §9.1 · C11).
+    /// </summary>
+    public const int ScreenHeight = 1080;
+
     public const string AssetsFolder = "assets";
 
     public const string PortraitsFolder = "portraits";
