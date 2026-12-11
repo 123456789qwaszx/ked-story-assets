@@ -81,8 +81,9 @@ public sealed class MainWindowTests
                 CharacterDetailView mina = Assert.IsType<CharacterDetailView>(window.CharacterDetail);
                 Assert.Equal("mina", mina.Key);
                 Assert.Equal("옷 2 · 표정 4", mina.Sheet.Summary);
-                Assert.Contains("배율 0.5", mina.Sheet.ValueLines);
-                Assert.Contains("서는 자리 (0, 200)", mina.Sheet.ValueLines);
+                CharacterEditorView editor = Assert.IsType<CharacterEditorView>(window.CharacterEditor);
+                Assert.Equal(0.5, editor.Values.Scale);
+                Assert.Equal(new Point2(0, 200), editor.Values.Offset);
                 Assert.Null(mina.Sheet.FileSeverity);
                 Assert.Equal(new[] { "옷 a · 표정 3", "옷 b · 표정 1" }, mina.Outfits.Select(outfit => outfit.Title).ToArray());
                 Assert.Equal(new[] { "01", "02", "05" }, mina.Outfits[0].Codes.ToArray());

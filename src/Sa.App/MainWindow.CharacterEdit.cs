@@ -1,0 +1,376 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Interactivity;
+using Avalonia.Layout;
+using Avalonia.Media;
+using Avalonia.Threading;
+using Sa.Core;
+
+namespace Sa.App;
+
+/// <summary>인물 탭의 값 칸 — 지금 넣은 값 · 고칠 수 있는가 · 「화면 높이에 맞추기」를 누를 수 있는가와 그 까닭 — 시험이 본다.</summary>
+internal sealed record CharacterEditorView(string Key, CharacterValues Values, bool Editable, bool CanFit, string FitTip, IReadOnlyList<string> Fields);
+
+// 인물의 값 고치기(docs/PLAN.md §6.3 · M2a) — 배율 · 서는 자리는 숫자와 슬라이더로(A7), 이모지의 자리(옷마다)는 숫자로.
+// 고칠 때마다 잠깐 멈추면(0.3초) 인물 파일에 쓴다 — 켜 둔 플레이어가 0.5초마다 읽고 그 인물이 선 줄을 다시 튼다.
+// 쓰고 나서 칸을 다시 짓지 않는다(끌던 슬라이더 · 치던 칸을 놓치지 않게) — 목록 · 점검 · 파일 줄만 새로 적는다.
+// 쓰는 규칙(한 번에 · 모르는 칸 · 바깥의 변경 · 깨진 파일)은 CharacterFile.Write가 지킨다.
+public sealed partial class MainWindow
+{
+    private static readonly TimeSpan EditQuiet = TimeSpan.FromMilliseconds(300);
+
+    private readonly DispatcherTimer _editTimer = new() { Interval = EditQuiet };
+    private readonly Dictionary<string, NumericUpDown> _editorBoxes = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, CheckBox> _editorToggles = new(StringComparer.Ordinal);
+    private CharacterEdit? _edit;
+    private bool _editPending;
+    private TextBlock? _editorFileLine;
+    private Button? _fitButton;
+
+    /// <summary>고른 인물의 값 칸 — 시험이 본다. 고른 인물이 없으면 <c>null</c>.</summary>
+    internal CharacterEditorView? CharacterEditor => _edit is null || _fitButton is null
+        ? null
+        : new CharacterEditorView(_edit.Key, _edit.ToValues(), _edit.Editable, _fitButton.IsEnabled, ToolTip.GetTip(_fitButton) as string ?? string.Empty,
+            _editorBoxes.Keys.Concat(_editorToggles.Keys).ToList());
+
+    /// <summary>쓰지 않고 기다리는 고침이 있다 — 시험이 본다.</summary>
+    internal bool HasPendingEdit => _editPending;
+
+    /// <summary>값 칸 하나에 수를 넣는다(사람이 넣은 것처럼 — 칸의 이벤트를 지난다) — 시험이 쓴다. 칸의 이름은 <see cref="CharacterEditorView.Fields"/>.</summary>
+    internal void SetEditorNumber(string field, double value) => _editorBoxes[field].Value = (decimal)value;
+
+    /// <summary>「따로 정한다」를 켜고 끈다 — 시험이 쓴다.</summary>
+    internal void SetEditorToggle(string field, bool on) => _editorToggles[field].IsChecked = on;
+
+    /// <summary>「화면 높이에 맞추기」를 누른다 — 시험이 쓴다.</summary>
+    internal void PressFit() => _fitButton?.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+
+    /// <summary>기다리는 고침을 지금 쓴다 — 다른 인물을 고를 때 · 창을 떠날 때 · 다시 읽기 앞에. 시험도 부른다.</summary>
+    internal CharacterWriteOutcome? FlushCharacterEdit()
+    {
+        _editTimer.Stop();
+
+        if (!_editPending || _edit is not { } edit)
+        {
+            return null;
+        }
+
+        _editPending = false;
+        return WriteCharacter(edit.Key, edit.ToValues());
+    }
+
+    private void InitCharacterEditing()
+    {
+        _editTimer.Tick += (_, _) => FlushCharacterEdit();
+
+        // 창을 떠나면(플레이어로 가면) 곧 쓴다 — 기다리지 않는다.
+        Deactivated += (_, _) => FlushCharacterEdit();
+    }
+
+    private void EditChanged()
+    {
+        _editPending = true;
+        _editTimer.Stop();
+        _editTimer.Start();
+    }
+
+    // 쓴다 — 결과에 따라 화면을 맞춘다. 쓰지 못했으면 까닭을 알림 줄에.
+    private CharacterWriteOutcome? WriteCharacter(string key, CharacterValues values)
+    {
+        if (_library?.Characters.FirstOrDefault(character => character.Key == key) is not { } character)
+        {
+            return null;
+        }
+
+        string file = Path.Combine(character.Folder, AssetProject.CharacterFileName);
+        string where = AssetProject.Relative(_library.Project, file);
+        CharacterWrite write = CharacterFile.Write(file, character.File.Text, values);
+
+        switch (write.Outcome)
+        {
+            case CharacterWriteOutcome.Written:
+                RefreshAfterOwnWrite(key);
+                SetStatus(write.Describe(where));
+                break;
+
+            case CharacterWriteOutcome.Same:
+                break;
+
+            case CharacterWriteOutcome.ChangedOutside:
+                // 바깥의 것이 이긴다 — 다시 읽고 다시 짓는다(넣던 값은 버린다).
+                Load(_library.Project);
+                SetStatus(write.Describe(where));
+                break;
+
+            default:
+                SetStatus(write.Describe(where));
+                break;
+        }
+
+        return write.Outcome;
+    }
+
+    // 제가 쓴 뒤 — 폴더를 다시 읽되 값 칸은 그대로 두고, 그것에 매달린 글(탭의 이름 · 목록의 줄 · 점검 · 파일 줄)만 새로 적는다.
+    private void RefreshAfterOwnWrite(string key)
+    {
+        if (_library is null)
+        {
+            return;
+        }
+
+        _library = AssetLibrary.Read(_library.Project);
+        _stamp = AssetLibrary.StampOf(_library.Project);
+        _findings = AssetChecks.Run(_library, _match);
+
+        if (_tabs is { } tabs && tabs.Items.Count == 4 && tabs.Items[3] is TabItem check)
+        {
+            check.Header = _findings.Count > 0 ? $"점검 {_findings.Count}" : "점검";
+            check.Content = BuildCheckTab(_findings, MatchLine());
+        }
+
+        if (_library.Characters.FirstOrDefault(character => character.Key == key) is not { } character)
+        {
+            return;
+        }
+
+        CharacterSheet sheet = CharacterSheet.Of(_library, character);
+
+        if (_characterList?.Items.OfType<ListBoxItem>().FirstOrDefault(item => item.Tag as string == key) is { } row)
+        {
+            row.Content = BuildCharacterRow(_library, character);
+        }
+
+        if (CharacterDetail is { } detail && detail.Key == key)
+        {
+            CharacterDetail = detail with { Sheet = sheet };
+        }
+
+        ShowFileLine(sheet);
+    }
+
+    // 값 칸 — 배율 · 서는 자리 · 이모지의 자리(· 옷마다) · 「화면 높이에 맞추기」 · 파일 줄.
+    private Control BuildEditor(Character character, CharacterSheet sheet)
+    {
+        _editorBoxes.Clear();
+        _editorToggles.Clear();
+        _editPending = false;
+        _editTimer.Stop();
+
+        CharacterEdit edit = new(character.Key, character.File.Values, editable: character.File.Problem is null);
+        _edit = edit;
+
+        StackPanel rows = new() { Spacing = 8 };
+
+        rows.Children.Add(Row("배율",
+            NumberField("배율", edit.Scale, 0.01, 10, 0.01, CharacterFile.ScaleDigits, (0.1, 2.0), 3, value => { edit.Scale = value; EditChanged(); })));
+
+        rows.Children.Add(Row("서는 자리 x",
+            NumberField("자리 x", edit.OffsetX, -5000, 5000, 1, CharacterFile.PointDigits, (-1080, 1080), 0, value => { edit.OffsetX = value; EditChanged(); })));
+
+        rows.Children.Add(Row("서는 자리 y",
+            NumberField("자리 y", edit.OffsetY, -5000, 5000, 1, CharacterFile.PointDigits, (-1080, 1080), 0, value => { edit.OffsetY = value; EditChanged(); })));
+
+        rows.Children.Add(EmojiRow("이모지", "이모지의 자리", edit.Emoji, character, edit.Scale, point => { edit.Emoji = point; EditChanged(); }));
+
+        // 옷마다의 이모지 자리 — 옷이 둘 이상이거나 파일에 이미 적혀 있으면.
+        List<string> outfits = character.Outfits.Select(outfit => outfit.Key).Union(edit.OutfitEmoji.Keys).Order(StringComparer.Ordinal).ToList();
+
+        if (outfits.Count > 1 || edit.OutfitEmoji.Count > 0)
+        {
+            foreach (string outfit in outfits)
+            {
+                Point2? current = edit.OutfitEmoji.TryGetValue(outfit, out Point2 point) ? point : null;
+                rows.Children.Add(EmojiRow($"옷 {outfit} 이모지", $"옷 {outfit}의 이모지", current, character, edit.Scale, value =>
+                {
+                    if (value is { } p)
+                    {
+                        edit.OutfitEmoji[outfit] = p;
+                    }
+                    else
+                    {
+                        edit.OutfitEmoji.Remove(outfit);
+                    }
+
+                    EditChanged();
+                }));
+            }
+        }
+
+        ScreenFit? fit = CharacterFit.ToScreenHeight(character);
+        Button fitButton = new() { Content = "화면 높이에 맞추기", IsEnabled = edit.Editable && fit is not null };
+        ToolTip.SetTip(fitButton, fit is null
+            ? "셈할 표정 그림이 없다 — <옷>/<표정 번호>.png를 넣는다"
+            : $"그림의 높이가 화면 높이({AssetProject.ScreenHeight})에 꼭 차게 — 배율과 자리 y를 채운다({fit.Basis}의 높이 {fit.PictureHeight})");
+        fitButton.Click += (_, _) =>
+        {
+            if (CharacterFit.ToScreenHeight(character) is { } answer)
+            {
+                SetEditorNumber("배율", answer.Scale);
+                SetEditorNumber("자리 y", answer.OffsetY);
+
+                // 못 썼으면 그 까닭이 알림 줄에 남는다.
+                if (FlushCharacterEdit() is null or CharacterWriteOutcome.Written or CharacterWriteOutcome.Same)
+                {
+                    SetStatus(answer.Describe());
+                }
+            }
+        };
+        _fitButton = fitButton;
+
+        DockPanel head = new();
+        DockPanel.SetDock(fitButton, Dock.Right);
+        head.Children.Add(fitButton);
+        head.Children.Add(new TextBlock
+        {
+            Text = edit.Editable ? "값 — 고치면 곧 인물 파일에 쓴다" : "값 — 인물 파일이 깨져 있어 화면에서 고치지 않는다(손으로 고치거나 지운다)",
+            FontSize = 13,
+            FontWeight = FontWeight.SemiBold,
+            Opacity = 0.85,
+            VerticalAlignment = VerticalAlignment.Center,
+        });
+
+        _editorFileLine = Hint(string.Empty);
+        ShowFileLine(sheet);
+
+        rows.IsEnabled = edit.Editable;
+        return new StackPanel { Spacing = 10, Children = { head, rows, _editorFileLine } };
+    }
+
+    private void ShowFileLine(CharacterSheet sheet)
+    {
+        if (_editorFileLine is not { } line)
+        {
+            return;
+        }
+
+        line.Text = sheet.FileLine;
+        line.Opacity = sheet.FileSeverity is null ? 0.7 : 1;
+
+        if (sheet.FileSeverity is { } severity)
+        {
+            line.Foreground = severity == Severity.Wrong ? WrongBrush : LookBrush;
+        }
+        else
+        {
+            line.ClearValue(TextBlock.ForegroundProperty);
+        }
+    }
+
+    // 이모지의 자리 한 줄 — 「따로 정한다」를 끄면 무대의 기본 자리(파일에서 칸을 걷는다).
+    private Control EmojiRow(string field, string label, Point2? current, Character character, double scale, Action<Point2?> changed)
+    {
+        // 처음 켤 때의 자리 — 그린 그림 높이의 4분의 3(머리께). 손으로 맞출 출발점일 뿐이다.
+        double height = character.Outfits.SelectMany(outfit => outfit.Expressions).Select(expression => expression.Height).FirstOrDefault();
+        Point2 start = current ?? new Point2(0, Math.Round(height > 0 ? height * scale * 0.75 : 800));
+        Point2 point = start;
+
+        CheckBox toggle = new() { Content = "따로 정한다", IsChecked = current is not null, VerticalAlignment = VerticalAlignment.Center };
+
+        NumericUpDown x = NumberBox($"{field} x", point.X, -5000, 5000, 1, CharacterFile.PointDigits, value => { point = point with { X = value }; changed(point); });
+        NumericUpDown y = NumberBox($"{field} y", point.Y, -5000, 5000, 1, CharacterFile.PointDigits, value => { point = point with { Y = value }; changed(point); });
+        x.IsEnabled = y.IsEnabled = current is not null;
+
+        toggle.IsCheckedChanged += (_, _) =>
+        {
+            bool on = toggle.IsChecked == true;
+            x.IsEnabled = y.IsEnabled = on;
+            changed(on ? point : null);
+        };
+
+        _editorToggles[field] = toggle;
+        ToolTip.SetTip(toggle, "끄면 무대의 기본 자리에 뜬다 — 발에서 잰 px, y는 위");
+        return Row(label, toggle, x, y);
+    }
+
+    // 수 칸 하나(· 슬라이더) — 슬라이더는 넓게 끌고, 칸은 정확히 넣는다. 둘은 서로 따라간다.
+    private Control NumberField(string field, double value, double min, double max, double step, int digits, (double Min, double Max) slide, int slideDigits, Action<double> changed)
+    {
+        Slider slider = new() { Minimum = slide.Min, Maximum = slide.Max, Value = Math.Clamp(value, slide.Min, slide.Max), Width = 280, VerticalAlignment = VerticalAlignment.Center };
+        bool syncing = false;
+
+        NumericUpDown box = NumberBox(field, value, min, max, step, digits, number =>
+        {
+            if (!syncing)
+            {
+                syncing = true;
+                slider.Value = Math.Clamp(number, slide.Min, slide.Max);
+                syncing = false;
+            }
+
+            changed(number);
+        });
+
+        slider.ValueChanged += (_, e) =>
+        {
+            if (syncing)
+            {
+                return;
+            }
+
+            // 칸이 바뀌면 칸의 이벤트가 changed를 부른다 — 여기서 또 부르지 않는다.
+            syncing = true;
+            box.Value = (decimal)Math.Round(e.NewValue, slideDigits, MidpointRounding.AwayFromZero);
+            syncing = false;
+        };
+
+        return new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { box, slider } };
+    }
+
+    private NumericUpDown NumberBox(string field, double value, double min, double max, double step, int digits, Action<double> changed)
+    {
+        NumericUpDown box = new()
+        {
+            Value = (decimal)value,
+            Minimum = (decimal)min,
+            Maximum = (decimal)max,
+            Increment = (decimal)step,
+            FormatString = "0." + new string('#', digits),
+            Width = 170,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+
+        box.ValueChanged += (_, e) =>
+        {
+            if (e.NewValue is { } number)
+            {
+                changed((double)Math.Round(number, digits, MidpointRounding.AwayFromZero));
+            }
+        };
+
+        _editorBoxes[field] = box;
+        return box;
+    }
+
+    private static Control Row(string label, params Control[] controls)
+    {
+        StackPanel row = new() { Orientation = Orientation.Horizontal, Spacing = 8 };
+        row.Children.Add(new TextBlock { Text = label, Width = 110, FontSize = 13, VerticalAlignment = VerticalAlignment.Center });
+
+        foreach (Control control in controls)
+        {
+            row.Children.Add(control);
+        }
+
+        return row;
+    }
+
+    // 고치는 중인 값 — 칸들이 바꾸고, 쓸 때 CharacterValues로.
+    private sealed class CharacterEdit(string key, CharacterValues values, bool editable)
+    {
+        public string Key { get; } = key;
+
+        public bool Editable { get; } = editable;
+
+        public double Scale { get; set; } = values.Scale;
+
+        public double OffsetX { get; set; } = values.Offset.X;
+
+        public double OffsetY { get; set; } = values.Offset.Y;
+
+        public Point2? Emoji { get; set; } = values.Emoji;
+
+        public Dictionary<string, Point2> OutfitEmoji { get; } = new(values.OutfitEmoji, StringComparer.Ordinal);
+
+        public CharacterValues ToValues() => new(Scale, new Point2(OffsetX, OffsetY), Emoji, new Dictionary<string, Point2>(OutfitEmoji, StringComparer.Ordinal));
+    }
+}

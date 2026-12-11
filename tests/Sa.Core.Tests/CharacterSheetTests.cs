@@ -4,7 +4,7 @@ namespace Sa.Core.Tests;
 public sealed class CharacterSheetTests
 {
     [Fact]
-    public void 값을_맞춘_인물은_값과_파일의_자리를_적는다()
+    public void 값을_맞춘_인물은_파일의_자리를_적는다()
     {
         using Bench bench = new();
         string project = FakeProject.Make(bench.Work);
@@ -17,13 +17,12 @@ public sealed class CharacterSheetTests
         CharacterSheet sheet = SheetOf(project, "mina");
 
         Assert.Equal("옷 2 · 표정 2", sheet.Summary);
-        Assert.Equal(new[] { "배율 0.585366", "서는 자리 (0, 223.9024)", "이모지의 자리 (0, 800)", "옷 b의 이모지 자리 (0, 760)" }, sheet.ValueLines.ToArray());
         Assert.Equal("assets/portraits/mina/character.json", sheet.FileLine);
         Assert.Null(sheet.FileSeverity);
     }
 
     [Fact]
-    public void 인물_파일이_없으면_기본값과_살펴볼_것이다()
+    public void 인물_파일이_없으면_살펴볼_것이다()
     {
         using Bench bench = new();
         string project = FakeProject.Make(bench.Work);
@@ -31,7 +30,6 @@ public sealed class CharacterSheetTests
 
         CharacterSheet sheet = SheetOf(project, "mina");
 
-        Assert.Equal(new[] { "배율 1", "서는 자리 (0, 0)", "이모지의 자리 — 무대의 기본 자리" }, sheet.ValueLines.ToArray());
         Assert.Contains("인물 파일이 없다", sheet.FileLine);
         Assert.Equal(Severity.Look, sheet.FileSeverity);
     }

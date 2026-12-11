@@ -88,6 +88,7 @@ public sealed partial class MainWindow : Window
 
         // 창으로 돌아오면 폴더가 바뀌었는지 본다 — 탐색기나 다른 툴에서 재료를 넣었을 수 있다. 달라졌을 때만 다시 훑는다.
         Activated += (_, _) => ReloadIfChanged();
+        InitCharacterEditing();
 
         Rebuild();
 
@@ -146,6 +147,9 @@ public sealed partial class MainWindow : Window
     /// <summary>지금 프로젝트의 폴더를 다시 훑는다.</summary>
     internal void Reload()
     {
+        // 기다리던 고침을 먼저 쓴다 — 바깥에서 바뀌었으면 쓰지 않고 다시 읽는다.
+        FlushCharacterEdit();
+
         if (_library is not null)
         {
             Load(_library.Project);

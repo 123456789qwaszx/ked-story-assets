@@ -14,8 +14,7 @@ internal sealed record CharacterDetailView(string Key, CharacterSheet Sheet, IRe
 
 // 인물 탭 — 왼쪽은 인물의 목록, 오른쪽은 고른 인물(값 · 옷마다의 표정).
 // 인물이 가운데다(docs/PLAN.md §2) — 초상 · 값이 인물에 매달려 보인다.
-// 지금은 읽기만 한다. 값을 고치고 플레이어에 세워 보는 일은 M2다 — 그때 이 파일에 붙인다.
-// 그림을 넣고 바꾸는 일은 탐색기로 한다 — 머리의 안내와 인물 폴더로 가는 단추(§8.4 F3).
+// 그림을 넣고 바꾸는 일은 탐색기로 한다 — 머리의 안내와 인물 폴더로 가는 단추(§8.4 F3). 값은 오른쪽 칸에서 고친다(MainWindow.CharacterEdit.cs — M2a).
 public sealed partial class MainWindow
 {
     private const double CharacterListWidth = 250;
@@ -47,7 +46,8 @@ public sealed partial class MainWindow
 
         Control guide = Guide(
             $"인물을 넣거나 표정을 바꾸는 일은 탐색기로 한다 — {AssetProject.AssetsFolder}/{AssetProject.PortraitsFolder}/<인물>/<옷>/<표정 번호>.png(01.png). " +
-            $"같은 이름의 그림으로 덮어쓰면 바뀐다. 배율 · 서는 자리는 인물 폴더의 {AssetProject.CharacterFileName}에 있다 — 화면에서 고치는 일은 다음 단계(M2)다.",
+            $"같은 이름의 그림으로 덮어쓰면 바뀐다. 배율 · 서는 자리 · 이모지의 자리는 오른쪽에서 고친다 — 곧 인물 폴더의 {AssetProject.CharacterFileName}에 쓰고, " +
+            "켜 둔 플레이어가 그 인물이 선 줄을 다시 튼다.",
             PlaceButton("인물", AssetsPath(AssetProject.PortraitsFolder)));
 
         if (library.Characters.Count == 0)
@@ -69,6 +69,8 @@ public sealed partial class MainWindow
 
         list.SelectionChanged += (_, _) =>
         {
+            // 앞 인물의 고침을 마저 쓰고 넘어간다.
+            FlushCharacterEdit();
             _selectedCharacter = (list.SelectedItem as ListBoxItem)?.Tag as string;
             ShowCharacter();
         };
@@ -108,6 +110,8 @@ public sealed partial class MainWindow
         {
             CharacterDetail = null;
             _characterDetail.Content = null;
+            _edit = null;
+            _fitButton = null;
             return;
         }
 
@@ -126,7 +130,7 @@ public sealed partial class MainWindow
             },
         });
 
-        detail.Children.Add(Card(BuildValues(sheet)));
+        detail.Children.Add(Card(BuildEditor(character, sheet)));
 
         List<OutfitView> outfitViews = [];
 
@@ -156,28 +160,6 @@ public sealed partial class MainWindow
 
         CharacterDetail = new CharacterDetailView(character.Key, sheet, outfitViews);
         _characterDetail.Content = detail;
-    }
-
-    private static Control BuildValues(CharacterSheet sheet)
-    {
-        StackPanel values = new() { Spacing = 3 };
-
-        foreach (string line in sheet.ValueLines)
-        {
-            values.Children.Add(new TextBlock { Text = line, FontSize = 13 });
-        }
-
-        TextBlock file = Hint(sheet.FileLine);
-        file.Margin = new Thickness(0, 5, 0, 0);
-
-        if (sheet.FileSeverity is { } severity)
-        {
-            file.Opacity = 1;
-            file.Foreground = severity == Severity.Wrong ? WrongBrush : LookBrush;
-        }
-
-        values.Children.Add(file);
-        return values;
     }
 
     private static Control Padded(Control child) => new Border { Padding = new Thickness(16, 16), Child = child };
