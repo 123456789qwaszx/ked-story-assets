@@ -1,0 +1,228 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Layout;
+using Avalonia.Media;
+using Avalonia.Platform.Storage;
+using Sa.Core;
+
+namespace Sa.App;
+
+/// <summary>
+/// 툴의 창 하나(docs/PLAN.md §4) — 머리(프로젝트의 이름 · 자리 · 폴더 열기 · 다시 읽기) · 탭(인물 · 그림 · 점검) · 알림 줄.
+///
+/// 화면은 <see cref="AssetLibrary"/>가 훑은 재료와 <see cref="AssetChecks"/>가 낸 점검을 그린다. 읽기만 한다 — 아무것도 고치지 않는다.
+/// 폴더가 진실이다 — 창이 쥔 것은 마지막으로 훑은 모습뿐이고, 폴더가 바뀌면 통째로 다시 훑고 다시 짓는다.
+/// 탭마다의 모양은 맡은 일별 partial에 둔다 — <c>MainWindow.Characters.cs</c> · <c>MainWindow.Pictures.cs</c> · <c>MainWindow.Check.cs</c>.
+/// </summary>
+public sealed partial class MainWindow : Window
+{
+    private static readonly IBrush WrongBrush = new SolidColorBrush(Color.Parse("#FFE8766A"));
+    private static readonly IBrush LookBrush = new SolidColorBrush(Color.Parse("#FFE0A030"));
+    private static readonly IBrush CardBrush = new SolidColorBrush(Color.Parse("#14FFFFFF"));
+    private static readonly IBrush LineBrush = new SolidColorBrush(Color.Parse("#33888888"));
+
+    private readonly TextBlock _projectName = new() { FontSize = 20, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBlock _projectPath = new() { FontSize = 11, Opacity = 0.6, Margin = new Thickness(10, 6, 0, 0), VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
+    private readonly TextBlock _status = new() { FontSize = 11, Opacity = 0.8, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
+    private readonly Button _open = new() { Content = "폴더 열기…" };
+    private readonly Button _reload = new() { Content = "다시 읽기", Margin = new Thickness(0, 0, 8, 0) };
+    private readonly ContentControl _body = new();
+
+    private AssetLibrary? _library;
+    private IReadOnlyList<Finding> _findings = [];
+    private string _stamp = string.Empty;
+    private TabControl? _tabs;
+    private int _tabIndex;
+
+    /// <summary>빈 창 — 디자이너와 시험이 쓴다.</summary>
+    public MainWindow()
+        : this(null)
+    {
+    }
+
+    /// <param name="startPath">열 것 — 프로젝트 폴더나 그 안의 아무 자리. 없으면 빈 창이다.</param>
+    public MainWindow(string? startPath)
+    {
+        Title = "Story Assets";
+        Width = 1180;
+        Height = 760;
+        MinWidth = 760;
+        MinHeight = 420;
+        WindowStartupLocation = WindowStartupLocation.CenterScreen;
+        Content = BuildShell();
+
+        _open.Click += async (_, _) => await PickFolderAsync();
+        _reload.Click += (_, _) => Reload();
+
+        // 창으로 돌아오면 폴더가 바뀌었는지 본다 — 탐색기나 다른 툴에서 재료를 넣었을 수 있다. 달라졌을 때만 다시 훑는다.
+        Activated += (_, _) => ReloadIfChanged();
+
+        Rebuild();
+
+        if (startPath is not null)
+        {
+            OpenProject(startPath);
+        }
+    }
+
+    // 코드로만 지은 창이다 — Window의 테마(바탕 · 글꼴)를 그대로 받는다.
+    protected override Type StyleKeyOverride => typeof(Window);
+
+    /// <summary>알림 줄의 글 — 시험이 본다.</summary>
+    internal string StatusText => _status.Text ?? string.Empty;
+
+    /// <summary>머리의 프로젝트 이름 — 시험이 본다. 연 프로젝트가 없으면 툴의 이름이다.</summary>
+    internal string ProjectTitle => _projectName.Text ?? string.Empty;
+
+    /// <summary>탭의 이름들("인물 2" · "그림 5" · "점검 3") — 시험이 본다. 연 프로젝트가 없으면 빈다.</summary>
+    internal IReadOnlyList<string> TabTitles
+        => _tabs?.Items.OfType<TabItem>().Select(tab => tab.Header as string ?? string.Empty).ToList() ?? [];
+
+    /// <summary>탭을 고른다 — 시험이 쓴다.</summary>
+    internal void SelectTab(int index)
+    {
+        if (_tabs is not null)
+        {
+            _tabs.SelectedIndex = index;
+        }
+    }
+
+    /// <summary>
+    /// 그 자리가 든 프로젝트를 연다 — 폴더든 파일이든. 프로젝트 밖이면 까닭을 알림 줄에 적고 지금 것을 그대로 둔다.
+    /// </summary>
+    internal void OpenProject(string path)
+    {
+        if (AssetProject.Find(path) is not { } project)
+        {
+            SetStatus($"프로젝트가 아니다 — {AssetProject.FileName}이 든 폴더를 연다: {path}");
+            return;
+        }
+
+        Load(project);
+    }
+
+    /// <summary>지금 프로젝트의 폴더를 다시 훑는다.</summary>
+    internal void Reload()
+    {
+        if (_library is not null)
+        {
+            Load(_library.Project);
+        }
+    }
+
+    private void ReloadIfChanged()
+    {
+        if (_library is not null && AssetLibrary.StampOf(_library.Project) != _stamp)
+        {
+            Reload();
+        }
+    }
+
+    private void Load(string project)
+    {
+        _library = AssetLibrary.Read(project);
+        _findings = AssetChecks.Run(_library);
+        _stamp = AssetLibrary.StampOf(project);
+        Rebuild();
+
+        SetStatus(
+            _library.Problems.Count > 0 ? string.Join(" · ", _library.Problems)
+            : !_library.HasAssetsFolder ? $"이 프로젝트에는 {AssetProject.AssetsFolder}/ 폴더가 없다 — 재료를 넣으면 여기에 보인다"
+            : $"읽었다 — 인물 {_library.Characters.Count} · 그림 {_library.PictureCount} · 점검에 걸린 것 {_findings.Count}");
+    }
+
+    // 머리와 몸을 지금의 모습으로 다시 짓는다 — 고른 탭과 고른 인물은 지킨다.
+    private void Rebuild()
+    {
+        _reload.IsEnabled = _library is not null;
+
+        if (_library is null)
+        {
+            _projectName.Text = "Story Assets";
+            _projectPath.Text = string.Empty;
+            _tabs = null;
+            _body.Content = BuildWelcome();
+            return;
+        }
+
+        _projectName.Text = _library.Name;
+        _projectPath.Text = _library.Project;
+
+        TabControl tabs = new() { Margin = new Thickness(8, 0, 8, 0) };
+        tabs.Items.Add(new TabItem { Header = $"인물 {_library.Characters.Count}", Content = BuildCharactersTab(_library) });
+        tabs.Items.Add(new TabItem { Header = $"그림 {_library.PictureCount}", Content = BuildPicturesTab(_library) });
+        tabs.Items.Add(new TabItem { Header = _findings.Count > 0 ? $"점검 {_findings.Count}" : "점검", Content = BuildCheckTab(_findings) });
+        tabs.SelectedIndex = Math.Clamp(_tabIndex, 0, tabs.Items.Count - 1);
+
+        // 탭 안의 목록에서 고르는 것도 이 이벤트로 올라온다 — 어느 쪽이든 지금 고른 탭을 적어 두면 된다.
+        tabs.SelectionChanged += (_, _) => _tabIndex = tabs.SelectedIndex;
+
+        _tabs = tabs;
+        _body.Content = tabs;
+    }
+
+    private Control BuildShell()
+    {
+        DockPanel header = new() { Margin = new Thickness(16, 12, 16, 8) };
+        DockPanel.SetDock(_open, Dock.Right);
+        DockPanel.SetDock(_reload, Dock.Right);
+        header.Children.Add(_open);
+        header.Children.Add(_reload);
+        header.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Children = { _projectName, _projectPath } });
+
+        Border statusBar = new()
+        {
+            Padding = new Thickness(16, 6),
+            BorderThickness = new Thickness(0, 1, 0, 0),
+            BorderBrush = LineBrush,
+            Child = _status,
+        };
+
+        DockPanel shell = new();
+        DockPanel.SetDock(header, Dock.Top);
+        DockPanel.SetDock(statusBar, Dock.Bottom);
+        shell.Children.Add(header);
+        shell.Children.Add(statusBar);
+        shell.Children.Add(_body);
+        return shell;
+    }
+
+    private static Control BuildWelcome() => new StackPanel
+    {
+        Spacing = 6,
+        HorizontalAlignment = HorizontalAlignment.Center,
+        VerticalAlignment = VerticalAlignment.Center,
+        Children =
+        {
+            new TextBlock { Text = "프로젝트 폴더를 연다", FontSize = 18, FontWeight = FontWeight.SemiBold, HorizontalAlignment = HorizontalAlignment.Center },
+            Hint($"「폴더 열기…」로 {AssetProject.FileName}이 든 폴더를 고른다. 그 프로젝트의 {AssetProject.AssetsFolder}/ 에 든 인물 · 그림을 보이고 점검한다."),
+        },
+    };
+
+    private async Task PickFolderAsync()
+    {
+        IReadOnlyList<IStorageFolder> folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
+        {
+            Title = "프로젝트 폴더",
+            AllowMultiple = false,
+        });
+
+        if (folders.Count > 0 && folders[0].TryGetLocalPath() is { } path)
+        {
+            OpenProject(path);
+        }
+    }
+
+    private void SetStatus(string text) => _status.Text = text;
+
+    // 흐린 글 한 줄 — 빈 자리의 안내와 덧붙이는 말에 쓴다.
+    private static TextBlock Hint(string text) => new() { Text = text, FontSize = 12, Opacity = 0.7, TextWrapping = TextWrapping.Wrap };
+
+    private static Border Card(Control child) => new()
+    {
+        Background = CardBrush,
+        CornerRadius = new CornerRadius(6),
+        Padding = new Thickness(12, 10),
+        Child = child,
+    };
+}

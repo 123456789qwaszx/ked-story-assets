@@ -1,0 +1,198 @@
+using System.Buffers.Binary;
+using System.IO.Compression;
+using System.Text;
+
+namespace Sa.Core.Tests;
+
+/// <summary>시험 하나의 임시 폴더 — 끝나면 지운다. 시험은 진짜 프로젝트를 쓰지 않는다(지어낸 폴더뿐이다).</summary>
+public sealed class Bench : IDisposable
+{
+    public Bench()
+    {
+        Work = Path.Combine(Path.GetTempPath(), "ked-story-assets-tests", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(Work);
+    }
+
+    public string Work { get; }
+
+    public void Dispose()
+    {
+        try
+        {
+            Directory.Delete(Work, recursive: true);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // 임시 폴더다 — 못 지워도 시험의 답은 같다.
+        }
+    }
+}
+
+/// <summary>
+/// 지어낸 프로젝트 — 꼴만 본뜬 것이다. 인물 · 그림의 이름은 지어낸 것이고, 그림은 한 가지 색의 작은 PNG다.
+/// 화면의 시험(Sa.App.Tests)도 이 파일을 그대로 쓴다.
+/// </summary>
+public static class FakeProject
+{
+    private static readonly UTF8Encoding Utf8 = new(encoderShouldEmitUTF8Identifier: false);
+
+    /// <summary>빈 프로젝트 — 프로젝트 파일만 있다(<c>assets/</c>는 재료를 넣을 때 생긴다).</summary>
+    public static string Make(string work, string folder = "지어낸-작품", string? name = "지어낸 작품")
+    {
+        string project = Path.Combine(work, folder);
+        Directory.CreateDirectory(project);
+        string nameLine = name is null ? string.Empty : $",\n  \"name\": \"{name}\"";
+        File.WriteAllText(Path.Combine(project, AssetProject.FileName), $"{{\n  \"format\": \"ked-project/1\"{nameLine}\n}}\n", Utf8);
+        return project;
+    }
+
+    /// <summary>표정 하나 — <c>assets/portraits/&lt;인물&gt;/&lt;옷&gt;/&lt;파일 이름&gt;.png</c>. 파일 이름은 적은 그대로 쓴다("2"도 "02"도).</summary>
+    public static string AddExpression(string project, string character, string outfit, string fileName, int width = 166, int height = 184)
+        => AddPng(project, $"{AssetProject.AssetsFolder}/{AssetProject.PortraitsFolder}/{character}/{outfit}/{fileName}.png", width, height);
+
+    /// <summary>그림 하나 — <c>assets/&lt;종류&gt;/&lt;이름&gt;.png</c>. 이름에 <c>/</c>를 넣으면 하위 폴더다.</summary>
+    public static string AddPicture(string project, string kindFolder, string key, int width = 192, int height = 108)
+        => AddPng(project, $"{AssetProject.AssetsFolder}/{kindFolder}/{key}.png", width, height);
+
+    /// <summary>인물 파일 — 글을 그대로 쓴다(깨진 글도 넣을 수 있다).</summary>
+    public static string AddCharacterFile(string project, string character, string json)
+        => AddFile(project, $"{AssetProject.AssetsFolder}/{AssetProject.PortraitsFolder}/{character}/{AssetProject.CharacterFileName}", json);
+
+    /// <summary>값을 맞춘 인물 파일.</summary>
+    public static string AddTunedCharacterFile(string project, string character, string scale = "0.5", string offset = "[0, 200]")
+        => AddCharacterFile(project, character, $"{{ \"format\": \"{CharacterFile.Format}\", \"scale\": {scale}, \"offset\": {offset} }}");
+
+    /// <summary>이모지의 움직임 파일(<c>game/emojis.json</c>) — 이모지마다 리그 하나, 리그가 쓰는 그림의 이름만 적는다.</summary>
+    public static string AddEmojiMotions(string project, params string[] sprites)
+    {
+        string emojis = string.Join(",\n", sprites.Select(sprite => $"    {{ \"name\": \"{sprite}\", \"rigs\": [ {{ \"name\": \"a\", \"sprite\": \"{sprite}\" }} ] }}"));
+        return AddFile(project, $"{AssetProject.GameFolder}/{AssetProject.EmojisFileName}", $"{{\n  \"schema\": \"emojis/2\",\n  \"emojis\": [\n{emojis}\n  ]\n}}\n");
+    }
+
+    /// <summary>
+    /// 그림을 바꿔 끼우는 이모지 하나의 움직임 파일 — 리그의 기본 그림은 <paramref name="first"/>, 클립의 sprite 채널이 <paramref name="swaps"/>로 바꾼다.
+    /// </summary>
+    public static string AddSwappingEmojiMotions(string project, string first, params string[] swaps)
+    {
+        string keys = string.Join(", ", swaps.Select((sprite, index) => $"{{ \"f\": {(index + 1) * 4}, \"s\": \"{sprite}\" }}"));
+        return AddFile(project, $"{AssetProject.GameFolder}/{AssetProject.EmojisFileName}", $$"""
+            {
+              "schema": "emojis/2",
+              "emojis": [
+                { "name": "swap", "main": "main",
+                  "rigs": [ { "name": "a", "sprite": "{{first}}" } ],
+                  "clips": [ { "name": "main", "length": 30, "tracks": [
+                    { "rig": "a", "channel": "alpha", "keys": [ { "f": 0, "v": 1 } ] },
+                    { "rig": "a", "channel": "sprite", "keys": [ {{keys}} ] } ] } ] }
+              ]
+            }
+            """);
+    }
+
+    /// <summary>아무 파일 — 프로젝트에서 본 자리(<c>/</c>로 잇는다)에 글을 쓴다.</summary>
+    public static string AddFile(string project, string relative, string text = "")
+    {
+        string file = PathOf(project, relative);
+        File.WriteAllText(file, text, Utf8);
+        return file;
+    }
+
+    private static string AddPng(string project, string relative, int width, int height)
+    {
+        string file = PathOf(project, relative);
+        File.WriteAllBytes(file, FakePng.Make(width, height));
+        return file;
+    }
+
+    private static string PathOf(string project, string relative)
+    {
+        string file = Path.Combine(project, relative.Replace('/', Path.DirectorySeparatorChar));
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        return file;
+    }
+}
+
+/// <summary>진짜로 열리는 작은 PNG를 짓는다 — 한 가지 색(RGBA). 화면을 그림으로 뽑을 때 Skia가 이것을 푼다.</summary>
+public static class FakePng
+{
+    private static readonly uint[] CrcTable = BuildCrcTable();
+
+    public static byte[] Make(int width, int height, uint rgba = 0x7FA8C8FF)
+    {
+        // 한 줄 = 필터 바이트(0) + 화소 넷씩.
+        byte[] row = new byte[1 + (width * 4)];
+
+        for (int x = 0; x < width; x++)
+        {
+            BinaryPrimitives.WriteUInt32BigEndian(row.AsSpan(1 + (x * 4), 4), rgba);
+        }
+
+        using MemoryStream packed = new();
+
+        using (ZLibStream zlib = new(packed, CompressionLevel.Fastest, leaveOpen: true))
+        {
+            for (int y = 0; y < height; y++)
+            {
+                zlib.Write(row);
+            }
+        }
+
+        byte[] header = new byte[13];
+        BinaryPrimitives.WriteInt32BigEndian(header.AsSpan(0, 4), width);
+        BinaryPrimitives.WriteInt32BigEndian(header.AsSpan(4, 4), height);
+        header[8] = 8;  // 채널마다 8비트
+        header[9] = 6;  // RGBA
+
+        using MemoryStream png = new();
+        png.Write([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]);
+        WriteChunk(png, "IHDR", header);
+        WriteChunk(png, "IDAT", packed.ToArray());
+        WriteChunk(png, "IEND", []);
+        return png.ToArray();
+    }
+
+    private static void WriteChunk(Stream stream, string type, byte[] data)
+    {
+        Span<byte> number = stackalloc byte[4];
+        byte[] name = Encoding.ASCII.GetBytes(type);
+
+        BinaryPrimitives.WriteInt32BigEndian(number, data.Length);
+        stream.Write(number);
+        stream.Write(name);
+        stream.Write(data);
+
+        BinaryPrimitives.WriteUInt32BigEndian(number, Crc(name, data));
+        stream.Write(number);
+    }
+
+    private static uint Crc(byte[] name, byte[] data)
+    {
+        uint crc = 0xFFFFFFFF;
+
+        foreach (byte value in name.Concat(data))
+        {
+            crc = CrcTable[(crc ^ value) & 0xFF] ^ (crc >> 8);
+        }
+
+        return crc ^ 0xFFFFFFFF;
+    }
+
+    private static uint[] BuildCrcTable()
+    {
+        uint[] table = new uint[256];
+
+        for (uint n = 0; n < 256; n++)
+        {
+            uint c = n;
+
+            for (int k = 0; k < 8; k++)
+            {
+                c = (c & 1) != 0 ? 0xEDB88320 ^ (c >> 1) : c >> 1;
+            }
+
+            table[n] = c;
+        }
+
+        return table;
+    }
+}

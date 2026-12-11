@@ -1,0 +1,154 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+
+namespace Sa.Core;
+
+/// <summary>무대의 한 점(px) — 인물 파일의 <c>[x, y]</c>.</summary>
+public readonly record struct Point2(double X, double Y);
+
+/// <summary>인물의 값 — 인물 파일에 적힌 것. 적지 않은 칸은 기본값이다.</summary>
+/// <param name="Scale">배율 — 기본 1.</param>
+/// <param name="Offset">서는 자리의 어긋남(px) — 기본 (0, 0).</param>
+/// <param name="Emoji">이모지가 뜨는 자리(발에서 잰 px — y는 위). 적지 않았으면 <c>null</c> — 무대의 기본 자리에 뜬다.</param>
+/// <param name="OutfitEmoji">옷마다 다른 이모지의 자리 — 옷의 이름(적힌 그대로) → 자리.</param>
+public sealed record CharacterValues(double Scale, Point2 Offset, Point2? Emoji, IReadOnlyDictionary<string, Point2> OutfitEmoji)
+{
+    public static CharacterValues Default { get; } = new(1, new Point2(0, 0), null, new Dictionary<string, Point2>());
+}
+
+/// <summary>인물 파일을 읽은 결과.</summary>
+/// <param name="Exists">파일이 있다. 없으면 <paramref name="Values"/>는 기본값이고 까닭은 없다 — 흔한 일이다.</param>
+/// <param name="Values">읽은 값. 읽지 못했으면 기본값 — 플레이어도 그 인물을 기본값으로 세운다.</param>
+/// <param name="Problem">읽지 못한 까닭. 읽었으면 <c>null</c>.</param>
+public sealed record CharacterFileRead(bool Exists, CharacterValues Values, string? Problem);
+
+/// <summary>
+/// <b>인물 파일</b> — <c>assets/portraits/&lt;인물&gt;/character.json</c>.
+///
+/// <code>
+/// {
+///   "format": "ked-character/1",
+///   "scale": 0.585366,
+///   "offset": [0, 223.9024],
+///   "emoji": [0, 800],
+///   "outfits": { "b": { "emoji": [0, 760] } }
+/// }
+/// </code>
+///
+/// 읽는 규칙의 정본은 플레이어다 — 런타임의 <c>ProjectCharacters</c>. 여기는 그것과 같은 답을 내야 한다:
+/// <c>format</c>은 글자 그대로 같아야 하고, <c>scale</c>은 0보다 커야 하고, 자리는 수 둘의 배열이다. 모르는 칸은 넘어간다.
+/// 플레이어가 받지 않는 파일을 여기서 받으면, 툴은 괜찮다 하는데 틀면 기본값으로 서는 일이 생긴다.
+/// </summary>
+public static class CharacterFile
+{
+    public const string Format = "ked-character/1";
+
+    private static readonly CharacterFileRead Missing = new(false, CharacterValues.Default, null);
+
+    /// <summary>파일을 읽는다. 던지지 않는다 — 없으면 없다고, 못 읽으면 까닭을 답한다.</summary>
+    public static CharacterFileRead Read(string file)
+    {
+        try
+        {
+            return File.Exists(file) ? Parse(File.ReadAllText(file)) : Missing;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return Broken(exception.Message);
+        }
+    }
+
+    /// <summary>파일의 글을 읽는다 — 다 읽은 뒤에만 값을 낸다(깨진 파일의 반쪽을 내지 않는다).</summary>
+    internal static CharacterFileRead Parse(string text)
+    {
+        JsonObject root;
+
+        try
+        {
+            if (JsonNode.Parse(text) is not JsonObject parsed)
+            {
+                return Broken("JSON 객체가 아니다");
+            }
+
+            root = parsed;
+        }
+        catch (JsonException exception)
+        {
+            return Broken($"JSON으로 읽지 못했다({exception.Message})");
+        }
+
+        if (root["format"] is not JsonValue formatValue || !formatValue.TryGetValue(out string? format) || format != Format)
+        {
+            return Broken($"\"format\"이 \"{Format}\"가 아니다");
+        }
+
+        double scale = 1;
+
+        if (root["scale"] is { } scaleNode && (!TryNumber(scaleNode, out scale) || !(scale > 0)))
+        {
+            return Broken("\"scale\"은 0보다 큰 수여야 한다");
+        }
+
+        if (!TryPoint(root, "offset", out Point2? offset))
+        {
+            return Broken("\"offset\"은 [x, y]여야 한다");
+        }
+
+        if (!TryPoint(root, "emoji", out Point2? emoji))
+        {
+            return Broken("\"emoji\"는 [x, y]여야 한다");
+        }
+
+        Dictionary<string, Point2> outfitEmoji = new(StringComparer.Ordinal);
+
+        if (root["outfits"] is { } outfitsNode)
+        {
+            if (outfitsNode is not JsonObject outfits)
+            {
+                return Broken("\"outfits\"는 { \"옷\": { \"emoji\": [x, y] } } 꼴이어야 한다");
+            }
+
+            foreach ((string outfit, JsonNode? node) in outfits)
+            {
+                if (node is not JsonObject values || !TryPoint(values, "emoji", out Point2? point))
+                {
+                    return Broken($"\"outfits\"의 \"{outfit}\"은 {{ \"emoji\": [x, y] }} 꼴이어야 한다");
+                }
+
+                if (point is { } position)
+                {
+                    outfitEmoji[outfit] = position;
+                }
+            }
+        }
+
+        return new CharacterFileRead(true, new CharacterValues(scale, offset ?? new Point2(0, 0), emoji, outfitEmoji), null);
+    }
+
+    private static CharacterFileRead Broken(string problem) => new(true, CharacterValues.Default, problem);
+
+    private static bool TryNumber(JsonNode? node, out double number)
+    {
+        number = 0;
+        return node is JsonValue value && value.GetValueKind() == JsonValueKind.Number && value.TryGetValue(out number);
+    }
+
+    // [x, y] — 칸이 없으면 point는 null이고 참이다. 칸이 있는데 꼴이 다르면 거짓이다.
+    private static bool TryPoint(JsonObject owner, string name, out Point2? point)
+    {
+        point = null;
+
+        if (owner[name] is not { } node)
+        {
+            return true;
+        }
+
+        if (node is not JsonArray { Count: 2 } pair || !TryNumber(pair[0], out double x) || !TryNumber(pair[1], out double y))
+        {
+            return false;
+        }
+
+        point = new Point2(x, y);
+        return true;
+    }
+}
