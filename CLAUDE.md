@@ -1,0 +1,57 @@
+# ked-story-assets
+
+작품의 재료(인물 · 그림 · 소리)를 한곳에서 보고 · 맞추고 · 점검하는 툴(.NET 10 + Avalonia 12, Windows). ked 툴 셋의 넷째 툴이다 — 실행 파일은 `KedStoryAssets`, 화면의 이름은 「Story Assets」.
+**지금은 M1a까지다 — 프로젝트를 열어 인물 · 그림을 보이고, 폴더만 보고 아는 것을 점검한다. 읽기만 한다 — 아무것도 쓰지 않는다.**
+
+- **먼저 읽을 것**: `docs/PLAN.md` — 무엇을 왜(§1) · **지킬 것 다섯(§2)** · 재료의 지도(§3) · 점검의 규칙(§5) · 차례(§6) · 정한 것(§7) · 지금(§8) · 플레이어와 갈라지면 안 되는 곳(§9.1).
+  단계가 끝날 때마다 계획서에 결정과 상태를 적는다. 동작을 바꾸면 계획서를 같이 고친다.
+- 관계: 재료를 읽는 규칙의 정본은 **플레이어**(`ked-presentation-runtime`)다 — 이 툴은 같은 답을 내야 한다(`docs/PLAN.md` §9.1에 정본의 자리). 바꿔야 하면 런타임에서 먼저 정한다.
+  대본(yarn)은 **Story Tools**가 쓴다 — 이 툴은 yarn을 읽지도 쓰지도 않는다(대본이 무엇을 부르는지는 `st`에게 묻는다 — M1b). 무대는 **플레이어**가 보인다 — 이 툴은 작은 그림만 그린다.
+- 일은 `dev`에서 한다. `main`은 릴리스한 판이다(첫 릴리스 앞의 `main`은 설계 문서까지다). 릴리스할 때 `dev`로 fast-forward하고 태그(`v*`)를 단다.
+
+## 구조
+
+`Sa.Core`(도메인 — 화면도 Avalonia도 모른다. 패키지를 쓰지 않는다) → `Sa.App`(Avalonia 화면).
+
+- `Sa.Core`: `AssetProject`(프로젝트 폴더의 약속 · 찾기) · `AssetLibrary`(재료를 훑은 모습 — 화면과 점검이 본다) · `CharacterFile`(인물 파일) · `PngHeader` · `AssetChecks`(점검 — `Finding`) · `CharacterSheet`(인물을 화면에 적을 글).
+- `Sa.App`: 창은 코드로 짓는다(XAML은 `App.axaml`뿐). `MainWindow.cs`(뼈대 · 열기 · 다시 읽기) · 탭마다 partial — `MainWindow.Characters.cs` · `MainWindow.Pictures.cs` · `MainWindow.Check.cs` · 작은 그림은 `Thumbnails.cs`.
+- 테스트: `tests/Sa.Core.Tests`(xunit — 지어낸 프로젝트를 짓는 도우미는 `TestSupport.cs`) · `tests/Sa.App.Tests`(xunit — 화면은 `HeadlessUi.Run`).
+
+## 명령
+
+```bash
+dotnet build KedStoryAssets.sln -c Release
+```
+
+```bash
+dotnet test KedStoryAssets.sln -c Release --no-build
+```
+
+화면을 그림으로 뽑는다(헤드리스가 Skia로 실제 렌더 — 고친 화면은 눈으로 확인한다). `SA_RENDER_DIR`이 있을 때만 켜지고, 테스트가 `RenderShots.Save`(`tests/Sa.App.Tests/HeadlessUi.cs`)로 낸다:
+
+```bash
+SA_RENDER_DIR=<폴더> dotnet test tests/Sa.App.Tests -c Release
+```
+
+프로젝트를 열어 띄운다(경로 하나 — 프로젝트 폴더나 그 안의 아무 자리):
+
+```bash
+dotnet run --project src/Sa.App -- <프로젝트 폴더>
+```
+
+## 관습
+
+- 코드 주석 · 문서 · 커밋 메시지는 **한국어**(문서 · 커밋은 한다체), 대화는 합니다체. 커밋은 "무엇을 왜" 한 줄 + 본문.
+- 소유자가 정하고 Claude가 분석 · 구현한다 — 제안과 결정을 구분해 적는다(`docs/PLAN.md` §7).
+- **한 번에 하나.** 단계마다 전체 테스트가 통과한 채로 커밋한다. `TreatWarningsAsErrors` — 안 쓰는 필드 · using · 인자는 빌드가 막는다.
+- **폴더가 진실이다.** 따로 적어 두는 목록 · DB · 캐시 파일을 두지 않는다. 창이 쥔 것은 마지막으로 훑은 모습뿐이다.
+- **재료를 읽는 규칙은 플레이어와 같아야 한다** — 폴더 · 파일의 이름, PNG만, 대소문자, 표정 번호, 인물 파일의 칸. 플레이어가 받지 않는 것을 받으면 "툴은 괜찮다는데 틀면 빠져 보인다". 정본의 자리는 `docs/PLAN.md` §9.1.
+- **지금은 아무것도 쓰지 않는다.** 쓰기 시작하는 것은 M2(인물 파일)부터다 — 그때의 규칙은 `docs/PLAN.md` §9.2(한 번에 바꿔 쓰기 · 모르는 칸 지키기 · 바깥에서 바뀐 파일은 덮어쓰지 않기).
+- **yarn을 읽지도 쓰지도 않는다.** 대본이 필요한 일은 `st`에게 묻거나 시킨다. 다른 저장소의 코드는 이 저장소의 세션이 고치지 않는다 — 필요한 약속을 `docs/PLAN.md` §4.3에 적어 넘긴다.
+- **무대를 그리지 않는다.** 인물이 어떻게 서는지는 플레이어가 보인다. 이 툴이 그리는 그림은 작은 그림뿐이다.
+- **던지지 않고 결과로 답한다** — 읽기 · 점검은 까닭을 돌려주고, 화면은 그것을 알림 줄이나 점검 탭에 적는다. 한 파일의 잘못이 다른 재료를 막지 않는다. 잘못을 조용히 넘기지 않는다.
+- 화면이 보일 것(글 · 무게)은 `Sa.Core`가 정한다(`CharacterSheet` · `Finding`) — 화면 없이 시험한다. 화면의 기능에는 테스트 손잡이(`internal`)와 헤드리스 테스트를 붙인다.
+- **점검의 규칙을 더하면** `docs/PLAN.md` §5의 표 · `CheckRule` · `AssetChecks` · 시험을 함께 고친다.
+- **시험은 지어낸 것만 쓴다** — 프로젝트는 임시 폴더에 짓고, 인물 · 그림의 이름은 지어낸 것이다. 견본(「모래 시장」)이나 다른 작품의 그림 · 대본을 이 저장소에 넣지 않는다.
+- 안 쓰는 기능은 흔적 없이 지운다 — 코드 · 주석 · 문서 · 테스트까지.
+- PR은 요청받았을 때만 만든다. 푸시 · 릴리스 · 태그는 소유자가 말할 때.
