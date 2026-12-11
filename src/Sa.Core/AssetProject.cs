@@ -24,6 +24,12 @@ public static class AssetProject
 
     public const string PopupsFolder = "popups";
 
+    /// <summary>소리가 든 곳 — <c>assets/</c> 바로 아래. 소리의 키는 이 이름으로 시작한다(<c>audio/&lt;이름&gt;</c> — 런타임 <c>ProjectSounds</c>).</summary>
+    public const string AudioFolder = "audio";
+
+    /// <summary>플레이어는 WAV만 읽는다(플레이어 0.3 — 런타임 <c>WavReader</c>).</summary>
+    public const string SoundExtension = ".wav";
+
     /// <summary>인물의 값 — <c>assets/portraits/&lt;인물&gt;/character.json</c>.</summary>
     public const string CharacterFileName = "character.json";
 

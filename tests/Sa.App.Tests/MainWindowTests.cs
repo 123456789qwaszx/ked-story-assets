@@ -74,7 +74,7 @@ public sealed class MainWindowTests
             try
             {
                 Assert.Equal("지어낸 작품", window.ProjectTitle);
-                Assert.Equal(new[] { "인물 2", "그림 4", "점검 4" }, window.TabTitles.ToArray());
+                Assert.Equal(new[] { "인물 2", "그림 4", "소리 1", "점검 5" }, window.TabTitles.ToArray());
                 Assert.Contains("인물 2", window.StatusText);
 
                 // 첫 인물이 골라져 있다.
@@ -132,7 +132,7 @@ public sealed class MainWindowTests
     }
 
     [Fact]
-    public void 점검_탭은_걸린_것을_무게와_함께_적는다()
+    public void 소리_탭은_소리마다_이름_길이_형식을_보인다()
     {
         using Bench bench = new();
         string project = Sample(bench.Work);
@@ -146,8 +146,37 @@ public sealed class MainWindowTests
             {
                 window.SelectTab(2);
 
-                Assert.Equal("잘못 2 · 살펴볼 것 2", window.CheckSummary);
-                Assert.Equal(new[] { "잘못", "잘못", "살펴볼 것", "살펴볼 것" }, window.FindingViews.Select(view => view.Severity).ToArray());
+                SoundSectionView section = Assert.Single(window.SoundSections);
+                Assert.Equal("소리 1", section.Title);
+                Assert.Equal(new[] { "audio/harbor_theme" }, section.Keys.ToArray());
+
+                RenderShots.Save(window, "sounds");
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
+    [Fact]
+    public void 점검_탭은_걸린_것을_무게와_함께_적는다()
+    {
+        using Bench bench = new();
+        string project = Sample(bench.Work);
+
+        HeadlessUi.Run(() =>
+        {
+            MainWindow window = new(project);
+            window.Show();
+
+            try
+            {
+                window.SelectTab(3);
+
+                Assert.Equal("잘못 3 · 살펴볼 것 2", window.CheckSummary);
+                Assert.Equal(new[] { "잘못", "잘못", "잘못", "살펴볼 것", "살펴볼 것" }, window.FindingViews.Select(view => view.Severity).ToArray());
+                Assert.Contains(window.FindingViews, view => view.Title == "소리 wind.wav" && view.Why.Contains("받지 않는 형식이다"));
                 Assert.Contains(window.FindingViews, view => view.Title == "파일 harbor.jpg" && view.Where == "assets/backgrounds/harbor.jpg");
                 Assert.Contains(window.FindingViews, view => view.Title == "이모지 그림 drop");
                 Assert.Contains(window.FindingViews, view => view.Title == "인물 mina · 옷 a" && view.Where == "대부분 166×184 · 05는 166×190");
@@ -177,7 +206,7 @@ public sealed class MainWindowTests
 
             try
             {
-                Assert.Equal(new[] { "인물 1", "그림 0", "점검" }, window.TabTitles.ToArray());
+                Assert.Equal(new[] { "인물 1", "그림 0", "소리 0", "점검" }, window.TabTitles.ToArray());
                 Assert.Equal("걸린 것이 없다", window.CheckSummary);
                 Assert.Empty(window.FindingViews);
             }
@@ -243,7 +272,8 @@ public sealed class MainWindowTests
         });
     }
 
-    // 지어낸 작품 — 값을 맞춘 인물 하나(표정 하나의 크기가 다르다) · 맞추지 않은 인물 하나 · 그림 넷 · 읽지 못하는 파일 하나 · 그림이 없는 이모지 하나.
+    // 지어낸 작품 — 값을 맞춘 인물 하나(표정 하나의 크기가 다르다) · 맞추지 않은 인물 하나 · 그림 넷 · 읽지 못하는 파일 하나 · 그림이 없는 이모지 하나 ·
+    // 소리 하나 · 플레이어가 받지 않는 WAV 하나.
     private static string Sample(string work)
     {
         string project = FakeProject.Make(work);
@@ -259,6 +289,8 @@ public sealed class MainWindowTests
         FakeProject.AddPicture(project, AssetProject.EmojisFolder, "spark", width: 64, height: 64);
         FakeProject.AddEmojiMotions(project, "spark", "drop");
         FakeProject.AddFile(project, "assets/backgrounds/harbor.jpg", "jpg인 척");
+        FakeProject.AddSound(project, "harbor_theme", FakeWav.Make(bits: 16, channels: 2, sampleRate: 44100, frames: 44100 * 3));
+        FakeProject.AddSound(project, "wind", FakeWav.Make(format: 2, bits: 4));
         return project;
     }
 }

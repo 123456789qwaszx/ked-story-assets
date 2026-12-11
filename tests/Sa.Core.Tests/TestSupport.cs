@@ -54,6 +54,18 @@ public static class FakeProject
     public static string AddPicture(string project, string kindFolder, string key, int width = 192, int height = 108)
         => AddPng(project, $"{AssetProject.AssetsFolder}/{kindFolder}/{key}.png", width, height);
 
+    /// <summary>소리 하나 — <c>assets/audio/&lt;이름&gt;&lt;확장자&gt;</c>. 바이트를 주지 않으면 플레이어가 읽는 짧은 WAV(PCM 16비트 · 모노)다.</summary>
+    public static string AddSound(string project, string name, byte[]? bytes = null, string extension = ".wav")
+        => AddBytes(project, $"{AssetProject.AssetsFolder}/{AssetProject.AudioFolder}/{name}{extension}", bytes ?? FakeWav.Make());
+
+    /// <summary>아무 바이트 — 프로젝트에서 본 자리(<c>/</c>로 잇는다)에.</summary>
+    public static string AddBytes(string project, string relative, byte[] bytes)
+    {
+        string file = PathOf(project, relative);
+        File.WriteAllBytes(file, bytes);
+        return file;
+    }
+
     /// <summary>인물 파일 — 글을 그대로 쓴다(깨진 글도 넣을 수 있다).</summary>
     public static string AddCharacterFile(string project, string character, string json)
         => AddFile(project, $"{AssetProject.AssetsFolder}/{AssetProject.PortraitsFolder}/{character}/{AssetProject.CharacterFileName}", json);
@@ -109,6 +121,69 @@ public static class FakeProject
         string file = Path.Combine(project, relative.Replace('/', Path.DirectorySeparatorChar));
         Directory.CreateDirectory(Path.GetDirectoryName(file)!);
         return file;
+    }
+}
+
+/// <summary>
+/// WAV를 시험 안에서 짓는다 — 소리는 고요(0)다. 견본이나 다른 작품의 소리를 쓰지 않는다.
+/// 형식 · 비트 · 덩어리를 골라 플레이어가 받는 것과 받지 않는 것을 모두 지을 수 있다.
+/// </summary>
+public static class FakeWav
+{
+    /// <summary>
+    /// WAV 하나. <paramref name="format"/> 1 PCM · 3 부동소수 · 2 압축(ADPCM 등 — 플레이어가 받지 않는다).
+    /// <paramref name="extensible"/>이면 넓힌 형식(0xFFFE)으로 싸고 진짜 형식은 하위 형식에 둔다.
+    /// <paramref name="withData"/>가 거짓이면 소리 덩어리를 빼고, <paramref name="padChunk"/>면 그 앞에 쓸데없는 덩어리(LIST)를 끼운다.
+    /// </summary>
+    public static byte[] Make(
+        int format = 1, int bits = 16, int channels = 1, int sampleRate = 22050, int frames = 2205,
+        bool extensible = false, bool withData = true, bool padChunk = false)
+    {
+        int blockAlign = Math.Max(1, bits / 8) * channels;
+        using MemoryStream body = new();
+        using BinaryWriter write = new(body);
+
+        write.Write("WAVE"u8);
+
+        if (padChunk)
+        {
+            write.Write("LIST"u8);
+            write.Write(5);
+            write.Write("hello"u8);
+            write.Write((byte)0);   // 홀수 길이를 채운다
+        }
+
+        write.Write("fmt "u8);
+        write.Write(extensible ? 40 : 16);
+        write.Write((ushort)(extensible ? 0xFFFE : format));
+        write.Write((ushort)channels);
+        write.Write(sampleRate);
+        write.Write(sampleRate * blockAlign);
+        write.Write((ushort)blockAlign);
+        write.Write((ushort)bits);
+
+        if (extensible)
+        {
+            write.Write((ushort)22);        // 넓힌 부분의 길이
+            write.Write((ushort)bits);      // 쓰는 비트
+            write.Write(0);                 // 채널 배치
+            write.Write((ushort)format);    // 하위 형식(GUID)의 앞 두 바이트
+            write.Write(new byte[14]);
+        }
+
+        if (withData)
+        {
+            write.Write("data"u8);
+            write.Write(frames * blockAlign);
+            write.Write(new byte[frames * blockAlign]);
+        }
+
+        byte[] content = body.ToArray();
+        using MemoryStream file = new();
+        file.Write("RIFF"u8);
+        file.Write(BitConverter.GetBytes(content.Length));
+        file.Write(content);
+        return file.ToArray();
     }
 }
 

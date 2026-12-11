@@ -113,11 +113,13 @@ ked의 다른 툴(Story Director · Story Tools · Character Rig)을 유니티 �
 | 6 | 값을 맞추지 않은 인물 — 인물 파일이 없어 배율 1로 선다 | 살펴볼 것 | 폴더 | **M1a** | `UntunedCharacter` |
 | 7 | 있는데 아무 대본도 부르지 않는다 | 살펴볼 것 | `st`의 목록과 폴더 | M1b | — |
 | 8 | 그림은 있는데 어느 이모지의 움직임도 쓰지 않는다 | 살펴볼 것 | `game/emojis.json`과 `assets/emojis` | **M1a** | `UnusedEmojiPicture` |
-| 9 | 소리 파일을 플레이어가 읽지 못한다 — WAV가 아니다(ogg · mp3 …) · 플레이어가 받지 않는 WAV(압축된 WAV 등 — 받는 것은 PCM 8 · 16 · 24 · 32 · 부동소수 32) · 깨졌다 | 잘못 | `assets/audio`와 WAV의 머리 | M1b | — |
+| 9 | 소리 파일을 플레이어가 읽지 못한다 — WAV가 아니다(ogg · mp3 …) · 플레이어가 받지 않는 WAV(압축된 WAV 등 — 받는 것은 PCM 8 · 16 · 24 · 32 · 부동소수 32) · 깨졌다 | 잘못 | `assets/audio`와 WAV의 머리 | **M1b** | `UnreadableSound` |
 
 - **잘못** = 틀면 빠져 보이는 것. **살펴볼 것** = 틀어지지는 않는 것. 무게의 나눔은 소유자가 정했다(12-11).
 - 안 쓰는 재료는 잘못이 아니다 — 미리 넣어 두는 일이 흔하다.
 - 5번은 일부러 크기를 달리 쓰는 작품이 나오면 뺀다.
+- 9번은 WAV의 머리만 읽어 안다(`WavHeader` — 형식 덩어리와 소리 덩어리의 길이). 못 읽는 까닭의 글은 플레이어(`WavReader`)의 글 그대로다 — 플레이어가 기록에 남기는 말과 같다.
+  `assets/audio/`에 든 ogg · mp3 · flac 등은 "WAV만 읽는다"로, 글 · 메모 같은 다른 파일은 조용히 넘어간다(그림과 같다).
 - 4b · 8번(이모지)의 "쓴다"는 **리그의 기본 그림과 클립이 바꿔 끼우는 그림(`sprite` 채널의 키 `s`) 모두**다. 앞의 것만 보면 바꿔 끼우는 그림을 안 쓴다고 잘못 말한다
   (견본의 `speechless_2` 등 — 처음 지을 때 실제로 그렇게 틀렸고, 시험이 지킨다).
 - 이모지의 움직임 파일이 없거나 못 읽었으면 8번은 아무것도 내지 않는다 — 견줄 것이 없다.
@@ -242,8 +244,8 @@ ked의 다른 툴(Story Director · Story Tools · Character Rig)을 유니티 �
 | 인물 파일(`ked-character/1`)의 칸과 받는 꼴 | `Assets/Ked.Presentation/Stage/Character/Placement/ProjectCharacters.cs` | `CharacterFile` |
 | 이모지의 움직임(`emojis/2`) — 리그의 `sprite` · `sprite` 채널의 키 `s` | `docs/emoji-format.md` · `Core/Tuning/EmojisFileDto.cs` | `AssetLibrary.ReadEmojiMotions` |
 | 프로젝트 파일(`ked-project/1`) · 폴더의 이름 | `docs/PLAN_player.md` §4 | `AssetProject` |
-| 소리의 자리 · WAV만 · 키는 `audio/<이름>`(`assets/`에서 본 경로) · 대소문자를 가리지 않는다 | `Assets/Ked.Presentation/Stage/Audio/ProjectSounds.cs` | M1b에서 짓는다 |
-| 받는 WAV 형식 | `Assets/Ked.Presentation/Stage/Audio/WavReader.cs` | M1b에서 짓는다 |
+| 소리의 자리 · WAV만 · 키는 `audio/<이름>`(`assets/`에서 본 경로) · 대소문자를 가리지 않는다 · 훑는 곳은 `assets/audio/` 아래뿐 | `Assets/Ked.Presentation/Stage/Audio/ProjectSounds.cs` | `AssetLibrary.ReadSounds` |
+| 받는 WAV 형식과 못 읽는 까닭의 글 | `Assets/Ked.Presentation/Stage/Audio/WavReader.cs` | `WavHeader`(머리만 읽는다 — 소리를 풀지 않는다) |
 
 ### 9.2 다른 작업자에게
 

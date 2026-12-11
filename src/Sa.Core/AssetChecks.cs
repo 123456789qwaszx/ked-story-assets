@@ -16,6 +16,9 @@ public enum CheckRule
     /// <summary>읽지 못하는 파일 — PNG가 아니다 · 깨졌다.</summary>
     UnreadableFile,
 
+    /// <summary>플레이어가 읽지 못하는 소리 — WAV가 아니다 · 받지 않는 WAV다 · 깨졌다(§5의 9).</summary>
+    UnreadableSound,
+
     /// <summary>규칙 밖의 자리나 이름 — 초상이 제자리에 없다 · 표정 파일의 이름이 번호가 아니다.</summary>
     OutOfLayout,
 
@@ -83,6 +86,10 @@ public static class AssetChecks
                     "PNG로 읽지 못했다 — 깨졌거나 PNG가 아니다", where),
                 StrayKind.OutsidePortraitLayout => new Finding(CheckRule.OutOfLayout, Severity.Wrong, "초상", name,
                     "초상은 portraits/<인물>/<옷>/<표정 번호>.png 자리에 둔다 — 이 파일은 읽지 않는다", where),
+                StrayKind.NotWav => new Finding(CheckRule.UnreadableSound, Severity.Wrong, "소리", name,
+                    "WAV만 읽는다 — 이 파일은 없는 것으로 본다(ogg · mp3는 아직 읽지 않는다)", where),
+                StrayKind.UnreadableWav => new Finding(CheckRule.UnreadableSound, Severity.Wrong, "소리", name,
+                    $"플레이어가 읽지 못하는 WAV다 — {stray.Reason}. 틀면 소리 없이 넘어간다", where),
                 _ => new Finding(CheckRule.OutOfLayout, Severity.Wrong, "표정", name,
                     "표정 파일의 이름은 번호다(01.png) — 이 파일은 읽지 않는다", where),
             });

@@ -17,6 +17,7 @@ public sealed class AssetChecksTests
         FakeProject.AddPicture(project, AssetProject.BackgroundsFolder, "harbor_day");
         FakeProject.AddPicture(project, AssetProject.EmojisFolder, "spark");
         FakeProject.AddEmojiMotions(project, "spark");
+        FakeProject.AddSound(project, "harbor_theme");
 
         Assert.Empty(Check(project));
     }
@@ -155,6 +156,25 @@ public sealed class AssetChecksTests
         Assert.Equal(new[] { Severity.Wrong, Severity.Look }, findings.Select(finding => finding.Severity).ToArray());
         Assert.Equal("잘못", AssetChecks.Label(findings[0].Severity));
         Assert.Equal("살펴볼 것", AssetChecks.Label(findings[1].Severity));
+    }
+
+    [Fact]
+    public void 플레이어가_읽지_못하는_소리는_잘못이다()
+    {
+        using Bench bench = new();
+        string project = FakeProject.Make(bench.Work);
+        FakeProject.AddSound(project, "harbor_theme");
+        FakeProject.AddSound(project, "rain", [0x49, 0x44, 0x33], extension: ".mp3");
+        FakeProject.AddSound(project, "wind", FakeWav.Make(format: 2, bits: 4));
+        FakeProject.AddSound(project, "door", FakeWav.Make(withData: false));
+
+        IReadOnlyList<Finding> findings = Check(project);
+
+        Assert.Equal(3, findings.Count);
+        Assert.All(findings, finding => Assert.Equal((CheckRule.UnreadableSound, Severity.Wrong, "소리"), (finding.Rule, finding.Severity, finding.What)));
+        Assert.Contains(findings, finding => finding.Name == "rain.mp3" && finding.Where == "assets/audio/rain.mp3" && finding.Why.Contains("WAV만 읽는다"));
+        Assert.Contains(findings, finding => finding.Name == "wind.wav" && finding.Why.Contains("받지 않는 형식이다(형식 2 · 4비트)"));
+        Assert.Contains(findings, finding => finding.Name == "door.wav" && finding.Why.Contains("소리 덩어리(data)가 없다"));
     }
 
     private static IReadOnlyList<Finding> Check(string project) => AssetChecks.Run(AssetLibrary.Read(project));

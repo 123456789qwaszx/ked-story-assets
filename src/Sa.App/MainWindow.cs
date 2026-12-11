@@ -8,11 +8,11 @@ using Sa.Core;
 namespace Sa.App;
 
 /// <summary>
-/// 툴의 창 하나(docs/PLAN.md §4) — 머리(프로젝트의 이름 · 자리 · 폴더 열기 · 다시 읽기) · 탭(인물 · 그림 · 점검) · 알림 줄.
+/// 툴의 창 하나(docs/PLAN.md §4) — 머리(프로젝트의 이름 · 자리 · 폴더 열기 · 다시 읽기) · 탭(인물 · 그림 · 소리 · 점검) · 알림 줄.
 ///
 /// 화면은 <see cref="AssetLibrary"/>가 훑은 재료와 <see cref="AssetChecks"/>가 낸 점검을 그린다. 읽기만 한다 — 아무것도 고치지 않는다.
 /// 폴더가 진실이다 — 창이 쥔 것은 마지막으로 훑은 모습뿐이고, 폴더가 바뀌면 통째로 다시 훑고 다시 짓는다.
-/// 탭마다의 모양은 맡은 일별 partial에 둔다 — <c>MainWindow.Characters.cs</c> · <c>MainWindow.Pictures.cs</c> · <c>MainWindow.Check.cs</c>.
+/// 탭마다의 모양은 맡은 일별 partial에 둔다 — <c>MainWindow.Characters.cs</c> · <c>MainWindow.Pictures.cs</c> · <c>MainWindow.Sounds.cs</c> · <c>MainWindow.Check.cs</c>.
 /// </summary>
 public sealed partial class MainWindow : Window
 {
@@ -74,7 +74,7 @@ public sealed partial class MainWindow : Window
     /// <summary>머리의 프로젝트 이름 — 시험이 본다. 연 프로젝트가 없으면 툴의 이름이다.</summary>
     internal string ProjectTitle => _projectName.Text ?? string.Empty;
 
-    /// <summary>탭의 이름들("인물 2" · "그림 5" · "점검 3") — 시험이 본다. 연 프로젝트가 없으면 빈다.</summary>
+    /// <summary>탭의 이름들("인물 2" · "그림 5" · "소리 4" · "점검 3") — 시험이 본다. 연 프로젝트가 없으면 빈다.</summary>
     internal IReadOnlyList<string> TabTitles
         => _tabs?.Items.OfType<TabItem>().Select(tab => tab.Header as string ?? string.Empty).ToList() ?? [];
 
@@ -128,7 +128,7 @@ public sealed partial class MainWindow : Window
         SetStatus(
             _library.Problems.Count > 0 ? string.Join(" · ", _library.Problems)
             : !_library.HasAssetsFolder ? $"이 프로젝트에는 {AssetProject.AssetsFolder}/ 폴더가 없다 — 재료를 넣으면 여기에 보인다"
-            : $"읽었다 — 인물 {_library.Characters.Count} · 그림 {_library.PictureCount} · 점검에 걸린 것 {_findings.Count}");
+            : $"읽었다 — 인물 {_library.Characters.Count} · 그림 {_library.PictureCount} · 소리 {_library.Sounds.Count} · 점검에 걸린 것 {_findings.Count}");
     }
 
     // 머리와 몸을 지금의 모습으로 다시 짓는다 — 고른 탭과 고른 인물은 지킨다.
@@ -151,6 +151,7 @@ public sealed partial class MainWindow : Window
         TabControl tabs = new() { Margin = new Thickness(8, 0, 8, 0) };
         tabs.Items.Add(new TabItem { Header = $"인물 {_library.Characters.Count}", Content = BuildCharactersTab(_library) });
         tabs.Items.Add(new TabItem { Header = $"그림 {_library.PictureCount}", Content = BuildPicturesTab(_library) });
+        tabs.Items.Add(new TabItem { Header = $"소리 {_library.Sounds.Count}", Content = BuildSoundsTab(_library) });
         tabs.Items.Add(new TabItem { Header = _findings.Count > 0 ? $"점검 {_findings.Count}" : "점검", Content = BuildCheckTab(_findings) });
         tabs.SelectedIndex = Math.Clamp(_tabIndex, 0, tabs.Items.Count - 1);
 
@@ -195,7 +196,7 @@ public sealed partial class MainWindow : Window
         Children =
         {
             new TextBlock { Text = "프로젝트 폴더를 연다", FontSize = 18, FontWeight = FontWeight.SemiBold, HorizontalAlignment = HorizontalAlignment.Center },
-            Hint($"「폴더 열기…」로 {AssetProject.FileName}이 든 폴더를 고른다. 그 프로젝트의 {AssetProject.AssetsFolder}/ 에 든 인물 · 그림을 보이고 점검한다."),
+            Hint($"「폴더 열기…」로 {AssetProject.FileName}이 든 폴더를 고른다. 그 프로젝트의 {AssetProject.AssetsFolder}/ 에 든 인물 · 그림 · 소리를 보이고 점검한다."),
         },
     };
 

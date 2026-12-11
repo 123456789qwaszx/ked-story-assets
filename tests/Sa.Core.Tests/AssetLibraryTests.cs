@@ -170,6 +170,44 @@ public sealed class AssetLibraryTests
         Assert.NotEqual(added, AssetLibrary.StampOf(project));
     }
 
+    [Fact]
+    public void 소리는_assets_audio의_WAV이고_키는_audio로_시작한다()
+    {
+        using Bench bench = new();
+        string project = FakeProject.Make(bench.Work);
+        FakeProject.AddSound(project, "Harbor_Theme", FakeWav.Make(bits: 16, channels: 2, sampleRate: 44100, frames: 88200));
+        FakeProject.AddSound(project, "voice/mina_001");
+        FakeProject.AddFile(project, "assets/audio/notes.txt", "소리가 아닌 메모");
+
+        // assets/audio/ 밖의 WAV는 플레이어가 훑지 않는다.
+        FakeProject.AddBytes(project, "assets/harbor_bell.wav", FakeWav.Make());
+
+        AssetLibrary library = AssetLibrary.Read(project);
+
+        Assert.Equal(new[] { "audio/harbor_theme", "audio/voice/mina_001" }, library.Sounds.Select(sound => sound.Key).ToArray());
+        Assert.Equal(2.0, library.Sounds[0].Info.Seconds, 3);
+        Assert.Equal(2, library.Sounds[0].Info.Channels);
+        Assert.Empty(library.Strays);
+    }
+
+    [Fact]
+    public void 플레이어가_읽지_못하는_소리는_읽지_않는_파일로_적는다()
+    {
+        using Bench bench = new();
+        string project = FakeProject.Make(bench.Work);
+        string mp3 = FakeProject.AddSound(project, "rain", [0x49, 0x44, 0x33], extension: ".mp3");
+        string adpcm = FakeProject.AddSound(project, "wind", FakeWav.Make(format: 2, bits: 4));
+        string broken = FakeProject.AddSound(project, "door", "WAV인 척하는 글"u8.ToArray());
+
+        AssetLibrary library = AssetLibrary.Read(project);
+
+        Assert.Empty(library.Sounds);
+        Assert.Equal(StrayKind.NotWav, KindOf(library, mp3));
+        Assert.Equal(StrayKind.UnreadableWav, KindOf(library, adpcm));
+        Assert.Equal(StrayKind.UnreadableWav, KindOf(library, broken));
+        Assert.StartsWith("받지 않는 형식이다", Assert.Single(library.Strays, stray => stray.File == adpcm).Reason);
+    }
+
     private static StrayKind KindOf(AssetLibrary library, string file)
         => Assert.Single(library.Strays, stray => stray.File == file).Kind;
 }

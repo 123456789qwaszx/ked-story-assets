@@ -7,6 +7,10 @@ namespace Sa.Core;
 /// <param name="Key">대본이 부르는 이름 — 종류의 폴더 아래 경로(확장자 없음 · <c>/</c>로 잇는다 · 소문자).</param>
 public sealed record Picture(string Key, string File, int Width, int Height);
 
+/// <summary>소리 하나 — 배경 음악 · 효과음 · 목소리. 폴더는 셋을 가르지 않는다(대본이 어느 커맨드로 부르는지가 가른다).</summary>
+/// <param name="Key">대본이 부르는 이름 — <c>assets/</c>에서 본 경로(<c>audio/&lt;이름&gt;</c> · 확장자 없음 · <c>/</c>로 잇는다 · 소문자).</param>
+public sealed record Sound(string Key, string File, WavInfo Info);
+
 /// <summary>표정 하나 — <c>&lt;표정 번호&gt;.png</c>.</summary>
 /// <param name="Code">두 자리 번호("02") — <c>2.png</c>도 "02"다.</param>
 public sealed record Expression(string Code, string File, int Width, int Height);
@@ -34,10 +38,17 @@ public enum StrayKind
 
     /// <summary>제자리에 있는 초상인데 파일의 이름이 표정 번호가 아니다.</summary>
     BadExpressionName,
+
+    /// <summary>소리인데 WAV가 아니다(ogg · mp3 등).</summary>
+    NotWav,
+
+    /// <summary>확장자는 WAV인데 플레이어가 읽지 못한다 — 받지 않는 형식(압축된 WAV 등)이거나 깨졌다. 까닭은 <see cref="Stray.Reason"/>.</summary>
+    UnreadableWav,
 }
 
 /// <summary>플레이어가 읽지 않는 파일 하나.</summary>
-public sealed record Stray(StrayKind Kind, string File);
+/// <param name="Reason">읽지 못한 까닭 — 아는 것만(WAV의 머리에서 본 것).</param>
+public sealed record Stray(StrayKind Kind, string File, string? Reason = null);
 
 /// <summary>이모지의 움직임(<c>game/emojis.json</c>)이 부르는 그림의 이름들.</summary>
 /// <param name="Exists">파일이 있다.</param>
@@ -69,6 +80,7 @@ public sealed record AssetLibrary(
     IReadOnlyList<Picture> CutInPanels,
     IReadOnlyList<Picture> Popups,
     IReadOnlyList<Picture> Emojis,
+    IReadOnlyList<Sound> Sounds,
     EmojiMotions EmojiMotions,
     IReadOnlyList<Stray> Strays,
     IReadOnlyList<string> Problems)
@@ -77,6 +89,12 @@ public sealed record AssetLibrary(
     private static readonly HashSet<string> OtherPictureExtensions = new(StringComparer.OrdinalIgnoreCase)
     {
         ".jpg", ".jpeg", ".webp", ".bmp", ".gif", ".tga", ".tif", ".tiff", ".psd",
+    };
+
+    // WAV는 아니지만 소리로 넣었을 법한 것 — "WAV만 읽는다"고 알린다. 그 밖의 파일은 조용히 넘어간다.
+    private static readonly HashSet<string> OtherSoundExtensions = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ".ogg", ".mp3", ".flac", ".m4a", ".aac", ".wma", ".aif", ".aiff", ".opus",
     };
 
     public int PictureCount => Backgrounds.Count + CutInPanels.Count + Popups.Count + Emojis.Count;
@@ -97,6 +115,7 @@ public sealed record AssetLibrary(
             ReadPictures(Path.Combine(assets, AssetProject.CutInPanelsFolder), project, strays, problems),
             ReadPictures(Path.Combine(assets, AssetProject.PopupsFolder), project, strays, problems),
             ReadPictures(Path.Combine(assets, AssetProject.EmojisFolder), project, strays, problems),
+            ReadSounds(assets, project, strays, problems),
             ReadEmojiMotions(Path.Combine(project, AssetProject.GameFolder, AssetProject.EmojisFileName)),
             strays.OrderBy(stray => stray.File, StringComparer.Ordinal).ToList(),
             problems);
@@ -175,6 +194,37 @@ public sealed record AssetLibrary(
         }
 
         return pictures.OrderBy(picture => picture.Key, StringComparer.Ordinal).ToList();
+    }
+
+    // assets/audio/ 아래(하위 폴더까지)의 WAV — 키는 assets/에서 본 경로(audio/<이름>). 런타임 ProjectSounds와 같다.
+    private static List<Sound> ReadSounds(string assets, string project, List<Stray> strays, List<string> problems)
+    {
+        List<Sound> sounds = [];
+
+        foreach (string file in FilesUnder(Path.Combine(assets, AssetProject.AudioFolder), project, problems))
+        {
+            string extension = Path.GetExtension(file);
+
+            if (!extension.Equals(AssetProject.SoundExtension, StringComparison.OrdinalIgnoreCase))
+            {
+                if (OtherSoundExtensions.Contains(extension))
+                {
+                    strays.Add(new Stray(StrayKind.NotWav, file));
+                }
+
+                continue;
+            }
+
+            if (!WavHeader.TryRead(file, out WavInfo? info, out string? problem))
+            {
+                strays.Add(new Stray(StrayKind.UnreadableWav, file, problem));
+                continue;
+            }
+
+            sounds.Add(new Sound(KeyOf(assets, file), file, info!));
+        }
+
+        return sounds.OrderBy(sound => sound.Key, StringComparer.Ordinal).ToList();
     }
 
     private static List<Character> ReadCharacters(string portraits, string project, List<Stray> strays, List<string> problems)
