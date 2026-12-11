@@ -3,7 +3,7 @@ using System.Diagnostics;
 namespace Sa.Core;
 
 /// <summary>
-/// 툴 밖으로 가는 길 — 점검 줄의 「폴더에서 보기」와 「Story Tools에서 열기」(docs/PLAN.md §4.2), 인물 탭의 「플레이어에 세워 보기」(M2b). 진짜는 <see cref="DesktopOutside"/>,
+/// 툴 밖으로 가는 길 — 점검 줄의 「폴더에서 보기」와 「Story Tools에서 열기」(docs/PLAN.md §4.2), 인물 탭의 「플레이어에 세워 보기」(M2b), 재료를 휴지통으로(N2). 진짜는 <see cref="DesktopOutside"/>,
 /// 시험은 가짜를 준다(프로세스를 켜지 않는다). 던지지 않는다 — 못 했으면 까닭을 돌려주고, 화면은 알림 줄에 적는다.
 /// </summary>
 public interface IOutside
@@ -19,6 +19,12 @@ public interface IOutside
 
     /// <summary>플레이어를 켠다 — 인자는 하나씩 넘긴다(<see cref="PlayerLink"/>가 정한다). 했으면 <c>null</c>, 못 했으면 까닭.</summary>
     string? StartPlayer(string player, IReadOnlyList<string> arguments);
+
+    /// <summary>
+    /// 파일이나 폴더를 휴지통으로 보낸다(N2 — 재료 빼기 · 바꿔 넣기). <b>지우지 않는다</b> — 휴지통에 보낼 수 없으면 그대로 두고 까닭을 돌려준다.
+    /// 했으면 <c>null</c>.
+    /// </summary>
+    string? Trash(string path);
 }
 
 /// <summary>
@@ -140,6 +146,37 @@ public sealed class DesktopOutside(StScriptQuery st) : IOutside
         catch (Exception exception) when (exception is InvalidOperationException or System.ComponentModel.Win32Exception or IOException)
         {
             return $"플레이어를 켜지 못했다 — {exception.Message}";
+        }
+    }
+
+    // Windows의 휴지통 — .NET에 든 Microsoft.VisualBasic의 파일 일(패키지가 아니다). 다른 운영체제에는 휴지통의 약속이 없어 지우지 않고 까닭을 돌려준다.
+    public string? Trash(string path)
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return "휴지통은 Windows에서만 쓴다 — 지우지 않았다";
+        }
+
+        try
+        {
+            if (Directory.Exists(path))
+            {
+                Microsoft.VisualBasic.FileIO.FileSystem.DeleteDirectory(path, Microsoft.VisualBasic.FileIO.UIOption.OnlyErrorDialogs, Microsoft.VisualBasic.FileIO.RecycleOption.SendToRecycleBin);
+            }
+            else if (File.Exists(path))
+            {
+                Microsoft.VisualBasic.FileIO.FileSystem.DeleteFile(path, Microsoft.VisualBasic.FileIO.UIOption.OnlyErrorDialogs, Microsoft.VisualBasic.FileIO.RecycleOption.SendToRecycleBin);
+            }
+            else
+            {
+                return $"없는 파일이다 — {path}";
+            }
+
+            return File.Exists(path) || Directory.Exists(path) ? $"휴지통으로 보내지 못했다 — 그대로 있다({path})" : null;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or OperationCanceledException or System.Security.SecurityException or NotSupportedException or PlatformNotSupportedException)
+        {
+            return $"휴지통으로 보내지 못했다 — {exception.Message}";
         }
     }
 }

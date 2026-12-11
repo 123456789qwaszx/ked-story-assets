@@ -197,6 +197,8 @@ public sealed class PlayerLinkTests : IDisposable
             return Player;
         }
 
+        public string? Trash(string path) => "이 시험에서는 휴지통을 쓰지 않는다";
+
         public string? StartPlayer(string player, IReadOnlyList<string> arguments)
         {
             Started.Add((player, arguments));

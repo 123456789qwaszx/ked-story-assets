@@ -125,6 +125,68 @@ public static class FakeProject
 }
 
 /// <summary>
+/// 가짜 휴지통 — 진짜 휴지통을 쓰지 않는다. 보낸 파일 · 폴더를 시험의 임시 폴더 안 <c>bin/</c>으로 옮겨 두고, 무엇을 보냈는지 적는다.
+/// <see cref="Problem"/>이면 보내지 못한 것으로 답하고 그대로 둔다.
+/// </summary>
+public sealed class FakeBin(string work)
+{
+    public string Folder { get; } = Path.Combine(work, "bin-" + Guid.NewGuid().ToString("N")[..8]);
+
+    /// <summary>보낸 것 — 보낸 차례로(원래의 자리).</summary>
+    public List<string> Trashed { get; } = [];
+
+    public string? Problem { get; set; }
+
+    public string? Trash(string path)
+    {
+        if (Problem is not null)
+        {
+            return Problem;
+        }
+
+        if (!File.Exists(path) && !Directory.Exists(path))
+        {
+            return $"없는 파일이다 — {path}";
+        }
+
+        Directory.CreateDirectory(Folder);
+        string target = Path.Combine(Folder, $"{Trashed.Count}-{Path.GetFileName(path)}");
+
+        if (Directory.Exists(path))
+        {
+            Directory.Move(path, target);
+        }
+        else
+        {
+            File.Move(path, target);
+        }
+
+        Trashed.Add(path);
+        return null;
+    }
+
+    /// <summary>휴지통만 있는 바깥 — 코어의 시험이 넘긴다(탐색기 · Story Tools · 플레이어는 쓰지 않는다).</summary>
+    public IOutside AsOutside() => new BinOnly(this);
+
+    private sealed class BinOnly(FakeBin bin) : IOutside
+    {
+        public string? Reveal(FolderSpot spot) => "쓰지 않는다";
+
+        public string? OpenStoryTools(string path) => "쓰지 않는다";
+
+        public string? FindPlayer(out string why)
+        {
+            why = "쓰지 않는다";
+            return null;
+        }
+
+        public string? StartPlayer(string player, IReadOnlyList<string> arguments) => "쓰지 않는다";
+
+        public string? Trash(string path) => bin.Trash(path);
+    }
+}
+
+/// <summary>
 /// WAV를 시험 안에서 짓는다 — 소리는 고요(0)다. 견본이나 다른 작품의 소리를 쓰지 않는다.
 /// 형식 · 비트 · 덩어리를 골라 플레이어가 받는 것과 받지 않는 것을 모두 지을 수 있다.
 /// </summary>

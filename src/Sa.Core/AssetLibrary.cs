@@ -58,7 +58,17 @@ public sealed record Stray(StrayKind Kind, string File, string? Reason = null);
 /// </param>
 /// <param name="Problem">읽지 못한 까닭. 읽었거나 파일이 없으면 <c>null</c>.</param>
 /// <param name="Names">이모지의 이름(<c>emojis[].name</c>) — 대본이 <c>emoji</c>로 부르는 이름. 적힌 그대로(플레이어는 대소문자를 가린다) · 이름 순.</param>
-public sealed record EmojiMotions(bool Exists, IReadOnlyList<string> SpriteKeys, string? Problem, IReadOnlyList<string> Names);
+public sealed record EmojiMotions(bool Exists, IReadOnlyList<string> SpriteKeys, string? Problem, IReadOnlyList<string> Names)
+{
+    private static readonly IReadOnlyDictionary<string, IReadOnlyList<string>> NoSprites = new Dictionary<string, IReadOnlyList<string>>();
+
+    /// <summary>이모지의 이름마다 쓰는 그림의 이름(소문자 · 이름 순) — 그림을 뺄 때 어느 이모지가 그 그림을 쓰는지 본다(N2).</summary>
+    public IReadOnlyDictionary<string, IReadOnlyList<string>> SpritesByName { get; init; } = NoSprites;
+
+    /// <summary>그 그림(소문자 키)을 쓰는 이모지의 이름 — 적힌 그대로 · 이름 순.</summary>
+    public IReadOnlyList<string> NamesUsing(string spriteKey)
+        => SpritesByName.Where(pair => pair.Value.Contains(spriteKey)).Select(pair => pair.Key).Order(StringComparer.Ordinal).ToList();
+}
 
 /// <summary>
 /// <b>프로젝트의 재료를 훑은 모습</b> — 화면은 이것을 그리고, 점검(<see cref="AssetChecks"/>)은 이것을 본다.
@@ -332,20 +342,25 @@ public sealed record AssetLibrary(
 
             SortedSet<string> sprites = new(StringComparer.Ordinal);
             SortedSet<string> names = new(StringComparer.Ordinal);
+            Dictionary<string, IReadOnlyList<string>> byName = new(StringComparer.Ordinal);
 
             if (JsonNode.Parse(File.ReadAllText(file)) is JsonObject root && root["emojis"] is JsonArray emojis)
             {
                 foreach (JsonObject definition in emojis.OfType<JsonObject>())
                 {
+                    SortedSet<string> own = new(StringComparer.Ordinal);
+                    string? named = null;
+
                     if (definition["name"] is JsonValue nameValue && nameValue.TryGetValue(out string? emojiName) && !string.IsNullOrEmpty(emojiName))
                     {
                         names.Add(emojiName);
+                        named = emojiName;
                     }
 
                     // 리그의 기본 그림.
                     foreach (JsonObject rig in Objects(definition["rigs"]))
                     {
-                        AddSprite(sprites, rig["sprite"]);
+                        AddSprite(own, rig["sprite"]);
                     }
 
                     // 클립이 바꿔 끼우는 그림 — sprite 채널의 키마다 s. 이것을 빼면 바꿔 끼우는 그림을 "안 쓴다"고 잘못 말한다.
@@ -357,15 +372,22 @@ public sealed record AssetLibrary(
                             {
                                 foreach (JsonObject key in Objects(track["keys"]))
                                 {
-                                    AddSprite(sprites, key["s"]);
+                                    AddSprite(own, key["s"]);
                                 }
                             }
                         }
                     }
+
+                    sprites.UnionWith(own);
+
+                    if (named is not null)
+                    {
+                        byName.TryAdd(named, own.ToList());
+                    }
                 }
             }
 
-            return new EmojiMotions(true, sprites.ToList(), null, names.ToList());
+            return new EmojiMotions(true, sprites.ToList(), null, names.ToList()) { SpritesByName = byName };
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException)
         {
