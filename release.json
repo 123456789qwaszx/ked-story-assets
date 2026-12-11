@@ -10,5 +10,5 @@
       "run": "KedStoryAssets.exe"
     }
   },
-  "formats": { "reads": ["ked-project/1", "ked-character/1", "emojis/2"] }
+  "formats": { "reads": ["ked-project/1", "ked-character/1", "emojis/2", "st-assets/1"] }
 }
