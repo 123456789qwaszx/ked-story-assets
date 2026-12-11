@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Platform.Storage;
@@ -8,7 +9,9 @@ using Sa.Core;
 namespace Sa.App;
 
 /// <summary>
-/// 툴의 창 하나(docs/PLAN.md §4) — 머리(프로젝트의 이름 · 자리 · 폴더 열기 · 다시 읽기) · 탭(인물 · 그림 · 소리 · 점검) · 알림 줄.
+/// 툴의 창 하나(docs/PLAN.md §4) — 머리(프로젝트의 이름 · 자리 · 탐색기에서 보기 · 새로 고침 · 다른 프로젝트 열기) · 탭(인물 · 그림 · 소리 · 점검) · 알림 줄.
+/// 단추의 이름은 하는 일이다(§8.4 F1) — 프로젝트를 고르는 것과 탐색기로 여는 것을 가른다. 재료를 넣고 바꾸는 일은 탐색기로 한다(이 판은 보기만 한다) —
+/// 탭마다 넣는 법과 그 폴더로 가는 길을 둔다(F3).
 ///
 /// 화면은 <see cref="AssetLibrary"/>가 훑은 재료와 <see cref="AssetChecks"/>가 낸 점검을 그린다. 읽기만 한다 — 아무것도 고치지 않는다.
 /// 폴더가 진실이다 — 창이 쥔 것은 마지막으로 훑은 모습뿐이고, 폴더가 바뀌면 통째로 다시 훑고 다시 짓는다.
@@ -25,8 +28,9 @@ public sealed partial class MainWindow : Window
     private readonly TextBlock _projectName = new() { FontSize = 20, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center };
     private readonly TextBlock _projectPath = new() { FontSize = 11, Opacity = 0.6, Margin = new Thickness(10, 6, 0, 0), VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
     private readonly TextBlock _status = new() { FontSize = 11, Opacity = 0.8, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
-    private readonly Button _open = new() { Content = "폴더 열기…" };
-    private readonly Button _reload = new() { Content = "다시 읽기", Margin = new Thickness(0, 0, 8, 0) };
+    private readonly Button _open = new() { Content = "프로젝트 열기…" };
+    private readonly Button _reload = new() { Content = "새로 고침", Margin = new Thickness(0, 0, 8, 0) };
+    private readonly Button _explore = new() { Content = "탐색기에서 보기", Margin = new Thickness(0, 0, 8, 0) };
     private readonly ContentControl _body = new();
 
     private readonly IScriptQuery _scripts;
@@ -34,6 +38,7 @@ public sealed partial class MainWindow : Window
 
     private AssetLibrary? _library;
     private IReadOnlyList<Finding> _findings = [];
+    private readonly Dictionary<string, (FolderSpot Spot, Button Button)> _places = [];
     private string _stamp = string.Empty;
     private ScriptMatch? _match;
     private bool _matching;
@@ -75,6 +80,11 @@ public sealed partial class MainWindow : Window
 
         _open.Click += async (_, _) => await PickFolderAsync();
         _reload.Click += (_, _) => Reload();
+        _explore.Click += (_, _) => ExploreProject();
+
+        ToolTip.SetTip(_open, $"프로젝트 폴더({AssetProject.FileName}이 든 폴더)를 골라 연다 — 탐색기가 아니다");
+        ToolTip.SetTip(_reload, "폴더를 지금 다시 훑고 대본과 다시 맞댄다 — 창으로 돌아오면 저절로 한다");
+        ToolTip.SetTip(_explore, $"이 프로젝트 폴더를 탐색기로 연다 — 재료는 그 안의 {AssetProject.AssetsFolder} 폴더에 넣는다");
 
         // 창으로 돌아오면 폴더가 바뀌었는지 본다 — 탐색기나 다른 툴에서 재료를 넣었을 수 있다. 달라졌을 때만 다시 훑는다.
         Activated += (_, _) => ReloadIfChanged();
@@ -92,6 +102,10 @@ public sealed partial class MainWindow : Window
 
     /// <summary>알림 줄의 글 — 시험이 본다.</summary>
     internal string StatusText => _status.Text ?? string.Empty;
+
+    /// <summary>머리의 단추들(오른쪽부터 — 열기 · 새로 고침 · 탐색기에서 보기)의 글과 누를 수 있는가 — 시험이 본다.</summary>
+    internal IReadOnlyList<(string Text, bool Enabled)> HeaderButtons
+        => [(_open.Content as string ?? string.Empty, _open.IsEnabled), (_reload.Content as string ?? string.Empty, _reload.IsEnabled), (_explore.Content as string ?? string.Empty, _explore.IsEnabled)];
 
     /// <summary>머리의 프로젝트 이름 — 시험이 본다. 연 프로젝트가 없으면 툴의 이름이다.</summary>
     internal string ProjectTitle => _projectName.Text ?? string.Empty;
@@ -122,7 +136,7 @@ public sealed partial class MainWindow : Window
     {
         if (AssetProject.Find(path) is not { } project)
         {
-            SetStatus($"프로젝트가 아니다 — {AssetProject.FileName}이 든 폴더를 연다: {path}");
+            SetStatus($"프로젝트가 아니다 — {AssetProject.FileName}이 든 폴더를 골라야 한다: {path}");
             return;
         }
 
@@ -215,6 +229,11 @@ public sealed partial class MainWindow : Window
     private void Rebuild()
     {
         _reload.IsEnabled = _library is not null;
+        _explore.IsEnabled = _library is not null;
+
+        // 연 프로젝트가 있으면 「다른」 프로젝트다 — 없으면 그냥 연다.
+        _open.Content = _library is null ? "프로젝트 열기…" : "다른 프로젝트 열기…";
+        _places.Clear();
 
         if (_library is null)
         {
@@ -248,8 +267,10 @@ public sealed partial class MainWindow : Window
         DockPanel header = new() { Margin = new Thickness(16, 12, 16, 8) };
         DockPanel.SetDock(_open, Dock.Right);
         DockPanel.SetDock(_reload, Dock.Right);
+        DockPanel.SetDock(_explore, Dock.Right);
         header.Children.Add(_open);
         header.Children.Add(_reload);
+        header.Children.Add(_explore);
         header.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Children = { _projectName, _projectPath } });
 
         Border statusBar = new()
@@ -277,16 +298,76 @@ public sealed partial class MainWindow : Window
         Children =
         {
             new TextBlock { Text = "프로젝트 폴더를 연다", FontSize = 18, FontWeight = FontWeight.SemiBold, HorizontalAlignment = HorizontalAlignment.Center },
-            Hint($"「폴더 열기…」로 {AssetProject.FileName}이 든 폴더를 고른다. 그 프로젝트의 {AssetProject.AssetsFolder}/ 에 든 인물 · 그림 · 소리를 보이고 점검한다."),
+            Hint($"「프로젝트 열기…」로 {AssetProject.FileName}이 든 폴더를 고른다(런처의 「재료」로 열면 그 프로젝트가 열린 채 뜬다). 그 프로젝트의 {AssetProject.AssetsFolder}/ 에 든 인물 · 그림 · 소리를 보이고 점검한다."),
         },
     };
 
+    /// <summary>
+    /// 「다른 프로젝트 열기…」의 창이 처음 보일 자리 — 지금 프로젝트의 위 폴더(곁의 프로젝트를 고르기 쉽게). 연 프로젝트가 없으면 <c>null</c>(운영체제가 정한다).
+    /// 처음 자리를 주지 않으면 운영체제가 마지막에 본 아무 자리를 연다(§8.4 F2).
+    /// </summary>
+    internal string? PickerStart => _library is null ? null : Path.GetDirectoryName(_library.Project);
+
+    /// <summary>탐색기로 연다 — 점검 줄 · 탭의 단추 · 작은 그림이 함께 쓴다. 한 일이나 못 한 까닭을 알림 줄에 적는다.</summary>
+    internal void Reveal(FolderSpot spot)
+    {
+        string where = _library is null ? spot.Path : AssetProject.Relative(_library.Project, spot.Path);
+        SetStatus(_outside.Reveal(spot) is { } problem ? problem : $"탐색기에서 열었다 — {(where == "." ? _library?.Name : where)}");
+    }
+
+    /// <summary>「탐색기에서 보기」 — 지금 프로젝트 폴더.</summary>
+    internal void ExploreProject()
+    {
+        if (_library is not null)
+        {
+            Reveal(new FolderSpot(_library.Project, Select: false));
+        }
+    }
+
+    /// <summary>탭 안의 「탐색기에서 보기」가 여는 자리 — 단추의 이름(「인물」 · 「그림 배경」 · 「소리」 · 「고른 인물」)마다. 시험이 본다.</summary>
+    internal IReadOnlyDictionary<string, FolderSpot> Places => _places.ToDictionary(place => place.Key, place => place.Value.Spot);
+
+    /// <summary>그 이름의 「탐색기에서 보기」를 누른다 — 시험이 쓴다.</summary>
+    internal void PressPlace(string name) => _places[name].Button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+
+    // 「탐색기에서 보기」 단추 하나 — 그 폴더(재료를 넣을 자리 — 아직 없으면 있는 위 폴더가 열린다). 탭을 다시 지으면 새로 붙는다.
+    private Button PlaceButton(string name, string folder)
+    {
+        FolderSpot spot = new(folder, Select: false);
+        Button button = new() { Content = "탐색기에서 보기", FontSize = 11, Padding = new Thickness(8, 2), VerticalAlignment = VerticalAlignment.Center };
+        button.Click += (_, _) => Reveal(spot);
+        _places[name] = (spot, button);
+        return button;
+    }
+
+    // 프로젝트의 assets/ 아래 그 폴더.
+    private string AssetsPath(params string[] parts) => Path.Combine([_library!.Project, AssetProject.AssetsFolder, .. parts]);
+
+    // 탭 머리의 안내 — 넣고 바꾸는 법(이 판은 보기만 한다 — 탐색기로 한다)과 그 폴더로 가는 단추.
+    private static Control Guide(string text, Button? place = null)
+    {
+        DockPanel panel = new() { Margin = new Thickness(16, 10, 12, 0) };
+
+        if (place is not null)
+        {
+            DockPanel.SetDock(place, Dock.Right);
+            place.Margin = new Thickness(12, 0, 0, 0);
+            panel.Children.Add(place);
+        }
+
+        panel.Children.Add(Hint(text));
+        return panel;
+    }
+
     private async Task PickFolderAsync()
     {
+        IStorageFolder? start = PickerStart is { } folder ? await StorageProvider.TryGetFolderFromPathAsync(folder) : null;
+
         IReadOnlyList<IStorageFolder> folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
         {
-            Title = "프로젝트 폴더",
+            Title = "다른 프로젝트 폴더",
             AllowMultiple = false,
+            SuggestedStartLocation = start,
         });
 
         if (folders.Count > 0 && folders[0].TryGetLocalPath() is { } path)

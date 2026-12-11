@@ -87,9 +87,7 @@ public sealed partial class MainWindow
         switch (action)
         {
             case RevealAction when finding.Folder is { } folder:
-                SetStatus(_outside.Reveal(folder) is { } problem
-                    ? problem
-                    : $"탐색기에서 열었다 — {AssetProject.Relative(_library!.Project, folder.Path)}");
+                Reveal(folder);
                 break;
 
             case CharacterAction when finding.Character is { } character:

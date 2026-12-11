@@ -11,7 +11,7 @@ namespace Sa.App;
 internal sealed record PictureSectionView(string Title, IReadOnlyList<string> Keys, IReadOnlyList<string> Stories);
 
 // 그림 탭 — 종류마다 작은 그림과 이름(대본이 부르는 그 이름). 대본과 맞댔으면 그림마다 쓰는 이야기를 적는다.
-// 종류의 폴더가 비어 있어도 칸은 보인다 — 어디에 넣으면 되는지를 그 자리에서 알린다.
+// 종류의 폴더가 비어 있어도 칸은 보인다 — 어디에 넣으면 되는지를 그 자리에서 알린다. 넣고 바꾸는 일은 탐색기로 한다 — 종류마다 그 폴더로 가는 단추(§8.4 F3).
 // 이모지 그림은 대본이 부르지 않는다(대본은 이모지의 이름을 부르고, 그림은 움직임 파일이 부른다) — 쓰는 이야기를 적지 않는다.
 public sealed partial class MainWindow
 {
@@ -27,6 +27,10 @@ public sealed partial class MainWindow
     {
         List<PictureSectionView> views = [];
         StackPanel sections = new() { Spacing = 18, Margin = new Thickness(16, 12, 12, 16) };
+        sections.Children.Add(Guide(
+            "그림을 넣거나 바꾸는 일은 탐색기로 한다 — 종류마다 그 폴더에 PNG를 넣는다. 파일의 이름이 대본이 부르는 이름이고, " +
+            "같은 이름의 그림으로 덮어쓰면 바뀐다. 창으로 돌아오면 다시 읽는다."));
+        sections.Children[0].Margin = new Thickness(0);
 
         (string Label, string Folder, IReadOnlyList<Picture> Pictures, UseKind? Kind)[] kinds =
         [
@@ -51,6 +55,7 @@ public sealed partial class MainWindow
                 {
                     new TextBlock { Text = title, FontSize = 13, FontWeight = FontWeight.SemiBold, Opacity = 0.85 },
                     new TextBlock { Text = $"{AssetProject.AssetsFolder}/{folder}/", FontSize = 11, Opacity = 0.5, VerticalAlignment = VerticalAlignment.Bottom },
+                    PlaceButton($"그림 {label}", AssetsPath(folder)),
                 },
             });
 

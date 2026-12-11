@@ -15,6 +15,7 @@ internal sealed record CharacterDetailView(string Key, CharacterSheet Sheet, IRe
 // 인물 탭 — 왼쪽은 인물의 목록, 오른쪽은 고른 인물(값 · 옷마다의 표정).
 // 인물이 가운데다(docs/PLAN.md §2) — 초상 · 값이 인물에 매달려 보인다.
 // 지금은 읽기만 한다. 값을 고치고 플레이어에 세워 보는 일은 M2다 — 그때 이 파일에 붙인다.
+// 그림을 넣고 바꾸는 일은 탐색기로 한다 — 머리의 안내와 인물 폴더로 가는 단추(§8.4 F3).
 public sealed partial class MainWindow
 {
     private const double CharacterListWidth = 250;
@@ -44,10 +45,19 @@ public sealed partial class MainWindow
         CharacterDetail = null;
         _characterDetail = new ContentControl();
 
+        Control guide = Guide(
+            $"인물을 넣거나 표정을 바꾸는 일은 탐색기로 한다 — {AssetProject.AssetsFolder}/{AssetProject.PortraitsFolder}/<인물>/<옷>/<표정 번호>.png(01.png). " +
+            $"같은 이름의 그림으로 덮어쓰면 바뀐다. 배율 · 서는 자리는 인물 폴더의 {AssetProject.CharacterFileName}에 있다 — 화면에서 고치는 일은 다음 단계(M2)다.",
+            PlaceButton("인물", AssetsPath(AssetProject.PortraitsFolder)));
+
         if (library.Characters.Count == 0)
         {
             _characterList = null;
-            return Padded(Hint($"인물이 없다 — {AssetProject.AssetsFolder}/{AssetProject.PortraitsFolder}/<인물>/<옷>/<표정 번호>.png 로 그림을 넣으면 인물이 생긴다."));
+            DockPanel empty = new();
+            DockPanel.SetDock(guide, Dock.Top);
+            empty.Children.Add(guide);
+            empty.Children.Add(Padded(Hint("인물이 없다 — 위의 꼴로 그림을 넣으면 인물이 생긴다.")));
+            return empty;
         }
 
         ListBox list = new() { Width = CharacterListWidth, Margin = new Thickness(0, 8, 0, 8) };
@@ -70,6 +80,8 @@ public sealed partial class MainWindow
         SelectCharacter(selected);
 
         DockPanel panel = new();
+        DockPanel.SetDock(guide, Dock.Top);
+        panel.Children.Add(guide);
         DockPanel.SetDock(list, Dock.Left);
         panel.Children.Add(list);
         panel.Children.Add(new ScrollViewer { HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled, Content = _characterDetail });
@@ -110,6 +122,7 @@ public sealed partial class MainWindow
             {
                 new TextBlock { Text = character.Key, FontSize = 22, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Bottom },
                 new TextBlock { Text = sheet.Summary, FontSize = 12, Opacity = 0.65, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 3) },
+                PlaceButton("고른 인물", character.Folder),
             },
         });
 

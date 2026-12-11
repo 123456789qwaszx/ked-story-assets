@@ -1,7 +1,7 @@
 # ked-story-assets
 
 작품의 재료(인물 · 그림 · 소리)를 한곳에서 보고 · 맞추고 · 점검하는 툴(.NET 10 + Avalonia 12, Windows). ked 툴 셋의 넷째 툴이다 — 실행 파일은 `KedStoryAssets`, 화면의 이름은 「Story Assets」.
-**지금은 M1b까지다(v0.1.0) — 프로젝트를 열어 인물 · 그림 · 소리를 보이고, 폴더와 대본(`st assets`에게 묻는다)을 맞대 점검한다. 읽기만 한다 — 아무것도 쓰지 않는다.**
+**지금은 M1b까지다(v0.1.0 · 소감 손보기 v0.1.1) — 프로젝트를 열어 인물 · 그림 · 소리를 보이고, 폴더와 대본(`st assets`에게 묻는다)을 맞대 점검한다. 읽기만 한다 — 아무것도 쓰지 않는다.**
 
 - **먼저 읽을 것**: `docs/PLAN.md` — 무엇을 왜(§1) · **지킬 것 다섯(§2)** · 재료의 지도(§3) · 점검의 규칙(§5) · 차례(§6) · 정한 것(§7) · 지금(§8) · 플레이어와 갈라지면 안 되는 곳(§9.1).
   단계가 끝날 때마다 계획서에 결정과 상태를 적는다. 동작을 바꾸면 계획서를 같이 고친다.
@@ -17,7 +17,7 @@
 - `Sa.Core`: `AssetProject`(프로젝트 폴더의 약속 · 찾기) · `AssetLibrary`(재료를 훑은 모습 — 화면과 점검이 본다) · `CharacterFile`(인물 파일) · `PngHeader` · `WavHeader`(소리의 머리) ·
   `AssetChecks`(점검 — `Finding`과 그 줄의 다음에 갈 곳) · `CharacterSheet`(인물을 화면에 적을 글) ·
   대본과 맞대기 — `ScriptMatch`(답 · `IScriptQuery` · `StAssetsOutput`) · `StScriptQuery`(진짜 `st`를 찾고 부른다) · `AssetUsage`(대본의 이름을 폴더의 키로) · 바깥 — `Outside`(`IOutside` · `DesktopOutside` — 탐색기 · Story Tools).
-- `Sa.App`: 창은 코드로 짓는다(XAML은 `App.axaml`뿐). `MainWindow.cs`(뼈대 · 열기 · 다시 읽기 · 뒤에서 맞대기) · 탭마다 partial — `MainWindow.Characters.cs` · `MainWindow.Pictures.cs` · `MainWindow.Sounds.cs` · `MainWindow.Check.cs` · 작은 그림은 `Thumbnails.cs`.
+- `Sa.App`: 창은 코드로 짓는다(XAML은 `App.axaml`뿐). `MainWindow.cs`(뼈대 · 열기 · 새로 고침 · 탐색기로 가는 단추 · 뒤에서 맞대기) · 탭마다 partial — `MainWindow.Characters.cs` · `MainWindow.Pictures.cs` · `MainWindow.Sounds.cs` · `MainWindow.Check.cs` · 작은 그림은 `Thumbnails.cs`.
 - 테스트: `tests/Sa.Core.Tests`(xunit — 지어낸 프로젝트 · PNG · WAV를 짓는 도우미는 `TestSupport.cs`) · `tests/Sa.App.Tests`(xunit — 화면은 `HeadlessUi.Run` · 가짜 `st`는 `FakeScripts` · 가짜 바깥은 `FakeOutside`).
 
 ## 명령
