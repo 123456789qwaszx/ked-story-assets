@@ -21,6 +21,9 @@ public partial class App : Application
             MainWindow.RegisterLocation();
             var window = new MainWindow(desktop.Args is { Length: > 0 } args ? args[0] : null);
             if (desktop.Args is [_, "--asset", var file]) window.OpenAsset(file);
+            if (desktop.Args is [_, "--asset", var portrait, "--background", var background] &&
+                window.OpenAsset(portrait) && window.Stand?.Backgrounds.Contains(background) == true)
+                window.ChooseStand(background: background);
             if (desktop.Args is [_, "--studio"]) window.Opened += async (_, _) => await window.OpenStudio();
             desktop.MainWindow = window;
         }

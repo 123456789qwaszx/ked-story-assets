@@ -14,6 +14,7 @@ internal sealed class ImageViewer : DockPanel
     private readonly TextBlock _zoom = new() { FontSize = 12, VerticalAlignment = VerticalAlignment.Center };
     private readonly TextBlock _message = new() { HorizontalAlignment = HorizontalAlignment.Center,
         VerticalAlignment = VerticalAlignment.Center, IsHitTestVisible = false, TextWrapping = TextWrapping.Wrap };
+    private readonly ImageGuides _guides = new() { IsHitTestVisible = false };
     private Image? _image, _reference;
     private int _refWidth, _refHeight;
     private string? _file;
@@ -59,14 +60,20 @@ internal sealed class ImageViewer : DockPanel
             1 => Brushes.Black, 2 => Brushes.White, _ => Checker
         };
         var tools = _tools;
-        tools.Margin = new Thickness(0,0,0,3);
+        tools.Background = StudioStyle.Brush("#2C3137");
+        _message.Foreground = Brushes.White;
+        var minus = Tool("−", () => Zoom(_scale / 1.2, new Rect(_view.Bounds.Size).Center));
+        var plus = Tool("＋", () => Zoom(_scale * 1.2, new Rect(_view.Bounds.Size).Center));
+        tools.Children.Add(minus);
+        tools.Children.Add(_zoom);
+        tools.Children.Add(plus);
+        SizeChanged += (_, _) => minus.IsVisible = plus.IsVisible = Bounds.Width >= 500;
         tools.Children.Add(Tool("맞춤", () => Fit(false)));
         tools.Children.Add(Tool("1:1", () => Zoom(1, new Rect(_view.Bounds.Size).Center)));
         if (portrait) tools.Children.Add(Tool("얼굴 확대", () => Fit(true)));
         tools.Children.Add(backdrop);
         _zoom.MaxWidth = 50;
-        _zoom.Foreground = StudioStyle.Muted;
-        tools.Children.Add(_zoom);
+        _zoom.Foreground = Brushes.White;
         if (portrait)
         {
             _pin.Click += (_, _) => Pin();
@@ -94,11 +101,21 @@ internal sealed class ImageViewer : DockPanel
             foreach (Control c in _comparison.Children) c.Margin = new Thickness(0, 0, 5, 3);
             SetDock(_comparison, Dock.Top);
         }
-        foreach (Control c in tools.Children) c.Margin = new Thickness(0, 0, 5, 2);
+        foreach (Control c in tools.Children)
+        {
+            c.Margin = new Thickness(5, 5, 0, 5);
+            if (c is Button b)
+            {
+                b.Background = StudioStyle.Brush("#3B4249");
+                b.Foreground = Brushes.White;
+                b.Classes.Add("rail");
+            }
+        }
         SetDock(tools, Dock.Top);
         Children.Add(tools);
         if (portrait) Children.Add(_comparison);
-        Children.Add(new Panel { Children = { _view, _message } });
+        _guides.IsVisible = portrait;
+        Children.Add(new Panel { ClipToBounds = true, Children = { _view, _guides, _message } });
         _view.SizeChanged += (_, _) => { if (_fit) Fit(_crop); };
         _view.PointerWheelChanged += (_, e) =>
         {
@@ -175,6 +192,7 @@ internal sealed class ImageViewer : DockPanel
 
     public void ShowImage(string? file, int width, int height, string label = "")
     {
+        _guides.Show(default, 0);
         _file = file;
         _label = label;
         if (_image != null) _view.Children.Remove(_image);
@@ -199,9 +217,12 @@ internal sealed class ImageViewer : DockPanel
         _fit = true;
         if (_image is null || _view.Bounds.Width <= 0 || _view.Bounds.Height <= 0) return;
         int width = Math.Max(_width, _refWidth), height = Math.Max(_height, _refHeight);
-        _scale = Math.Min(_view.Bounds.Width / width, _view.Bounds.Height / height) * (crop ? 2.8 : 1);
+        bool ruler = _guides.IsVisible && _view.Bounds.Height >= 220 && _view.Bounds.Width >= 475;
+        double inset = ruler ? 18 : 0;
+        _scale = Math.Min((_view.Bounds.Width - inset) / width, (_view.Bounds.Height - inset) / height)
+            * (crop ? 2.8 : ruler ? 0.93 : 1);
         _offset = new Point((_view.Bounds.Width - width * _scale) / 2,
-            crop ? 0 : (_view.Bounds.Height - height * _scale) / 2);
+            crop ? inset : (_view.Bounds.Height + inset - height * _scale) / 2);
         Place();
     }
 
@@ -229,6 +250,7 @@ internal sealed class ImageViewer : DockPanel
             Canvas.SetLeft(_reference, _offset.X);
             Canvas.SetTop(_reference, _offset.Y);
         }
-        _zoom.Text = $"{_scale:P0}";
+        _guides.Show(new Rect(_offset, new Size(_image.Width, _image.Height)), _scale);
+        _zoom.Text = $"{_scale * 100:0.#}%";
     }
 }

@@ -44,6 +44,8 @@ public sealed partial class MainWindow
     private Action<Finding>? _missingImage;
     private const string AddCharacterAction = "새 인물…";
     private bool _showUnused;
+    private string _checkQuery = "";
+    private int _checkFilter;
 
     private void RefreshCheckTab()
     {
@@ -60,35 +62,81 @@ public sealed partial class MainWindow
         int look = findings.Count - wrong - info;
         CheckSummary = $"오류 {wrong} · 경고 {look} · 정보 {info}";
         FindingViews = findings.Select(f => new FindingView(Level(f), $"{DisplayKind(f)} {f.Name}", Reason(f), f.Where, ActionsOf(f))).ToList();
+        var views = FindingViews;
         bool partial = _match is not { Matched: true, Problems.Count: 0 } || _library?.Problems.Count > 0;
         string scope = _matching ? "대본 검사 중" : partial ? "일부만 검사함" : "검사 완료";
         TextBlock badge = Caption(scope, 13);
         badge.Foreground = _matching ? AccentText : partial ? LookBrush : OkBrush;
         var header = new StackPanel { Spacing = 8, Margin = new Thickness(12, 14, 12, 12),
             Children = { Columns("*,Auto", Caption(CheckSummary, 17), badge), Hint(matchLine) } };
+        var query = new TextBox { PlaceholderText = "리소스 · 경로 · 사유 검색", Text = _checkQuery, Name = "CheckQuery" };
+        var filter = new ComboBox { ItemsSource = new[] { "전체", "오류", "경고", "정보" },
+            SelectedIndex = _checkFilter, MinWidth = 110 };
+        var count = Caption("");
+        header.Children.Add(Columns("Auto,*,Auto", filter, query, count));
         var rows = new StackPanel { Spacing = 7, Margin = new Thickness(12, 0, 12, 16) };
-        if (wrong + look == 0)
-            rows.Children.Add(Card(Caption(partial || _matching ? "검사한 범위에서 오류와 경고가 없습니다." : "오류와 경고가 없습니다.")));
-        for (int i = 0; i < findings.Count; i++)
-            if (!IsInfo(findings[i])) rows.Children.Add(BuildFindingRow(findings[i], i));
-        if (info > 0)
+        // 점검 결과가 많아도 묶음별로 최대 40행만 만든다. 원본 인덱스로 이동과 가져오기를 연결한다.
+        Control Page(int[] indices)
         {
-            // 수백 개의 미사용 항목도 펼치기 전에는 컨트롤을 만들지 않는다.
-            StackPanel items = new() { Spacing = 6 };
-            Expander group = new() { Header = $"미사용 리소스  {info}", Content = items,
-                HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch };
+            int page = 0;
+            var pageRows = new StackPanel { Spacing = 6 };
+            var status = Caption("");
+            var prev = ActionButton("이전");
+            var next = ActionButton("다음");
+            prev.Click += (_, _) => { page--; Fill(); };
+            next.Click += (_, _) => { page++; Fill(); };
+            var bar = Columns("*,Auto,Auto", status, prev, next);
+            bar.IsVisible = indices.Length > 40;
             void Fill()
             {
-                if (items.Children.Count != 0) return;
-                for (int i = 0; i < findings.Count; i++)
-                    if (IsInfo(findings[i])) items.Children.Add(BuildFindingRow(findings[i], i));
+                pageRows.Children.Clear();
+                foreach (int index in indices.Skip(page * 40).Take(40))
+                    pageRows.Children.Add(BuildFindingRow(findings[index], index));
+                prev.IsEnabled = page > 0;
+                next.IsEnabled = (page+1) * 40 < indices.Length;
+                status.Text = $"{page+1} / {(indices.Length+39)/40} 페이지";
             }
-            group.Expanding += (_, _) => { _showUnused = true; Fill(); };
-            group.Collapsing += (_, _) => _showUnused = false;
-            if (_showUnused) { Fill(); group.IsExpanded = true; }
-            rows.Children.Add(group);
+            Fill();
+            return Below(bar, pageRows);
         }
-        return Scroll(new StackPanel { Children = { header, rows } });
+        var scroll = Scroll(rows);
+        void Filter()
+        {
+            rows.Children.Clear();
+            _checkFilter = filter.SelectedIndex;
+            _checkQuery = query.Text?.Trim() ?? "";
+            int[] matches = Enumerable.Range(0, findings.Count).Where(i =>
+            {
+                var view = views[i];
+                return (_checkFilter <= 0 || view.Severity == filter.SelectedItem as string)
+                    && $"{view.Title} {view.Why} {view.Where}".Contains(_checkQuery, StringComparison.OrdinalIgnoreCase);
+            }).ToArray();
+            count.Text = $"{matches.Length:N0}건";
+            var issues = matches.Where(i => !IsInfo(findings[i])).ToArray();
+            var unused = matches.Where(i => IsInfo(findings[i])).ToArray();
+            if (issues.Length > 0) rows.Children.Add(Page(issues));
+            else if (_checkFilter == 0 && _checkQuery.Length == 0)
+                rows.Children.Add(Card(Caption(partial || _matching ? "검사한 범위에서 오류와 경고가 없습니다." : "오류와 경고가 없습니다.")));
+            else if (unused.Length == 0) rows.Children.Add(Hint("조건에 맞는 항목이 없습니다."));
+            if (unused.Length > 0)
+            {
+                var group = new Expander { Header = $"미사용 리소스  {unused.Length}",
+                    HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch };
+                group.Expanding += (_, _) => { _showUnused = true; group.Content ??= Page(unused); };
+                group.Collapsing += (_, _) => _showUnused = false;
+                if (_showUnused || _checkFilter == 3 || _checkQuery.Length > 0)
+                {
+                    group.Content = Page(unused);
+                    group.IsExpanded = true;
+                }
+                rows.Children.Add(group);
+            }
+            scroll.Offset = default;
+        }
+        query.TextChanging += (_, _) => Filter();
+        filter.SelectionChanged += (_, _) => Filter();
+        Filter();
+        return Below(header, scroll);
     }
 
     internal void Act(int index, string action)

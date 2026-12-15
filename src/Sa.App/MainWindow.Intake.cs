@@ -29,8 +29,8 @@ public sealed partial class MainWindow
     private static readonly IBrush DropBrush = new SolidColorBrush(Color.Parse("#FF3B8DE0"));
     private static readonly IBrush DropFill = new SolidColorBrush(Color.Parse("#223B8DE0"));
     private static readonly IBrush ScrimBrush = new SolidColorBrush(Color.Parse("#B0000000"));
-    private static readonly IBrush SheetBrush = new SolidColorBrush(Color.Parse("#FF1E1E1E"));
-    private static readonly IBrush OkBrush = new SolidColorBrush(Color.Parse("#FF6FCF97"));
+    private static readonly IBrush SheetBrush = new SolidColorBrush(Color.Parse("#FFFAFAF8"));
+    private static readonly IBrush OkBrush = new SolidColorBrush(Color.Parse("#FF15654A"));
 
     private readonly Border _sheet = new() { IsVisible = false, Background = ScrimBrush };
 
@@ -616,6 +616,7 @@ public sealed partial class MainWindow
         if (uses.Count > 0)
         {
             trash.Background = WrongBrush;
+            trash.Foreground = Brushes.White;
         }
         else
         {

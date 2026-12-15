@@ -38,8 +38,8 @@ public sealed partial class MainWindow
     {
         _undo = ActionButton("실행 취소", () => TraverseHistory(false));
         _redo = ActionButton("다시 실행", () => TraverseHistory(true));
-        StudioStyle.WithIcon(StudioStyle.Quiet(_undo), StudioStyle.Undo);
-        StudioStyle.WithIcon(StudioStyle.Quiet(_redo), StudioStyle.Redo);
+        Symbol(_undo, "Undo");
+        Symbol(_redo, "Redo");
         _undo.FontSize = _redo.FontSize = StudioStyle.Detail;
         ToolTip.SetTip(_undo, "인물 설정 실행 취소 (Ctrl+Z)");
         ToolTip.SetTip(_redo, "다시 실행 (Ctrl+Y)");

@@ -20,9 +20,9 @@ namespace Sa.App;
 /// </summary>
 public sealed partial class MainWindow : Window
 {
-    private static readonly IBrush WrongBrush = new SolidColorBrush(Color.Parse("#FFE8766A"));
-    private static readonly IBrush LookBrush = new SolidColorBrush(Color.Parse("#FFE0A030"));
-    private static readonly IBrush CardBrush = new SolidColorBrush(Color.Parse("#14FFFFFF"));
+    private static readonly IBrush WrongBrush = new SolidColorBrush(Color.Parse("#FFB83B2C"));
+    private static readonly IBrush LookBrush = new SolidColorBrush(Color.Parse("#FF925800"));
+    private static readonly IBrush CardBrush = new SolidColorBrush(Color.Parse("#DFFFFFFF"));
     private static readonly IBrush LineBrush = StudioStyle.Line;
 
     private readonly TextBlock _projectName = new() { FontSize = StudioStyle.Title, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center };
@@ -30,6 +30,7 @@ public sealed partial class MainWindow : Window
     private readonly Button _open = new() { Content = "프로젝트 열기…" };
     private readonly Button _reload = new() { Content = "새로 고침", Margin = new Thickness(0, 0, 8, 0) };
     private readonly Button _explore = new() { Content = "탐색기에서 보기", Margin = new Thickness(0, 0, 8, 0) };
+    private readonly DockPanel _shell = new();
     private readonly ContentControl _body = new();
 
     private readonly IScriptQuery _scripts;
@@ -130,6 +131,7 @@ public sealed partial class MainWindow : Window
     {
         if (_tabs is not null)
         {
+            CloseCatalog();
             _tabs.SelectedIndex = index;
         }
     }
@@ -180,6 +182,10 @@ public sealed partial class MainWindow : Window
         if (_library?.Project != project)
         {
             SetLive(false);
+            CloseCatalog();
+            _castQuery = _voiceQuery = _checkQuery = "";
+            _checkFilter = 0;
+            _showUnused = false;
             _match = null;
             _histories.Clear();
             LoadFavorites(project);
@@ -257,6 +263,8 @@ public sealed partial class MainWindow : Window
         _refreshReference?.Invoke();
         _refreshPictures?.Invoke();
         _refreshSounds?.Invoke();
+        _refreshVoices?.Invoke();
+        _refreshFinder?.Invoke();
         if (_actionStatus == null && _status.Text?.StartsWith("인물 ") == true)
             SetStatus($"인물 {_library.Characters.Count} · 이미지 {_library.PictureCount} · 오디오 {_library.Sounds.Count} · 오류 및 경고 {IssueCount} · 정보 {_findings.Count - IssueCount}");
     }
@@ -264,6 +272,7 @@ public sealed partial class MainWindow : Window
     // 머리와 몸을 지금의 모습으로 다시 짓는다 — 고른 탭과 고른 인물은 지킨다.
     private void Rebuild()
     {
+        HideFinder();
         _reload.IsEnabled = _library is not null;
         _explore.IsEnabled = _library is not null;
 
@@ -286,7 +295,7 @@ public sealed partial class MainWindow : Window
         _projectName.Text = _library.Name;
         ToolTip.SetTip(_projectName, _library.Project);
 
-        TabControl tabs = new() { Margin = new Thickness(8, 0, 8, 0) };
+        TabControl tabs = new() { Classes = { "workspace" } };
         tabs.Items.Add(new TabItem { Header = $"인물 {_library.Characters.Count}", Content = BuildCharactersTab(_library) });
         AssetUsage? usage = AssetUsage.Of(_match);
         tabs.Items.Add(new TabItem { Header = $"이미지 {_library.PictureCount}", Content = BuildPicturesTab(_library, usage) });
@@ -306,54 +315,52 @@ public sealed partial class MainWindow : Window
 
         _tabs = tabs;
         _body.Content = tabs;
+        if (_catalog.IsVisible) ShowCatalog(_voices);
         UpdateWorkspace();
     }
 
     private Control BuildShell()
     {
-        DockPanel header = new() { Margin = new Thickness(20, 5, 14, 5) };
-        foreach (var action in new[] { _open, _reload, _explore }) StudioStyle.Quiet(action);
-        StudioStyle.WithIcon(_explore, StudioStyle.Folder);
-        StudioStyle.WithIcon(_reload, StudioStyle.Reload);
-        DockPanel.SetDock(_open, Dock.Right);
-        DockPanel.SetDock(_reload, Dock.Right);
-        DockPanel.SetDock(_explore, Dock.Right);
-        header.Children.Add(_open);
-        header.Children.Add(_reload);
-        header.Children.Add(_explore);
-        _projectName.HorizontalAlignment = HorizontalAlignment.Left;
-        _projectName.TextTrimming = TextTrimming.CharacterEllipsis;
-        var logo = StudioStyle.Icon("M1 4 L8 1 L15 4 L8 7 Z M1 8 L8 11 L15 8 M1 12 L8 15 L15 12", 19, StudioStyle.Accent);
-        header.Children.Add(Columns("Auto,*", logo, _projectName));
-
+        var header = SilverHeader();
         Border statusBar = new()
         {
-            Padding = new Thickness(14, 5),
+            Padding = new Thickness(14, 2),
             BorderThickness = new Thickness(0, 1, 0, 0),
             BorderBrush = LineBrush,
-            Child = _status,
+            Child = Columns("*,Auto", _status, _paneTools),
         };
 
-        DockPanel shell = new();
+        var shell = _shell;
         var title = new Border { Child = header, BorderBrush = LineBrush, BorderThickness = new Thickness(0, 0, 0, 1) };
         DockPanel.SetDock(title, Dock.Top);
         DockPanel.SetDock(statusBar, Dock.Bottom);
         shell.Children.Add(title);
         shell.Children.Add(statusBar);
-        shell.Children.Add(new Grid { Children = { _body, _paneTools } });
+        shell.Children.Add(new Grid { Children = { _body, _catalog } });
 
         // 넣기 · 새 인물 · 빼기의 확인은 창 위에 덮는 한 장이다(MainWindow.Intake.cs).
-        return new Panel { Children = { shell, _sheet } };
+        return new Panel { Children = { shell, _finder, _sheet } };
     }
 
-    private static Control BuildWelcome() => new StackPanel
+    private Button WelcomeButton()
+    {
+        var open = ActionButton("프로젝트 열기…", async () => await PickFolderAsync());
+        open.Classes.Add("primary");
+        open.Padding = new Thickness(28, 10);
+        open.HorizontalAlignment = HorizontalAlignment.Center;
+        open.Margin = new Thickness(0, 16, 0, 12);
+        return open;
+    }
+
+    private Control BuildWelcome() => new StackPanel
     {
         Spacing = 6,
         HorizontalAlignment = HorizontalAlignment.Center,
         VerticalAlignment = VerticalAlignment.Center,
         Children =
         {
-            new TextBlock { Text = "프로젝트 폴더를 연다", FontSize = 18, FontWeight = FontWeight.SemiBold, HorizontalAlignment = HorizontalAlignment.Center },
+            Silver.SilverUi.Icon("Brand", 58),
+            WelcomeButton(),
             Hint($"「프로젝트 열기…」에서 {AssetProject.FileName}이 있는 폴더를 선택하세요. 런처에서 열면 해당 프로젝트의 인물, 이미지, 오디오가 표시됩니다."),
         },
     };

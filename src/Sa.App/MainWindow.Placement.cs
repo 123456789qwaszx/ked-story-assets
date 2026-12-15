@@ -18,9 +18,9 @@ public sealed partial class MainWindow
         var figure = new Border { Cursor = new Cursor(StandardCursorType.SizeAll) };
         var vertical = new Border { Width = 1, Background = Brushes.White, Opacity = 0.42 };
         var horizontal = new Border { Height = 1, Background = Brushes.White, Opacity = 0.42 };
-        var scaleGrip = new Border { Name = "ScaleGrip", Width = 16, Height = 16, Background = AccentText, CornerRadius = new CornerRadius(3),
+        var scaleGrip = new Border { Name = "ScaleGrip", Width = 16, Height = 16, Background = StudioStyle.Brush("#F4DC37"), CornerRadius = new CornerRadius(3),
             BorderBrush = Surface, BorderThickness = new Thickness(2), Cursor = new Cursor(StandardCursorType.SizeNorthSouth) };
-        var marker = new Border { Name = "EmojiGrip", Width = 18, Height = 18, Background = LookBrush, CornerRadius = new CornerRadius(9),
+        var marker = new Border { Name = "EmojiGrip", Width = 18, Height = 18, Background = StudioStyle.Brush("#EE8834"), CornerRadius = new CornerRadius(9),
             BorderBrush = Surface, BorderThickness = new Thickness(2), Cursor = new Cursor(StandardCursorType.SizeAll) };
         ToolTip.SetTip(scaleGrip, "위아래로 드래그해 배율 조절");
         ToolTip.SetTip(marker, "드래그해 이모지 기준점 설정");
@@ -35,7 +35,7 @@ public sealed partial class MainWindow
             if (own && _standOutfit?.SelectedItem is string key && _outfitRows.ContainsKey(key)) PressOutfitFit(key);
             else PressFit();
         });
-        var note = Hint("인물 이동 · 파란 점 배율 · 주황 점 이모지");
+        var note = Hint("인물 이동 · 노란 사각형 배율 · 주황 점 이모지");
         note.TextTrimming = TextTrimming.CharacterEllipsis;
         note.TextWrapping = TextWrapping.NoWrap;
         var bar = Columns("Auto,*,Auto,Auto", target, value, guides, fit);
@@ -70,7 +70,7 @@ public sealed partial class MainWindow
             bool overridden = !own && (edit.AnchorOf(key) != null || edit.OutfitEmoji.ContainsKey(key));
             note.Text = !edit.Editable ? "인물 파일 오류 · 읽기 전용" : overridden
                 ? "기본값 미리보기 · Player에서는 이 의상의 개별 설정이 우선합니다."
-                : "인물 이동   ·   파란 점 배율   ·   주황 점 이모지   ·   최종 확인은 Player에서";
+                : "인물 이동   ·   노란 사각형 배율   ·   주황 점 이모지   ·   최종 확인은 Player에서";
             stage.IsEnabled = fit.IsEnabled = edit.Editable;
             if (host.Bounds.Width <= 0 || host.Bounds.Height <= 0) return;
             frame = PlacementFrame.Fit(host.Bounds.Width, host.Bounds.Height);

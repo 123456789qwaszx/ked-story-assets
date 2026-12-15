@@ -89,7 +89,7 @@ public sealed partial class MainWindow
         Closing += (_, _) => FlushCharacterEdit();
         AddHandler(KeyDownEvent, (_, e) =>
         {
-            if (SelectedTab != 0 || _sheet.IsVisible || !e.KeyModifiers.HasFlag(KeyModifiers.Control)) return;
+            if (SelectedTab != 0 || _catalog.IsVisible || _finder.IsVisible || _sheet.IsVisible || !e.KeyModifiers.HasFlag(KeyModifiers.Control)) return;
             if (e.Key is not (Key.Z or Key.Y)) return;
             if (e.Source is TextBox) return;
             TraverseHistory(e.Key == Key.Y || e.KeyModifiers.HasFlag(KeyModifiers.Shift));
@@ -102,6 +102,7 @@ public sealed partial class MainWindow
     {
         SyncEmojiFields();
         _updatePlacement?.Invoke();
+        _refreshSummary?.Invoke();
         _editPending = true;
         ShowHistory("저장 대기");
         _editTimer.Stop();

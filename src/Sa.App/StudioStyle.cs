@@ -12,10 +12,10 @@ internal static class StudioStyle
     public const double Unit = 4, Gap = 8, Inset = 12, SectionGap = 16;
     public const double Detail = 12, Body = 13, Heading = 15, Title = 17;
 
-    public static readonly IBrush Shell = Brush("#17191E"), Panel = Brush("#20232A"),
-        Line = Brush("#343943"), Text = Brush("#E3E6EB"), Muted = Brush("#A6B1C2"),
-        Accent = Brush("#579DFF"), Light = Brush("#99C7FF"), Selection = Brush("#263B55"),
-        Tile = Brush("#292D35");
+    public static readonly IBrush Shell = Brush("#ECEFEE"), Panel = Brush("#FAFAF8"),
+        Line = Brush("#C3CBCE"), Text = Brush("#1D2125"), Muted = Brush("#586571"),
+        Accent = Brush("#252A2F"), Light = Brush("#17242B"), Selection = Brush("#D9E2E4"),
+        Tile = Brush("#FCFDFC");
     public static IBrush Brush(string hex) => new SolidColorBrush(Color.Parse(hex));
 
     public static Button Quiet(Button button)

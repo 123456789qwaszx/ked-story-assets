@@ -6,6 +6,7 @@ using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Sa.Core;
+using Sa.App.Silver;
 
 namespace Sa.App;
 
@@ -24,7 +25,7 @@ public sealed partial class MainWindow
     private int _scope;
     private bool _placementMode;
     private Action<int>? _showScope;
-    private Action? _updatePlacement, _selectPlacement;
+    private Action? _updatePlacement, _selectPlacement, _refreshSummary;
     private void SetScope(int index) => _showScope?.Invoke(index);
     private ContentControl _characterDetail = new();
     private ContentControl _inspector = new();
@@ -92,7 +93,7 @@ public sealed partial class MainWindow
         _characterSearch = search;
         foreach (Character character in library.Characters)
         {
-            list.Items.Add(new ListBoxItem { Tag = character.Key, Classes = { "portrait" }, Padding = new Thickness(5, 6),
+            list.Items.Add(new ListBoxItem { Tag = character.Key, Classes = { "portrait" }, Padding = new Thickness(10, 9),
                 Content = BuildCharacterRow(library, character) });
         }
 
@@ -125,41 +126,50 @@ public sealed partial class MainWindow
         ToolTip.SetTip(add, "새 인물 추가");
         add.Padding = new Thickness(6, 3);
         add.FontSize = StudioStyle.Detail;
-        var title = Caption("인물", StudioStyle.Heading);
-        var studio = ActionButton("Silver Studio", async () => await OpenStudio());
-        studio.HorizontalAlignment = HorizontalAlignment.Stretch;
-        studio.IsEnabled = library.Characters.Any(c => c.ExpressionCount > 0);
-        ToolTip.SetTip(studio, studio.IsEnabled ? "인물과 배경을 함께 보고 음악을 들으며 배치를 조정합니다." : "표정 PNG를 먼저 등록하세요.");
-        var top = new StackPanel { Spacing = StudioStyle.Gap, Margin = new Thickness(0, 0, 0, 8),
-            Children = { Columns("*,Auto", title, add), studio, search } };
-        var folder = StudioStyle.Quiet(PlaceButton("인물", AssetsPath(AssetProject.PortraitsFolder)));
-        StudioStyle.WithIcon(folder, StudioStyle.Folder);
-        folder.FontSize = StudioStyle.Detail;
-        folder.Padding = new Thickness(2, 4);
-        DockPanel.SetDock(folder, Dock.Bottom);
-        var left = new DockPanel { Children = { folder, Below(top, list) } };
-        return Workspace(Pane(left), _characterDetail, Pane(_inspector));
+        var title = SilverUi.Label($"등장인물  {library.Characters.Count}", 17, Brushes.White);
+        var dark = StudioStyle.Brush("#202429");
+        search.Background = StudioStyle.Brush("#32383E");
+        search.BorderBrush = StudioStyle.Brush("#535D65");
+        search.Foreground = Brushes.White;
+        search.PlaceholderForeground = StudioStyle.Brush("#BBC6CE");
+        add.Content = "＋";
+        var top = new StackPanel { Spacing = 14, Margin = new Thickness(13,15,13,13),
+            Children = { Columns("*,Auto", title, add), new ThemeVariantScope { RequestedThemeVariant = Avalonia.Styling.ThemeVariant.Dark, Child = search } } };
+        var folder = PlaceButton("인물", AssetsPath(AssetProject.PortraitsFolder));
+        Symbol(folder, "Folder");
+        folder.ContentTemplate = new Avalonia.Controls.Templates.FuncDataTemplate<string>((_, _) => SilverUi.Icon("Folder", 16, true));
+        folder.Classes.Add("rail");
+        var libraryButton = ActionButton("인물 라이브러리", () => ShowCatalog(false));
+        libraryButton.Content = SilverUi.Line(SilverUi.Icon("Grid", 15, true), SilverUi.Label("인물 라이브러리", 13, Brushes.White));
+        libraryButton.HorizontalAlignment = HorizontalAlignment.Stretch;
+        libraryButton.Background = Brushes.Transparent;
+        libraryButton.Classes.Add("rail");
+        libraryButton.Padding = new Thickness(0);
+        var foot = Columns("*,Auto", libraryButton, folder);
+        foot.Height = 44;
+        foot.Background = StudioStyle.Brush("#333B41");
+        DockPanel.SetDock(foot, Dock.Bottom);
+        var left = new DockPanel { Background = dark, Children = { foot, Below(top, list) } };
+        return Workspace(left, _characterDetail, Pane(_inspector));
     }
 
     private static Control BuildCharacterRow(AssetLibrary library, Character character)
     {
         CharacterSheet sheet = CharacterSheet.Of(library, character);
-        TextBlock name = Caption(character.Key);
+        TextBlock name = SilverUi.Label(character.Key, 15, Brushes.White);
         ToolTip.SetTip(name, character.Key);
         if (sheet.FileSeverity is { } severity)
-            name.Foreground = severity == Severity.Wrong ? WrongBrush : LookBrush;
-        var row = new StackPanel { Spacing = 3, VerticalAlignment = VerticalAlignment.Center,
-            Children = { name, Hint($"의상 {character.Outfits.Count} · 표정 {character.ExpressionCount}") } };
+            name.Foreground = StudioStyle.Brush(severity == Severity.Wrong ? "#FF9E91" : "#FFD773");
+        var row = new StackPanel { Spacing = 4, VerticalAlignment = VerticalAlignment.Center,
+            Children = { name, SilverUi.Label($"의상 {character.Outfits.Count} · 표정 {character.ExpressionCount}", 12,
+                StudioStyle.Brush("#C3CCD1"), false) } };
         if (character.Outfits.SelectMany(o => o.Expressions).FirstOrDefault() is not { } first) return row;
-        Image image = Thumbnails.Create(first.File, 32, 44);
-        image.Stretch = Stretch.UniformToFill;
-        image.VerticalAlignment = VerticalAlignment.Top;
-        return Columns("32,*", image, row);
+        return Columns("46,*", SilverUi.Crop(first,46,46), row);
     }
 
     private void ShowCharacter()
     {
-        _selectPlacement = _updatePlacement = _refreshPalette = _refreshReference = _renameFace = null;
+        _refreshSummary = _selectPlacement = _updatePlacement = _refreshPalette = _refreshReference = _renameFace = null;
         _showScope = null;
         _sizePalette = null;
         foreach (var key in _removables.Keys.Where(k => k.Zone is "인물" or "옷" or "표정").ToList()) _removables.Remove(key);
@@ -214,33 +224,49 @@ public sealed partial class MainWindow
         ToolTip.SetTip(add, "새 의상 추가 · PNG 끌어 놓기");
         var addZone = DropZone("새 옷", add, TakeNew);
         addZone.Padding = new Thickness(0);
-        var subject = Caption(character.Key, StudioStyle.Heading);
+        var subject = Caption(character.Key, 19);
         ToolTip.SetTip(subject, character.Key);
-        var header = Columns("*,Auto,Auto,Auto,Auto", subject, mode, Columns("Auto,Auto", FieldLabel("의상"), outfits),
-            Columns("Auto,Auto", FieldLabel("표정"), faces), addZone);
+        var currentName = Caption("", 15);
+        var crumbs = Columns("Auto,Auto,Auto,Auto,Auto,*", subject, SilverUi.Icon("Next", 12), outfits,
+            SilverUi.Icon("Next", 12), faces, currentName);
+        var header = Columns("*,Auto,Auto", crumbs, mode, addZone);
         header.SizeChanged += (_, e) =>
         {
             bool compact = e.NewSize.Width < 510;
             subject.IsVisible = !compact;
+            subject.MaxWidth = Math.Clamp(e.NewSize.Width - 510, 78, 220);
+            currentName.IsVisible = e.NewSize.Width > 580;
+            crumbs.ColumnSpacing = compact ? 2 : 10;
+            crumbs.Children[1].IsVisible = !compact;
             header.ColumnSpacing = compact ? StudioStyle.Unit : StudioStyle.Gap;
             outfits.MaxWidth = compact ? 72 : 100;
             faces.MaxWidth = compact ? 72 : 90;
         };
-        header.Margin = new Thickness(0, 0, 0, 5);
+        header.Margin = new Thickness(10, 8);
+        var head = new Border { Child = header, Background = StudioStyle.Panel };
         var palette = FacePalette(character, outfits, faces);
         foreach (var (code, boxes) in _nameBoxes)
         {
             foreach (var box in boxes) box.TextChanging += (_, _) =>
             {
                 if (faces.SelectedItem as string == code)
-                    name.Text = string.IsNullOrWhiteSpace(box.Text) ? $"표정 {code}" : box.Text;
+                    currentName.Text = name.Text = string.IsNullOrWhiteSpace(box.Text) ? $"표정 {code}" : box.Text;
             };
         }
         var rename = ActionButton("이름 편집", () => _renameFace?.Invoke());
         rename.IsEnabled = _edit!.Editable;
-        var expression = new StackPanel { Spacing = 7, Children =
+        var photo = new ContentControl();
+        var path = FieldLabel("");
+        var transform = Caption("", 14);
+        var adjust = ActionButton("조정", () => { SetScope(character.Outfits.Count > 1 ? 1 : 0); _selectPlacement?.Invoke(); });
+        foreach (var b in new[] { rename, replace }) b.HorizontalAlignment = HorizontalAlignment.Stretch;
+        ToolTip.SetTip(rename, "같은 번호의 모든 의상에 적용됩니다.");
+        var expression = new StackPanel { Spacing = 10, Children =
         {
-            name, metadata, Tools(rename, replace), Hint("표정 이름은 같은 번호의 모든 의상에 적용됩니다.")
+            Columns("Auto,*", photo, new StackPanel { VerticalAlignment = VerticalAlignment.Center, Spacing = 5, Children = { name, metadata } }),
+            path, Columns("*,*", rename, replace),
+            Columns("*,Auto", Caption("무대 배치", 14), adjust),
+            new Border { Background = StudioStyle.Shell, Padding = new Thickness(10), Child = transform }
         }};
         var outfitPanel = new StackPanel { Spacing = 5 };
         if (outfitRows != null) outfitPanel.Children.Add(outfitRows);
@@ -255,17 +281,22 @@ public sealed partial class MainWindow
         Button[] switches = [basic, costume, portrait];
         foreach (var item in switches) item.HorizontalAlignment = HorizontalAlignment.Stretch;
         var inspectorHead = new StackPanel { Spacing = 6, Margin = new Thickness(0, 0, 0, 8),
-            Children = { caption, Columns("*,*,*", switches), HistoryBar() } };
+            Children = { Columns("Auto,*", Caption("속성", 18), HistoryBar()), Columns("*,*,*", switches), caption } };
         var controls = new StackPanel { Spacing = StudioStyle.Inset, Margin = new Thickness(0, 0, 6, 0),
-            Children = { editor, outfitPanel, expression, new Border { BorderBrush = LineBrush, BorderThickness = new Thickness(0,1,0,0), Padding = new Thickness(0,12,0,0), Child = stand } } };
+            Children = { editor, outfitPanel, expression, Caption("대본 사용처"), usage, new Border { BorderBrush = LineBrush, BorderThickness = new Thickness(0,1,0,0), Padding = new Thickness(0,12,0,0), Child = stand } } };
         if (character.Outfits.Count > 1) controls.Children.Add(Coverage(character));
         var removeCharacter = RemoveButton("인물 삭제…", "인물", character.Key, AssetRemoval.ForCharacter(character));
-        controls.Children.Add(Caption("대본 사용처"));
-        controls.Children.Add(usage);
+
         controls.Children.Add(Tools(StudioStyle.Quiet(PlaceButton("고른 인물", character.Folder)), removeCharacter, removeOutfit));
         var scroll = Scroll(controls);
         _inspector.Content = Below(inspectorHead, scroll);
 
+        _refreshSummary = () =>
+        {
+            if (outfits.SelectedItem is not string outfit) return;
+            var offset = _edit.OffsetFor(outfit);
+            transform.Text = $"배율   {_edit.ScaleFor(outfit) * 100:0.##}%       X   {offset.X:0.##}       Y   {offset.Y:0.##}";
+        };
         _showScope = index =>
         {
             _scope = index;
@@ -280,6 +311,8 @@ public sealed partial class MainWindow
                 _ => $"{character.Key}   /   인물 기본값"
             };
             ToolTip.SetTip(caption, caption.Text);
+            caption.IsVisible = index != 2;
+            _refreshSummary();
             editor.IsVisible = removeCharacter.IsVisible = index == 0;
             removeOutfit.IsVisible = outfitPanel.IsVisible = index == 1;
             expression.IsVisible = index == 2;
@@ -313,8 +346,10 @@ public sealed partial class MainWindow
             QueueStand();
             _portraits[character.Key] = (outfit.Key, face.Code);
             removeOutfit.Content = RemoveButton($"의상 {outfit.Key} 삭제…", "옷", outfit.Key, AssetRemoval.ForOutfit(character, outfit));
-            name.Text = _edit.ExpressionNames.GetValueOrDefault(face.Code, $"표정 {face.Code}");
-            metadata.Text = $"{outfit.Key}/{Path.GetFileName(face.File)}   ·   {face.Width} × {face.Height}   ·   {FileSize(face.File)}";
+            currentName.Text = name.Text = _edit.ExpressionNames.GetValueOrDefault(face.Code, $"표정 {face.Code}");
+            photo.Content = SilverUi.Crop(face, 62, 62);
+            path.Text = AssetProject.Relative(_library.Project, face.File);
+            metadata.Text = $"{face.Width} × {face.Height} px   ·   PNG   ·   {FileSize(face.File)}";
             SetScope(index);
         }
         outfits.SelectionChanged += (_, _) => SelectFace(1);
@@ -325,7 +360,7 @@ public sealed partial class MainWindow
         DockPanel.SetDock(palette, Dock.Bottom);
         body.SizeChanged += (_, e) => _sizePalette?.Invoke(e.NewSize.Height);
         body.Children.Add(palette);
-        body.Children.Add(Below(header, canvas));
+        body.Children.Add(Below(head, canvas));
         body.PointerPressed += (_, e) => { if (e.Source is Image or Canvas) body.Focus(); };
         body.KeyDown += (_, e) =>
         {

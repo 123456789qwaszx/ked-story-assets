@@ -6,9 +6,9 @@ namespace Sa.App;
 
 internal sealed class Waveform : Control
 {
-    private static readonly IBrush Back = new SolidColorBrush(Color.Parse("#121B25"));
-    private static readonly Pen Played = new(new SolidColorBrush(Color.Parse("#7ED9CA")), 2);
-    private static readonly Pen Ahead = new(new SolidColorBrush(Color.Parse("#609FD5")), 2);
+    private static readonly IBrush Back = new SolidColorBrush(Color.Parse("#202429"));
+    private static readonly Pen Played = new(new SolidColorBrush(Color.Parse("#F4DC37")), 2);
+    private static readonly Pen Ahead = new(new SolidColorBrush(Color.Parse("#ABBBBf")), 2);
     private static readonly Pen CursorPen = new(Brushes.White);
     public bool Studio { get; init; }
     public float[] Peaks { get; set; } = [];

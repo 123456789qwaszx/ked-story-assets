@@ -120,7 +120,7 @@ public sealed partial class MainWindow
         _standBackground = backgroundBox.SelectedItem as string is { } b && b != NoBackground ? b : null;
         _standBeside = besideBox.SelectedItem as string is { } s && s != Alone ? s : null;
 
-        Button button = new() { Content = "Player에서 확인", HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Center, Classes = { "primary" }, IsEnabled = character.Outfits.Count > 0 };
+        Button button = new() { Content = "Player에서 확인", HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Center, IsEnabled = character.Outfits.Count > 0 };
         ToolTip.SetTip(button,
             "켜 둔 플레이어의 무대에 이 인물을 세운다 — 꺼져 있으면 켠다(플레이어 0.4부터). 세워 둔 동안 위의 값을 고치면 플레이어가 다시 세운다. " +
             "세워 보기는 플레이어의 이어하기 저장을 덮지 않는다");
@@ -138,14 +138,31 @@ public sealed partial class MainWindow
         besideBox.SelectionChanged += (_, _) => QueueStand();
         button.IsEnabled &= !_live;
 
+        var studio = ActionButton("Studio에서 확인", async () => await OpenStudio());
+        studio.Classes.Add("primary");
+        studio.IsEnabled = character.ExpressionCount > 0;
+        studio.Height = 40;
+        studio.HorizontalAlignment = HorizontalAlignment.Stretch;
+        var scene = new Border { ClipToBounds = true, Height = 64 };
+        void Scene()
+        {
+            var bg = library.Backgrounds.FirstOrDefault(b => b.Key == _standBackground);
+            scene.IsVisible = bg != null;
+            if (bg == null) { scene.Child = null; return; }
+            var image = Thumbnails.Create(bg.File, 320, 64, 640);
+            image.Stretch = Stretch.UniformToFill;
+            scene.Child = image;
+        }
+        backgroundBox.SelectionChanged += (_, _) => Scene();
+        Scene();
         return new StackPanel
         {
             Spacing = 7, Children =
             {
-                Caption("무대 미리보기", 14),
+                Caption("장면 확인", 14), scene,
                 Columns("76,*", FieldLabel("배경"), backgroundBox),
                 Columns("76,*", FieldLabel("비교 인물"), besideBox),
-                Columns("Auto,*", live, button)
+                studio, Columns("Auto,*", live, button)
             }
         };
     }

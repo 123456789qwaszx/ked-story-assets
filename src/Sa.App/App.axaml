@@ -1,11 +1,24 @@
 <Application xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             x:Class="Sa.App.App" RequestedThemeVariant="Dark">
+             x:Class="Sa.App.App" RequestedThemeVariant="Light">
     <Application.Styles>
         <FluentTheme />
+        <Style Selector="TabControl.workspace /template/ ItemsPresenter#PART_ItemsPresenter">
+            <Setter Property="Height" Value="0"/>
+            <Setter Property="Opacity" Value="0"/>
+            <Setter Property="IsHitTestVisible" Value="False"/>
+        </Style>
+        <Style Selector="TabControl.workspace /template/ ContentPresenter#PART_SelectedContentHost">
+            <Setter Property="Margin" Value="0"/>
+            <Setter Property="Padding" Value="0"/>
+        </Style>
         <Style Selector="Window">
-            <Setter Property="Foreground" Value="#E3E6EB"/>
+            <Setter Property="FontFamily" Value="avares://KedStoryAssets/Fonts#Pretendard"/>
+            <Setter Property="Foreground" Value="#202429"/>
             <Setter Property="FontSize" Value="13"/>
+        </Style>
+        <Style Selector="TabControl.workspace TabItem">
+            <Setter Property="IsTabStop" Value="False"/>
         </Style>
         <Style Selector="TabItem">
             <Setter Property="FontSize" Value="15"/>
@@ -14,38 +27,42 @@
             <Setter Property="MinHeight" Value="36"/>
         </Style>
         <Style Selector="TabItem:selected">
-            <Setter Property="Foreground" Value="#99C7FF"/>
+            <Setter Property="Foreground" Value="#252A30"/>
         </Style>
         <Style Selector="Button">
-            <Setter Property="CornerRadius" Value="4"/>
-            <Setter Property="Background" Value="#30353E"/>
+            <Setter Property="CornerRadius" Value="0"/>
+            <Setter Property="Background" Value="#E3E8E8"/>
             <Setter Property="BorderBrush" Value="Transparent"/>
-            <Setter Property="Foreground" Value="#E3E6EB"/>
+            <Setter Property="Foreground" Value="#202429"/>
             <Setter Property="FontSize" Value="13"/>
             <Setter Property="MinHeight" Value="28"/>
             <Setter Property="Padding" Value="10,4"/>
         </Style>
+        <Style Selector="Button.rail:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="#4B555C"/>
+            <Setter Property="Foreground" Value="White"/>
+        </Style>
         <Style Selector="Button.quiet">
             <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="Foreground" Value="#BBC6D6"/>
+            <Setter Property="Foreground" Value="#40505D"/>
         </Style>
         <Style Selector="Button.on">
-            <Setter Property="Background" Value="#222C3A"/>
-            <Setter Property="Foreground" Value="#ACD1FF"/>
+            <Setter Property="Background" Value="#DCE2E2"/>
+            <Setter Property="Foreground" Value="#1C2126"/>
         </Style>
         <Style Selector="Button.primary">
-            <Setter Property="Background" Value="#579DFF"/>
+            <Setter Property="Background" Value="#F4DC37"/>
             <Setter Property="Foreground" Value="#101927"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
         </Style>
         <Style Selector="Button.primary:pointerover /template/ ContentPresenter">
-            <Setter Property="Background" Value="#80B6FF"/>
+            <Setter Property="Background" Value="#FFE85B"/>
             <Setter Property="Foreground" Value="#0D1522"/>
         </Style>
         <Style Selector="TextBox, ComboBox, NumericUpDown">
-            <Setter Property="CornerRadius" Value="4"/>
-            <Setter Property="Background" Value="#191C22"/>
-            <Setter Property="BorderBrush" Value="#404651"/>
+            <Setter Property="CornerRadius" Value="0"/>
+            <Setter Property="Background" Value="#FFFFFF"/>
+            <Setter Property="BorderBrush" Value="#C3CBCE"/>
             <Setter Property="MinHeight" Value="30"/>
             <Setter Property="FontSize" Value="13"/>
         </Style>
@@ -68,18 +85,23 @@
         <Style Selector="NumericUpDown /template/ TextBox">
             <Setter Property="Padding" Value="4,3"/>
         </Style>
-        <Style Selector="ListBoxItem.portrait">
-            <Setter Property="CornerRadius" Value="4"/>
-            <Setter Property="Margin" Value="0,0,0,4"/>
+        <Style Selector="ListBoxItem:selected /template/ ContentPresenter">
+            <Setter Property="Background" Value="#DCE2E2"/>
+            <Setter Property="BorderBrush" Value="#202429"/>
             <Setter Property="BorderThickness" Value="3,0,0,0"/>
+        </Style>
+        <Style Selector="ListBoxItem.portrait">
+            <Setter Property="CornerRadius" Value="0"/>
+            <Setter Property="Margin" Value="0,0,0,1"/>
+            <Setter Property="BorderThickness" Value="4,0,0,0"/>
             <Setter Property="BorderBrush" Value="Transparent"/>
         </Style>
         <Style Selector="ListBoxItem.portrait:selected /template/ ContentPresenter">
-            <Setter Property="Background" Value="#263B55"/>
-            <Setter Property="BorderBrush" Value="#579DFF"/>
+            <Setter Property="Background" Value="#3A4147"/>
+            <Setter Property="BorderBrush" Value="#F4DC37"/>
         </Style>
         <Style Selector="ListBoxItem.portrait:pointerover /template/ ContentPresenter">
-            <Setter Property="Background" Value="#303D50"/>
+            <Setter Property="Background" Value="#32383F"/>
         </Style>
     </Application.Styles>
 </Application>

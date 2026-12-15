@@ -58,13 +58,19 @@ public sealed partial class MainWindow
         }
         star.Width = 34;
         star.FontSize = 16;
-        var tools = Columns("Auto,*,Auto,Auto,Auto,Auto", total, search, star, grid, options, add);
+        search.MaxWidth = 210;
+        search.PlaceholderForeground = StudioStyle.Muted;
+        var tools = Columns("Auto,Auto,Auto,*,Auto,Auto,Auto", total, search, star, new Border(), grid, options, add);
         tools.ColumnSpacing = 6;
-        tools.SizeChanged += (_, e) => total.IsVisible = e.NewSize.Width >= 490;
+        tools.SizeChanged += (_, e) =>
+        {
+            total.IsVisible = e.NewSize.Width >= 490;
+            search.Width = Math.Clamp(e.NewSize.Width - (total.IsVisible ? 350 : 285), 72, 210);
+        };
         var content = new ContentControl();
         var palette = Below(tools, content);
         palette.Name = "FacePalette";
-        palette.Margin = new Thickness(0, StudioStyle.Gap, 0, 0);
+        palette.Margin = new Thickness(10, StudioStyle.Gap, 10, 0);
         var pages = new Dictionary<string, (Control Page, Panel Tiles, TextBlock Empty, ScrollViewer Scroll)>();
         var all = new Dictionary<(string Outfit, string Code), (Button Button, TextBox Box, TextBlock Caption, Panel Tile, Expression Face)>();
         double maxHeight = 500;
@@ -143,6 +149,9 @@ public sealed partial class MainWindow
                 ToolTip.SetTip(item.Button, label + " · 두 번 클릭해 이름 편집");
                 bool selected = code == faces.SelectedItem as string;
                 StudioStyle.Select(item.Button, selected);
+                item.Button.Background = selected ? StudioStyle.Text : StudioStyle.Panel;
+                item.Caption.Foreground = selected ? Brushes.White : StudioStyle.Text;
+                item.Button.BorderBrush = selected ? StudioStyle.Brush("#F4DC37") : Brushes.Transparent;
                 bool visible = item.Box.IsVisible || ((!starred || _favorites.Contains(Fav(current, code)))
                     && label.Contains(search.Text?.Trim() ?? "", StringComparison.OrdinalIgnoreCase));
                 item.Tile.IsVisible = visible;
@@ -162,7 +171,7 @@ public sealed partial class MainWindow
         {
             grid.Content = _faceGrid ? "한 줄" : "격자";
             ToolTip.SetTip(grid, _faceGrid ? "한 줄로 보기" : "격자로 보기");
-            int width = new[] { 56, 78, 110 }[_tileSize];
+            int width = new[] { 56, 92, 116 }[_tileSize];
             int height = shortWindow ? 40 : (int)(width * 0.83);
             foreach (var (key, page) in pages)
             {
@@ -176,7 +185,7 @@ public sealed partial class MainWindow
                     if (item.Button.Content is Panel previous) previous.Children.Clear();
                     item.Tile.Width = width + 10;
                     item.Caption.MaxWidth = width;
-                    item.Button.Content = new StackPanel { Children = { FaceImage(item.Face, width, height, _cropThumbs), item.Caption } };
+                    item.Button.Content = new StackPanel { Children = { _cropThumbs ? Silver.SilverUi.Crop(item.Face, width, height) : FaceImage(item.Face, width, height, false), item.Caption } };
                     tiles.Children.Add(item.Tile);
                 }
                 pages[key] = (page.Page, tiles, page.Empty, page.Scroll);

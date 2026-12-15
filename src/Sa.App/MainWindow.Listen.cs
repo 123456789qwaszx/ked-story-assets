@@ -15,7 +15,7 @@ public sealed partial class MainWindow
     private double _volume = 0.7;
     private bool _loop;
     private ContentControl _soundDetail = new(), _soundUses = new();
-    private readonly List<(Button Row, Sound Sound)> _soundRows = [];
+    private Action? _highlightSound;
     internal string? SoundKey { get; private set; }
     internal Task Scanning { get; private set; } = Task.CompletedTask;
 
@@ -49,22 +49,12 @@ public sealed partial class MainWindow
         }
     }
 
-    private void HighlightSound()
-    {
-        Button? first = null;
-        foreach (var (row, sound) in _soundRows)
-        {
-            bool chosen = sound.Key == SoundKey;
-            row.Background = chosen ? Active : CardBrush;
-            if (chosen) first ??= row;
-        }
-        if (first != null) Dispatcher.UIThread.Post(() => first.BringIntoView(), DispatcherPriority.Loaded);
-    }
+    private void HighlightSound() => _highlightSound?.Invoke();
 
     internal void SelectSound(string? key)
     {
         if (_library?.Sounds.FirstOrDefault(s => s.Key == key) is not { } sound) return;
-        if (SoundKey == key && _audio != null) return;
+        if (SoundKey == key && _audio != null) { HighlightSound(); return; }
         ReleaseSound();
         SoundKey = key;
         HighlightSound();

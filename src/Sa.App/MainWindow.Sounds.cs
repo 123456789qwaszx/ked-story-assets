@@ -4,6 +4,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Sa.Core;
+using Avalonia.Controls.Templates;
 
 namespace Sa.App;
 
@@ -20,12 +21,64 @@ public sealed partial class MainWindow
     /// <summary>소리 탭의 묶음들 — 시험이 본다.</summary>
     internal IReadOnlyList<SoundSectionView> SoundSections { get; private set; } = [];
 
+    private sealed record SoundEntry(Sound File, string Stories, string Group);
     private Control BuildSoundsTab(AssetLibrary library, AssetUsage? usage)
     {
         ReleaseSound();
         if (!library.Sounds.Any(s => s.Key == SoundKey)) SoundKey = library.Sounds.FirstOrDefault()?.Key;
         _soundDetail = new ContentControl { Content = Hint("미리 들을 오디오를 선택하세요.") };
-        StackPanel sections = new() { Spacing = 18, Margin = new Thickness(4) };
+        var entries = new List<SoundEntry>();
+        var query = new TextBox { PlaceholderText = "오디오 이름 · 이야기 검색", Name = "AudioQuery" };
+        var group = new ComboBox { MinWidth = 114, Name = "AudioGroup" };
+        var total = Caption("");
+        var list = new ListBox { Name = "SoundList", Background = Brushes.Transparent,
+            ItemTemplate = new FuncDataTemplate<SoundEntry>((entry, _) =>
+            {
+                if (entry == null) return null;
+                var row = BuildSoundRow(entry.File, entry.Stories);
+                Removable(row, "소리", entry.File.Key, AssetRemoval.ForSound(entry.File));
+                return row;
+            }) };
+        bool changing = false;
+        void SelectRow(bool reveal)
+        {
+            var selected = list.Items.OfType<SoundEntry>().FirstOrDefault(e => e.File.Key == SoundKey);
+            changing = true;
+            list.SelectedItem = selected;
+            if (reveal && selected != null) list.ScrollIntoView(selected);
+            changing = false;
+        }
+        void Filter()
+        {
+            if (changing) return;
+            string q = query.Text?.Trim() ?? "";
+            var filtered = entries.Where(e => (group.SelectedIndex <= 0 || e.Group == group.SelectedItem as string)
+                    && (e.File.Key.Contains(q, StringComparison.OrdinalIgnoreCase) || e.Stories.Contains(q, StringComparison.OrdinalIgnoreCase)))
+                .DistinctBy(e => e.File.Key).ToArray();
+            total.Text = filtered.Length == 0 ? "검색 결과 없음" : $"{filtered.Length:N0}개";
+            changing = true;
+            list.ItemsSource = filtered;
+            changing = false;
+            SelectRow(false);
+        }
+        _highlightSound = () =>
+        {
+            if (SoundKey != null && !list.Items.OfType<SoundEntry>().Any(e => e.File.Key == SoundKey))
+            {
+                query.Text = "";
+                group.SelectedIndex = 0;
+            }
+            SelectRow(true);
+        };
+        list.SelectionChanged += (_, _) =>
+        {
+            if (!changing && list.SelectedItem is SoundEntry e) SelectSound(e.File.Key);
+        };
+        query.TextChanging += (_, _) => Filter();
+        group.SelectionChanged += (_, _) => Filter();
+        var filters = Columns("Auto,*,Auto", group, query, total);
+        filters.Margin = new Thickness(0,0,0,12);
+        foreach (var sound in library.Sounds) _removables[("소리", sound.Key)] = AssetRemoval.ForSound(sound);
         List<SoundSectionView> views = [];
 
         void Take(IReadOnlyList<string> files) => OpenIntake(IntakeTarget.Sounds(library), files);
@@ -36,9 +89,9 @@ public sealed partial class MainWindow
         guide.Margin = new Thickness(0);
         var head = Tools(PickButton("WAV 가져오기", sounds: true, Take), guide);
 
-        void Add(string label, IReadOnlyList<Sound> sounds, string? empty)
+        void Add(string label, IReadOnlyList<Sound> sounds, bool includeEmpty = true)
         {
-            if (sounds.Count == 0 && empty is null)
+            if (sounds.Count == 0 && !includeEmpty)
             {
                 return;
             }
@@ -46,67 +99,41 @@ public sealed partial class MainWindow
             string title = $"{label} {sounds.Count}";
             List<string> stories = sounds.Select(sound => usage?.StoriesText(UseKind.Sound, sound.Key) ?? string.Empty).ToList();
             views.Add(new SoundSectionView(title, sounds.Select(sound => sound.Key).ToList(), stories));
-            sections.Children.Add(BuildSoundSection(title, sounds, stories, empty ?? string.Empty));
+            for (int i = 0; i < sounds.Count; i++) entries.Add(new(sounds[i], stories[i], label));
         }
 
-        string noSounds = "등록된 오디오가 없습니다.";
 
         void Refresh()
         {
-            _soundRows.Clear();
-            sections.Children.Clear();
+            entries.Clear();
             views.Clear();
             if (usage is null || library.Sounds.Count == 0)
             {
-                Add("오디오", library.Sounds, noSounds);
+                Add("오디오", library.Sounds);
             }
             else
             {
-                Add("배경 음악", library.Sounds.Where(sound => usage.SoundCatalogsOf(sound.Key).Contains("bgm")).ToList(), "배경 음악 사용처가 없습니다.");
-                Add("효과음", library.Sounds.Where(sound => usage.SoundCatalogsOf(sound.Key).Contains("sfx")).ToList(), "대본이 sfx로 부르는 소리가 없다.");
-                Add("목소리", library.Sounds.Where(sound => usage.SoundCatalogsOf(sound.Key).Contains("voice")).ToList(), "대본이 voice로 부르는 소리가 없다.");
-                Add("미사용 오디오", library.Sounds.Where(sound => usage.SoundCatalogsOf(sound.Key).Count == 0).ToList(), null);
+                Add("배경 음악", library.Sounds.Where(sound => usage.SoundCatalogsOf(sound.Key).Contains("bgm")).ToList());
+                Add("효과음", library.Sounds.Where(sound => usage.SoundCatalogsOf(sound.Key).Contains("sfx")).ToList());
+                Add("목소리", library.Sounds.Where(sound => usage.SoundCatalogsOf(sound.Key).Contains("voice")).ToList());
+                Add("미사용 오디오", library.Sounds.Where(sound => usage.SoundCatalogsOf(sound.Key).Count == 0).ToList(), includeEmpty: false);
             }
 
             SoundSections = views;
-            HighlightSound();
+            changing = true;
+            string? selectedGroup = group.SelectedItem as string;
+            var groups = new[] { "전체" }.Concat(entries.Select(e => e.Group).Distinct()).ToArray();
+            group.ItemsSource = groups;
+            group.SelectedIndex = Math.Max(0, Array.IndexOf(groups, selectedGroup));
+            changing = false;
+            Filter();
             if (library.Sounds.FirstOrDefault(s => s.Key == SoundKey) is { } selected)
                 _soundUses.Content = ReferenceList(AssetRemoval.ForSound(selected));
         }
         _refreshSounds = () => { usage = AssetUsage.Of(_match); Refresh(); };
         Refresh();
         if (_tabIndex == 2) SelectSound(SoundKey);
-        return DropZone("소리", Below(head, Columns("4*,5*", Pane(Scroll(sections)), Pane(Scroll(_soundDetail)))), Take);
-    }
-
-    private Control BuildSoundSection(string title, IReadOnlyList<Sound> sounds, IReadOnlyList<string> stories, string empty)
-    {
-        StackPanel section = new() { Spacing = 6 };
-        section.Children.Add(new StackPanel
-        {
-            Orientation = Orientation.Horizontal,
-            Spacing = 10,
-            Children =
-            {
-                new TextBlock { Text = title, FontSize = 13, FontWeight = FontWeight.SemiBold, Opacity = 0.85 },
-                new TextBlock { Text = $"{AssetProject.AssetsFolder}/{AssetProject.AudioFolder}/", FontSize = 11, Opacity = 0.5, VerticalAlignment = VerticalAlignment.Bottom },
-            },
-        });
-
-        if (sounds.Count == 0)
-        {
-            section.Children.Add(Hint(empty));
-            return section;
-        }
-
-        for (int i = 0; i < sounds.Count; i++)
-        {
-            Control row = BuildSoundRow(sounds[i], stories[i]);
-            Removable(row, "소리", sounds[i].Key, AssetRemoval.ForSound(sounds[i]));
-            section.Children.Add(row);
-        }
-
-        return section;
+        return DropZone("소리", Below(head, Columns("4*,5*", Pane(Below(filters, list)), Pane(Scroll(_soundDetail)))), Take);
     }
 
     // 소리 한 줄 — 이름(· 쓰는 이야기) · 길이 · 형식.
@@ -129,10 +156,6 @@ public sealed partial class MainWindow
         name.Children.Add(format);
         row.Children.Add(name);
         row.Children.Add(length);
-        var choose = ActionButton(sound.Key, () => SelectSound(sound.Key));
-        choose.Content = row;
-        choose.HorizontalAlignment = choose.HorizontalContentAlignment = HorizontalAlignment.Stretch;
-        _soundRows.Add((choose, sound));
-        return choose;
+        return row;
     }
 }

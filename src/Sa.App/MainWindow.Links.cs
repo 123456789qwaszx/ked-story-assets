@@ -26,6 +26,12 @@ public sealed partial class MainWindow
     internal bool OpenAsset(string file)
     {
         if (_library is not { } library) return false;
+        try { file = Path.GetFullPath(file, library.Project); }
+        catch (Exception e) when (e is ArgumentException or IOException or NotSupportedException)
+        {
+            SetStatus("에셋 경로를 확인하세요.");
+            return false;
+        }
         bool Same(string path) => string.Equals(file, path, OperatingSystem.IsWindows()
             ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
 

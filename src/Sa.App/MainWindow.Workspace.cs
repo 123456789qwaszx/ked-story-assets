@@ -58,7 +58,7 @@ public sealed partial class MainWindow
 
     private static Border Pane(Control child) => new()
     {
-        Background = Surface, Padding = new Thickness(StudioStyle.Inset), Child = child, CornerRadius = new CornerRadius(5)
+        Background = Surface, Padding = new Thickness(StudioStyle.Inset), Child = child, CornerRadius = new CornerRadius(0)
     };
 
     private static WrapPanel Tools(params Control[] items)
@@ -74,7 +74,7 @@ public sealed partial class MainWindow
 
     private sealed class PaneLayout
     {
-        public double Left = 186, Right = 334;
+        public double? Left, Right;
         public bool Compact, HideLeft, HideRight, CompactLeft = true, CompactRight, Focus;
         public Action? Arrange;
     }
@@ -82,7 +82,7 @@ public sealed partial class MainWindow
     private readonly PaneLayout[] _layouts = [new(), new()];
     private readonly Button _leftPane = new(), _rightPane = new(), _focusPane = new();
     private readonly StackPanel _paneTools = new() { Orientation = Orientation.Horizontal, Spacing = 5,
-        HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 5, 15, 0) };
+        HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0) };
 
     private void InitWorkspace()
     {
@@ -100,7 +100,7 @@ public sealed partial class MainWindow
         ToolTip.SetTip(_focusPane, "양쪽 패널 숨기기 / 복원 (F11)");
         AddHandler(KeyDownEvent, (_, e) =>
         {
-            if (_sheet.IsVisible || SelectedTab is not (0 or 1)) return;
+            if (_sheet.IsVisible || _finder.IsVisible || _catalog.IsVisible || SelectedTab is not (0 or 1)) return;
             if (SelectedTab == 1) _pictureKeys?.Invoke(e);
             if (e.Handled) return;
             if (e.Key == Key.F11 || (e.Key == Key.Escape && _layouts[SelectedTab].Focus))
@@ -113,7 +113,8 @@ public sealed partial class MainWindow
 
     private void UpdateWorkspace()
     {
-        _paneTools.IsVisible = _library != null && _tabIndex is 0 or 1;
+        MarkSection();
+        _paneTools.IsVisible = !_catalog.IsVisible && _library != null && _tabIndex is 0 or 1;
         if (_paneTools.IsVisible) _layouts[_tabIndex].Arrange?.Invoke();
     }
 
@@ -141,7 +142,7 @@ public sealed partial class MainWindow
     private Grid Workspace(Control left, Control center, Control right, int tab = 0)
     {
         var state = _layouts[tab];
-        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("186,8,*,8,334"), Margin = new Thickness(0, 4, 0, 8) };
+        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("186,8,*,8,334"), Margin = new Thickness(0) };
         Border first = null!, last = null!;
         first = Grip(true);
         last = Grip(false);
@@ -174,7 +175,7 @@ public sealed partial class MainWindow
             };
             grip.PointerReleased += (_, e) => { start = null; e.Pointer.Capture(null); };
             grip.PointerCaptureLost += (_, _) => start = null;
-            grip.DoubleTapped += (_, _) => { if (leading) state.Left = 186; else state.Right = 334; Arrange(); };
+            grip.DoubleTapped += (_, _) => { if (leading) state.Left = null; else state.Right = null; Arrange(); };
             return grip;
         }
 
@@ -185,14 +186,14 @@ public sealed partial class MainWindow
             bool compact = state.Compact = width < 908;
             bool showLeft = !state.Focus && (compact ? state.CompactLeft : !state.HideLeft);
             bool showRight = !state.Focus && (compact ? state.CompactRight : !state.HideRight);
-            double available = Math.Max(310, width - 400 - (showLeft ? 8 : 0) - (showRight ? 8 : 0));
-            double r = showRight ? Math.Min(state.Right, available - (showLeft ? 144 : 0)) : 0;
-            double l = showLeft ? Math.Min(state.Left, available - r) : 0;
+            double available = Math.Max(310, width - 400 - (showLeft ? 4 : 0) - (showRight ? 4 : 0));
+            double r = showRight ? Math.Min(state.Right ?? Math.Clamp(width * .215, 304, 360), available - (showLeft ? 144 : 0)) : 0;
+            double l = showLeft ? Math.Min(state.Left ?? Math.Clamp(width * .15, 182, 250), available - r) : 0;
             left.IsVisible = first.IsVisible = showLeft;
             right.IsVisible = last.IsVisible = showRight;
             grid.ColumnDefinitions[0].Width = new GridLength(l);
-            grid.ColumnDefinitions[1].Width = new GridLength(showLeft ? 8 : 0);
-            grid.ColumnDefinitions[3].Width = new GridLength(showRight ? 8 : 0);
+            grid.ColumnDefinitions[1].Width = new GridLength(showLeft ? 4 : 0);
+            grid.ColumnDefinitions[3].Width = new GridLength(showRight ? 4 : 0);
             grid.ColumnDefinitions[4].Width = new GridLength(r);
             if (_tabIndex != tab) return;
             _leftPane.Content = tab == 0 ? "인물 목록" : "폴더";
