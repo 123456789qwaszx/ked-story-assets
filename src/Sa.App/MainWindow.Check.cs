@@ -33,48 +33,62 @@ public sealed partial class MainWindow
     /// <summary>대본과 맞댄 한 줄("대본과 맞대는 중…" · "대본과 맞대지 못했다 — …") — 시험이 본다.</summary>
     internal string MatchText { get; private set; } = string.Empty;
 
+    // 이전 코어의 두 단계 진단은 유지하고, 재생을 방해하지 않는 미사용 항목만 정보로 분리한다.
+    private static bool IsInfo(Finding f) => f.Rule is CheckRule.NotCalled or CheckRule.UnusedEmojiPicture;
+    private static string Level(Finding f) => IsInfo(f) ? "정보" : f.Severity == Severity.Wrong ? "오류" : "경고";
+    private int IssueCount => _findings.Count(f => !IsInfo(f));
+    private const string ImportAction = "누락 파일 가져오기…";
+    private const string PictureAction = "그림 보기";
+    private const string SoundAction = "소리 보기";
+    private const string AddCharacterAction = "새 인물…";
+    private bool _showUnused;
+
+    private void RefreshCheckTab()
+    {
+        if (_tabs?.Items[3] is not TabItem check) return;
+        check.Header = IssueCount > 0 ? $"점검 {IssueCount}" : "점검";
+        check.Content = BuildCheckTab(_findings, MatchLine());
+    }
+
     private Control BuildCheckTab(IReadOnlyList<Finding> findings, string matchLine)
     {
         MatchText = matchLine;
-
-        int wrong = findings.Count(finding => finding.Severity == Severity.Wrong);
-        int look = findings.Count - wrong;
-
-        CheckSummary = findings.Count == 0
-            ? "걸린 것이 없다"
-            : $"{AssetChecks.Label(Severity.Wrong)} {wrong} · {AssetChecks.Label(Severity.Look)} {look}";
-
-        FindingViews = findings
-            .Select(finding => new FindingView(AssetChecks.Label(finding.Severity), $"{finding.What} {finding.Name}", finding.Why, finding.Where, ActionsOf(finding)))
-            .ToList();
-
-        StackPanel rows = new() { Spacing = 8, Margin = new Thickness(16, 12, 12, 16) };
-
-        rows.Children.Add(new StackPanel
-        {
-            Spacing = 2,
-            Margin = new Thickness(0, 0, 0, 4),
-            Children =
-            {
-                new TextBlock { Text = CheckSummary, FontSize = 16, FontWeight = FontWeight.SemiBold },
-                Hint("잘못은 틀면 빠져 보이는 것, 살펴볼 것은 틀어지지는 않는 것이다. 대본이 무엇을 부르는지는 Story Tools에게 묻는다 — 점검은 읽기만 하고 아무것도 고치지 않는다."),
-            },
-        });
-
-        if (matchLine.Length > 0)
-        {
-            rows.Children.Add(new TextBlock { Text = matchLine, FontSize = 12, Opacity = 0.85, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 4) });
-        }
-
+        int wrong = findings.Count(f => f.Severity == Severity.Wrong);
+        int info = findings.Count(IsInfo);
+        int look = findings.Count - wrong - info;
+        CheckSummary = $"오류 {wrong} · 경고 {look} · 정보 {info}";
+        FindingViews = findings.Select(f => new FindingView(Level(f), $"{f.What} {f.Name}", f.Why, f.Where, ActionsOf(f))).ToList();
+        bool partial = _match is not { Matched: true, Problems.Count: 0 } || _library?.Problems.Count > 0;
+        string scope = _matching ? "대본 검사 중" : partial ? "일부만 검사함" : "검사 완료";
+        TextBlock badge = Caption(scope, 13);
+        badge.Foreground = _matching ? AccentText : partial ? LookBrush : OkBrush;
+        var header = new StackPanel { Spacing = 8, Margin = new Thickness(12, 14, 12, 12),
+            Children = { Columns("*,Auto", Caption(CheckSummary, 17), badge), Hint(matchLine) } };
+        var rows = new StackPanel { Spacing = 7, Margin = new Thickness(12, 0, 12, 16) };
+        if (wrong + look == 0)
+            rows.Children.Add(Card(Caption(partial || _matching ? "검사한 범위에서 오류와 경고가 없습니다." : "오류와 경고가 없습니다.")));
         for (int i = 0; i < findings.Count; i++)
+            if (!IsInfo(findings[i])) rows.Children.Add(BuildFindingRow(findings[i], i));
+        if (info > 0)
         {
-            rows.Children.Add(BuildFindingRow(findings[i], i));
+            // 수백 개의 미사용 항목도 펼치기 전에는 컨트롤을 만들지 않는다.
+            StackPanel items = new() { Spacing = 6 };
+            Expander group = new() { Header = $"미사용 리소스  {info}", Content = items,
+                HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch };
+            void Fill()
+            {
+                if (items.Children.Count != 0) return;
+                for (int i = 0; i < findings.Count; i++)
+                    if (IsInfo(findings[i])) items.Children.Add(BuildFindingRow(findings[i], i));
+            }
+            group.Expanding += (_, _) => { _showUnused = true; Fill(); };
+            group.Collapsing += (_, _) => _showUnused = false;
+            if (_showUnused) { Fill(); group.IsExpanded = true; }
+            rows.Children.Add(group);
         }
-
-        return new ScrollViewer { HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Content = rows };
+        return Scroll(new StackPanel { Children = { header, rows } });
     }
 
-    /// <summary>점검의 그 줄에서 다음에 갈 곳으로 간다 — 시험이 쓴다(단추와 같은 길이다).</summary>
     internal void Act(int index, string action)
     {
         if (index < 0 || index >= _findings.Count)
@@ -93,6 +107,35 @@ public sealed partial class MainWindow
             case CharacterAction when finding.Character is { } character:
                 SelectTab(0);
                 SelectCharacter(character);
+                if (finding.Rule == CheckRule.CalledButMissing && finding.Folder != null && _standOutfit != null)
+                {
+                    string outfit = Path.GetFileName(finding.Folder.Path);
+                    if (Items(_standOutfit).Contains(outfit)) ChooseStand(outfit);
+                }
+                if (finding.Rule == CheckRule.ExpressionSizeMismatch && finding.Folder is { } odd)
+                {
+                    string? folder = Path.GetFileName(Path.GetDirectoryName(odd.Path));
+                    ChooseStand(folder?.ToLowerInvariant(), AssetLibrary.NormalizeExpressionCode(Path.GetFileNameWithoutExtension(odd.Path)));
+                }
+                break;
+
+            case ImportAction:
+                _ = ImportMissing(finding);
+                break;
+
+            case PictureAction:
+                SelectTab(1);
+                _navigatePicture?.Invoke(finding.What == "이모지 그림" ? "이모지" : finding.What, finding.Name);
+                break;
+
+            case SoundAction:
+                SelectTab(2);
+                break;
+
+            case AddCharacterAction:
+                SelectTab(0);
+                StartNewCharacter();
+                SetNewCharacter(finding.Name, "a");
                 break;
 
             case StoryToolsAction when finding.Story is { } story:
@@ -135,12 +178,60 @@ public sealed partial class MainWindow
             actions.Add(StoryToolsAction);
         }
 
+        if (finding.What is "배경" or "컷인 판" or "팝업" or "이모지 그림") actions.Add(PictureAction);
+        if (finding.What is "소리" or "효과음" or "배경 음악" or "목소리") actions.Add(SoundAction);
+        if (finding is { Rule: CheckRule.CalledButMissing, What: "인물" }) actions.Add(AddCharacterAction);
+        if (MissingKey(finding) != null) actions.Add(ImportAction);
         return actions;
+    }
+
+    private static string? MissingKey(Finding finding)
+    {
+        if (finding.Rule == CheckRule.MissingEmojiPicture) return finding.Name;
+        if (finding.MissingUse is not { } use) return null;
+        string key = finding.Name;
+        return AssetUsage.KindOf(use.Catalog) switch
+        {
+            UseKind.Background or UseKind.CutInPanel or UseKind.Popup => key,
+            UseKind.Sound when key.StartsWith("audio/", StringComparison.Ordinal) => key[6..],
+            UseKind.Face when AssetLibrary.NormalizeExpressionCode(use.Name) is { Length: > 0 } code &&
+                SafeOutfit(use.Pose ?? "a") => code,
+            _ => null
+        };
+
+        static bool SafeOutfit(string value) => !value.Contains('/') && AssetIntake.NameProblem(value) == null;
+    }
+
+    private async Task ImportMissing(Finding finding)
+    {
+        if (_library is not { } library || MissingKey(finding) is not { } name) return;
+        IntakeTarget? target = finding.What switch
+        {
+            "배경" => IntakeTarget.Pictures(library, IntakeKind.Background),
+            "컷인 판" => IntakeTarget.Pictures(library, IntakeKind.CutInPanel),
+            "팝업" => IntakeTarget.Pictures(library, IntakeKind.Popup),
+            "이모지 그림" => IntakeTarget.Pictures(library, IntakeKind.Emoji),
+            "표정" when library.Characters.FirstOrDefault(c => c.Key == finding.Character) is { } character
+                => IntakeTarget.Outfit(character, finding.MissingUse?.Pose ?? "a"),
+            "배경 음악" or "목소리" or "효과음" => IntakeTarget.Sounds(library),
+            _ => null
+        };
+        if (target == null) return;
+        var files = await PickFilesAsync($"{finding.What} · {name}", target.Kind == IntakeKind.Sound, multiple: false);
+        if (files.Count == 0 || _library?.Project != library.Project) return;
+        if (target.Kind == IntakeKind.Expression && finding.Character != null)
+        {
+            SelectTab(0);
+            SelectCharacter(finding.Character);
+        }
+        CloseSheet();
+        _intake = AssetIntake.Plan(target, files).WithName(0, name);
+        ShowIntake();
     }
 
     private Control BuildFindingRow(Finding finding, int index)
     {
-        IBrush brush = finding.Severity == Severity.Wrong ? WrongBrush : LookBrush;
+        IBrush brush = IsInfo(finding) ? AccentText : finding.Severity == Severity.Wrong ? WrongBrush : LookBrush;
 
         Border pill = new()
         {
@@ -151,7 +242,7 @@ public sealed partial class MainWindow
             BorderThickness = new Thickness(1),
             VerticalAlignment = VerticalAlignment.Top,
             Margin = new Thickness(0, 1, 12, 0),
-            Child = new TextBlock { Text = AssetChecks.Label(finding.Severity), FontSize = 11, FontWeight = FontWeight.SemiBold, Foreground = brush, HorizontalAlignment = HorizontalAlignment.Center },
+            Child = new TextBlock { Text = Level(finding), FontSize = 11, FontWeight = FontWeight.SemiBold, Foreground = brush, HorizontalAlignment = HorizontalAlignment.Center },
         };
 
         StackPanel text = new()
@@ -167,11 +258,11 @@ public sealed partial class MainWindow
 
         if (ActionsOf(finding) is { Count: > 0 } actions)
         {
-            StackPanel buttons = new() { Orientation = Orientation.Horizontal, Spacing = 6, Margin = new Thickness(0, 4, 0, 0) };
+            WrapPanel buttons = new() { Margin = new Thickness(0, 4, 0, 0) };
 
             foreach (string action in actions)
             {
-                Button button = new() { Content = action, FontSize = 11, Padding = new Thickness(8, 2) };
+                Button button = new() { Content = action, Margin = new Thickness(0,0,6,2), FontSize = 12, Padding = new Thickness(8, 2) };
                 button.Click += (_, _) => Act(index, action);
                 buttons.Children.Add(button);
             }

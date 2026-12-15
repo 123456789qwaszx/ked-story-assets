@@ -27,10 +27,10 @@ public sealed class FindingActionTests
                 HeadlessUi.Pump(window.Matching);
 
                 FindingView background = View(window, "배경 dune_day");
-                Assert.Equal(new[] { MainWindow.RevealAction, MainWindow.StoryToolsAction }, background.Actions.ToArray());
+                Assert.Equal(new[] { MainWindow.RevealAction, MainWindow.StoryToolsAction, "그림 보기", "누락 파일 가져오기…" }, background.Actions.ToArray());
 
                 FindingView face = View(window, "표정 hana · 옷 a · 09");
-                Assert.Equal(new[] { MainWindow.RevealAction, MainWindow.CharacterAction, MainWindow.StoryToolsAction }, face.Actions.ToArray());
+                Assert.Equal(new[] { MainWindow.RevealAction, MainWindow.CharacterAction, MainWindow.StoryToolsAction, "누락 파일 가져오기…" }, face.Actions.ToArray());
 
                 FindingView file = View(window, "파일 harbor.jpg");
                 Assert.Equal(new[] { MainWindow.RevealAction }, file.Actions.ToArray());

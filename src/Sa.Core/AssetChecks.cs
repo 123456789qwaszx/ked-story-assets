@@ -65,6 +65,9 @@ public sealed record Finding(CheckRule Rule, Severity Severity, string What, str
 
     /// <summary>그 이야기에서 찾을 줄의 ID — 알릴 때 쓴다(Story Tools는 줄을 받지 못한다).</summary>
     public string? Line { get; init; }
+
+    /// <summary>누락된 표정의 의상 및 번호를 표시 문자열에서 다시 해석하지 않는다.</summary>
+    public ScriptUse? MissingUse { get; init; }
 }
 
 /// <summary>탐색기에서 열 자리 — <paramref name="Select"/>면 그 파일(이나 폴더)을 고른 채 그 부모를, 아니면 그 폴더를 연다.</summary>
@@ -195,7 +198,7 @@ public static class AssetChecks
 
         string? shown = kind == UseKind.Face && use.Character is { } who ? who.Trim().ToLowerInvariant() : null;
 
-        return finding with { Folder = folder, Character = shown, Story = use.Story, Line = use.Line };
+        return finding with { Folder = folder, Character = shown, Story = use.Story, Line = use.Line, MissingUse = use };
     }
 
     // 대본의 한 곳이 폴더에서 빠졌으면 (무엇 · 이름 · 왜) — 있으면 null. 모르는 목록 · 인물을 모르는 표정은 넘어간다.

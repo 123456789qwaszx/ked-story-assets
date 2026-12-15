@@ -115,13 +115,20 @@ public sealed partial class MainWindow
 
         FlushCharacterEdit();
         IntakeResult result = AssetIntake.Apply(plan, _outside);
-        CloseSheet();
-
-        if (_intakeCharacter is not null)
+        if (plan.Target.Kind == IntakeKind.Expression && _selectedCharacter is { } key &&
+            result.Placed.FirstOrDefault() is { } first)
         {
-            _selectedCharacter = _intakeCharacter.Key;
+            _portraits[key] = (Path.GetFileName(plan.Target.Folder).ToLowerInvariant(), first.Name);
         }
-
+        if (plan.Target.Kind is IntakeKind.Background or IntakeKind.CutInPanel or IntakeKind.Popup or IntakeKind.Emoji &&
+            result.Placed.FirstOrDefault() is { Destination: { } destination })
+        {
+            _pictures.Query = "";
+            _pictures.Category = plan.Target.Label;
+            _pictures.Selected.Clear();
+            _pictures.File = destination;
+        }
+        CloseSheet();
         Reload(result.Describe(plan.Target.Label));
     }
 
@@ -231,7 +238,7 @@ public sealed partial class MainWindow
 
     // 그 칸을 끌어 놓는 자리로 — 파일을 끌고 오면 테두리가 밝아지고, 놓으면 받는 일을 한다.
     // outlined면 끌어 오지 않을 때도 흐린 테두리를 둔다(「새 옷」처럼 빈 자리).
-    private Border DropZone(string name, Control content, Action<IReadOnlyList<string>> take, bool outlined = false)
+    private Border DropZone(string? name, Control content, Action<IReadOnlyList<string>> take, bool outlined = false)
     {
         IBrush rest = outlined ? LineBrush : Brushes.Transparent;
         Border zone = new()
@@ -276,25 +283,25 @@ public sealed partial class MainWindow
             e.Handled = true;
         });
 
-        _dropZones[name] = take;
+        if (name != null) _dropZones[name] = take;
         return zone;
     }
 
     // 「넣기…」 — 파일 고르기 창. 고른 것은 끌어 놓은 것과 같다.
     private Button PickButton(string title, bool sounds, Action<IReadOnlyList<string>> take)
     {
-        Button button = new() { Content = "넣기…", FontSize = 11, Padding = new Thickness(8, 2), VerticalAlignment = VerticalAlignment.Center };
+        Button button = new() { Content = "가져오기…", FontSize = 11, Padding = new Thickness(8, 2), VerticalAlignment = VerticalAlignment.Center };
         button.Click += async (_, _) => take(await PickFilesAsync(title, sounds));
         ToolTip.SetTip(button, $"{(sounds ? "WAV" : "PNG")}를 골라 넣는다 — 끌어 놓아도 된다. 넣기 전에 갈 자리와 이름을 한 번 보인다");
         return button;
     }
 
-    private async Task<IReadOnlyList<string>> PickFilesAsync(string title, bool sounds)
+    private async Task<IReadOnlyList<string>> PickFilesAsync(string title, bool sounds, bool multiple = true)
     {
         IReadOnlyList<IStorageFile> files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
             Title = title,
-            AllowMultiple = true,
+            AllowMultiple = multiple,
             FileTypeFilter = [sounds ? new FilePickerFileType("WAV") { Patterns = ["*.wav"] } : new FilePickerFileType("PNG") { Patterns = ["*.png"] }],
         });
 

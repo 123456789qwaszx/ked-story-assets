@@ -97,7 +97,26 @@ public static partial class CharacterFile
             root = (JsonObject)JsonNode.Parse(current)!;
         }
 
-        string text = Compose(root, values);
+        return Commit(file, current, Compose(root, values));
+    }
+
+    // 실행 취소도 일반 저장과 같은 외부 변경 검사를 거친다. 첫 저장 취소는 직접 만든 파일만 휴지통으로 보낸다.
+    public static CharacterWrite Restore(string file, string? expected, string? snapshot, IOutside outside)
+    {
+        CharacterFileRead current = Read(file);
+        if (current.Problem != null || current.Text != expected || current.Exists != (expected != null))
+            return new(CharacterWriteOutcome.ChangedOutside, current.Text, null);
+        if (snapshot == expected) return new(CharacterWriteOutcome.Same, expected, null);
+        if (snapshot == null)
+            return outside.Trash(file) is { } problem
+                ? new(CharacterWriteOutcome.Failed, expected, problem)
+                : new(CharacterWriteOutcome.Written, null, null);
+        if (Parse(snapshot).Problem is { } reason) return new(CharacterWriteOutcome.Broken, expected, reason);
+        return Commit(file, expected, snapshot);
+    }
+
+    private static CharacterWrite Commit(string file, string? current, string text)
+    {
         string temporary = file + ".tmp";
 
         try

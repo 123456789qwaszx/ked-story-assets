@@ -177,6 +177,23 @@ public sealed record AssetLibrary(
         return stamp.ToString();
     }
 
+    // 다른 파일의 외부 변경은 다음 활성화 시 감지하도록 인물 파일의 표식만 바꾼다.
+    public static string AfterWrite(string stamp, string file)
+    {
+        string prefix = file + "|";
+        int start = stamp.IndexOf(prefix, StringComparison.Ordinal);
+        if (start < 0) return stamp; // 새 파일은 다음 활성화 시 전체 목록에 반영한다.
+        int end = stamp.IndexOf('\n', start);
+        if (end < 0) return stamp;
+        try
+        {
+            FileInfo info = new(file);
+            string line = info.Exists ? $"{prefix}{info.Length}|{info.LastWriteTimeUtc.Ticks}\n" : "";
+            return stamp[..start] + line + stamp[(end + 1)..];
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return stamp; }
+    }
+
     /// <summary>표정 번호를 두 자리로 — "2" → "02", "02" → "02". 그 밖은 빈 글(표정 번호가 아니다). 런타임 <c>PortraitResolver.NormalizeEmotionCode</c>와 같다.</summary>
     public static string NormalizeExpressionCode(string name)
     {

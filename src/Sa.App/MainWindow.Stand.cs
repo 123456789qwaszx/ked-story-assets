@@ -86,10 +86,10 @@ public sealed partial class MainWindow
         ComboBox expressionBox = new() { MinWidth = 70 };
 
         List<string> backgrounds = [NoBackground, .. library.Backgrounds.Select(picture => picture.Key)];
-        ComboBox backgroundBox = new() { MinWidth = 140, ItemsSource = backgrounds };
+        ComboBox backgroundBox = new() { Width = 181, ItemsSource = backgrounds };
 
         List<string> besides = [Alone, .. library.Characters.Select(other => other.Key).Where(key => key != character.Key)];
-        ComboBox besideBox = new() { MinWidth = 120, ItemsSource = besides };
+        ComboBox besideBox = new() { Width = 181, ItemsSource = besides };
 
         // 옷을 바꾸면 그 옷의 표정으로 — 첫 표정부터.
         void ShowExpressions()
@@ -112,7 +112,7 @@ public sealed partial class MainWindow
         _standBackground = backgroundBox.SelectedItem as string is { } b && b != NoBackground ? b : null;
         _standBeside = besideBox.SelectedItem as string is { } s && s != Alone ? s : null;
 
-        Button button = new() { Content = "플레이어에 세워 보기", IsEnabled = character.Outfits.Count > 0 };
+        Button button = new() { Content = "Player에서 확인", HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Center, Background = Active, IsEnabled = character.Outfits.Count > 0 };
         ToolTip.SetTip(button,
             "켜 둔 플레이어의 무대에 이 인물을 세운다 — 꺼져 있으면 켠다(플레이어 0.4부터). 세워 둔 동안 위의 값을 고치면 플레이어가 다시 세운다. " +
             "세워 보기는 플레이어의 이어하기 저장을 덮지 않는다");
@@ -124,46 +124,17 @@ public sealed partial class MainWindow
         _standBesideBox = besideBox;
         _standButton = button;
 
-        DockPanel head = new();
-        DockPanel.SetDock(button, Dock.Right);
-        head.Children.Add(button);
-        head.Children.Add(new TextBlock
-        {
-            Text = "플레이어에 세워 보기 — 무대에서 크기와 자리를 본다",
-            FontSize = 13,
-            FontWeight = FontWeight.SemiBold,
-            Opacity = 0.85,
-            VerticalAlignment = VerticalAlignment.Center,
-        });
-
         return new StackPanel
         {
-            Spacing = 10,
-            Children =
+            Spacing = 7, Children =
             {
-                head,
-                new WrapPanel
-                {
-                    Children =
-                    {
-                        StandField("옷", outfitBox),
-                        StandField("표정", expressionBox),
-                        StandField("배경", backgroundBox),
-                        StandField("곁에 세울 인물", besideBox),
-                    },
-                },
-                Hint("곁에 세울 인물은 이미 맞춘 인물 옆에 세워 키를 견줄 때 쓴다 — 그 인물은 옷 a · 표정 01(없으면 첫 옷 · 첫 표정)로 선다."),
-            },
+                Caption("무대 미리보기"),
+                Columns("*,181", Hint("배경"), backgroundBox),
+                Columns("*,181", Hint("비교 인물"), besideBox),
+                button
+            }
         };
     }
-
-    private static Control StandField(string label, ComboBox box) => new StackPanel
-    {
-        Orientation = Orientation.Horizontal,
-        Spacing = 6,
-        Margin = new Thickness(0, 0, 18, 4),
-        Children = { new TextBlock { Text = label, FontSize = 13, VerticalAlignment = VerticalAlignment.Center }, box },
-    };
 
     private void StandInPlayer(string character)
     {

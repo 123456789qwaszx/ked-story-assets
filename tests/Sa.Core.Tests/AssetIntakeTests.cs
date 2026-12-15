@@ -19,6 +19,22 @@ public sealed class AssetIntakeTests
     private static string Png(string work, string name, int width = 192, int height = 108) => Source(work, name, FakePng.Make(width, height));
 
     [Fact]
+    public void 교체_확인_중_원본이_사라지면_기존_파일을_보존한다()
+    {
+        using Bench bench = new();
+        string project = FakeProject.Make(bench.Work);
+        string old = FakeProject.AddPicture(project, "backgrounds", "dawn");
+        string source = Png(bench.Work, "dawn.png");
+        var target = IntakeTarget.Pictures(AssetLibrary.Read(project), IntakeKind.Background);
+        var plan = AssetIntake.Plan(target, [source]).WithReplace(0, true);
+        File.Delete(source);
+        var bin = new FakeBin(bench.Work);
+        Assert.Single(AssetIntake.Apply(plan, bin.AsOutside()).Failed);
+        Assert.True(File.Exists(old));
+        Assert.Empty(bin.Trashed);
+    }
+
+    [Fact]
     public void 배경을_넣으면_그_폴더에_복사되고_다시_훑으면_읽힌다()
     {
         using Bench bench = new();

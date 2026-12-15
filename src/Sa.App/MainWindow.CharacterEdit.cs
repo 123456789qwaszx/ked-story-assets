@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
+using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
@@ -78,12 +79,22 @@ public sealed partial class MainWindow
         _editTimer.Tick += (_, _) => FlushCharacterEdit();
 
         // 창을 떠나면(플레이어로 가면) 곧 쓴다 — 기다리지 않는다.
+        Closing += (_, _) => FlushCharacterEdit();
+        AddHandler(KeyDownEvent, (_, e) =>
+        {
+            if (SelectedTab != 0 || _sheet.IsVisible || !e.KeyModifiers.HasFlag(KeyModifiers.Control)) return;
+            if (e.Key is not (Key.Z or Key.Y)) return;
+            if (e.Source is TextBox) return;
+            TraverseHistory(e.Key == Key.Y || e.KeyModifiers.HasFlag(KeyModifiers.Shift));
+            e.Handled = true;
+        }, RoutingStrategies.Tunnel);
         Deactivated += (_, _) => FlushCharacterEdit();
     }
 
     private void EditChanged()
     {
         _editPending = true;
+        ShowHistory("저장 대기");
         _editTimer.Stop();
         _editTimer.Start();
     }
@@ -103,11 +114,14 @@ public sealed partial class MainWindow
         switch (write.Outcome)
         {
             case CharacterWriteOutcome.Written:
+                Remember(key, character.File.Text, write.Text);
                 RefreshAfterOwnWrite(key);
+                ShowHistory("저장됨");
                 SetStatus(write.Describe(where));
                 break;
 
             case CharacterWriteOutcome.Same:
+                ShowHistory("저장됨");
                 break;
 
             case CharacterWriteOutcome.ChangedOutside:
@@ -117,6 +131,7 @@ public sealed partial class MainWindow
                 break;
 
             default:
+                ShowHistory("저장 실패");
                 SetStatus(write.Describe(where));
                 break;
         }
@@ -132,21 +147,20 @@ public sealed partial class MainWindow
             return;
         }
 
-        _library = AssetLibrary.Read(_library.Project);
-        _stamp = AssetLibrary.StampOf(_library.Project);
+        // 원본 PNG 목록은 그대로 두고 방금 쓴 인물 파일만 다시 읽는다.
+        _library = _library with { Characters = _library.Characters.Select(c => c.Key == key
+            ? c with { File = CharacterFile.Read(Path.Combine(c.Folder, AssetProject.CharacterFileName)) } : c).ToList() };
+
         _findings = AssetChecks.Run(_library, _match);
 
-        if (_tabs is { } tabs && tabs.Items.Count == 4 && tabs.Items[3] is TabItem check)
-        {
-            check.Header = _findings.Count > 0 ? $"점검 {_findings.Count}" : "점검";
-            check.Content = BuildCheckTab(_findings, MatchLine());
-        }
+        RefreshCheckTab();
 
         if (_library.Characters.FirstOrDefault(character => character.Key == key) is not { } character)
         {
             return;
         }
 
+        _stamp = AssetLibrary.AfterWrite(_stamp, Path.Combine(character.Folder, AssetProject.CharacterFileName));
         CharacterSheet sheet = CharacterSheet.Of(_library, character);
 
         if (_characterList?.Items.OfType<ListBoxItem>().FirstOrDefault(item => item.Tag as string == key) is { } row)
@@ -163,7 +177,7 @@ public sealed partial class MainWindow
     }
 
     // 값 칸 — 배율 · 서는 자리 · 이모지의 자리(· 옷마다) · 「화면 높이에 맞추기」 · 파일 줄.
-    private Control BuildEditor(Character character, CharacterSheet sheet)
+    private Control BuildEditor(Character character, CharacterSheet sheet, out Control? outfitRows)
     {
         _editorBoxes.Clear();
         _editorToggles.Clear();
@@ -179,13 +193,13 @@ public sealed partial class MainWindow
         rows.Children.Add(Row("배율",
             NumberField("배율", edit.Scale, 0.01, 10, 0.01, CharacterFile.ScaleDigits, (0.1, 2.0), 3, value => { edit.Scale = value; SyncOutfitRows(edit); EditChanged(); })));
 
-        rows.Children.Add(Row("서는 자리 x",
+        rows.Children.Add(Row("위치 X",
             NumberField("자리 x", edit.OffsetX, -5000, 5000, 1, CharacterFile.PointDigits, (-1080, 1080), 0, value => { edit.OffsetX = value; SyncOutfitRows(edit); EditChanged(); })));
 
-        rows.Children.Add(Row("서는 자리 y",
+        rows.Children.Add(Row("위치 Y",
             NumberField("자리 y", edit.OffsetY, -5000, 5000, 1, CharacterFile.PointDigits, (-1080, 1080), 0, value => { edit.OffsetY = value; SyncOutfitRows(edit); EditChanged(); })));
 
-        rows.Children.Add(EmojiRow("이모지", "이모지의 자리", edit.Emoji, character, edit.Scale, point => { edit.Emoji = point; EditChanged(); }));
+        rows.Children.Add(EmojiRow("이모지", "이모지 기준점", edit.Emoji, character, edit.Scale, point => { edit.Emoji = point; EditChanged(); }));
 
         // 옷마다의 이모지 자리는 옷의 줄에 있다(N3 — 소유자 12-11 안 B). 여기에는 폴더가 없는 옷에 적힌 것만 — 걷을 수 있게.
         foreach (string outfit in edit.OutfitEmoji.Keys.Where(outfit => character.Outfits.All(o => o.Key != outfit)).Order(StringComparer.Ordinal).ToList())
@@ -194,13 +208,11 @@ public sealed partial class MainWindow
         }
 
         // 옷마다의 배율 · 서는 자리(N3).
-        if (BuildOutfitRows(character, edit) is { } outfitRows)
-        {
-            rows.Children.Add(outfitRows);
-        }
+        outfitRows = BuildOutfitRows(character, edit);
+        if (outfitRows != null) outfitRows.IsEnabled = edit.Editable;
 
         ScreenFit? fit = CharacterFit.ToScreenHeight(character);
-        Button fitButton = new() { Content = "화면 높이에 맞추기", IsEnabled = edit.Editable && fit is not null };
+        Button fitButton = new() { Content = "화면 높이에 맞추기", FontSize = 12, IsEnabled = edit.Editable && fit is not null };
         ToolTip.SetTip(fitButton, fit is null
             ? "셈할 표정 그림이 없다 — <옷>/<표정 번호>.png를 넣는다"
             : $"그림의 높이가 화면 높이({AssetProject.ScreenHeight})에 꼭 차게 — 배율과 자리 y를 채운다({fit.Basis}의 높이 {fit.PictureHeight})");
@@ -226,7 +238,7 @@ public sealed partial class MainWindow
         head.Children.Add(fitButton);
         head.Children.Add(new TextBlock
         {
-            Text = edit.Editable ? "값 — 고치면 곧 인물 파일에 쓴다" : "값 — 인물 파일이 깨져 있어 화면에서 고치지 않는다(손으로 고치거나 지운다)",
+            Text = edit.Editable ? "인물 기본값" : "파일 오류",
             FontSize = 13,
             FontWeight = FontWeight.SemiBold,
             Opacity = 0.85,
@@ -274,7 +286,7 @@ public sealed partial class MainWindow
             PlaceholderText = "이름",
             FontSize = 11,
             Width = ExpressionTileWidth + 12,
-            Margin = new Thickness(0, -4, 8, 8),
+            Margin = new Thickness(0, 3, 0, 0),
             IsEnabled = edit.Editable,
         };
         ToolTip.SetTip(box, $"표정 {code}의 이름 — 붙여도 되고 안 붙여도 된다. 옷이 달라도 같은 번호는 같은 이름이다");
@@ -287,8 +299,9 @@ public sealed partial class MainWindow
 
         boxes.Add(box);
 
-        box.TextChanged += (_, _) =>
+        box.TextChanging += (_, _) =>
         {
+            if (_edit != edit) return;
             string name = box.Text ?? string.Empty;
 
             if ((edit.ExpressionNames.GetValueOrDefault(code, string.Empty)) == name)
@@ -345,7 +358,7 @@ public sealed partial class MainWindow
         Point2 start = current ?? new Point2(0, Math.Round(height > 0 ? height * scale * 0.75 : 800));
         Point2 point = start;
 
-        CheckBox toggle = new() { Content = "따로 정한다", IsChecked = current is not null, VerticalAlignment = VerticalAlignment.Center };
+        CheckBox toggle = new() { Content = "개별 설정", IsChecked = current is not null, VerticalAlignment = VerticalAlignment.Center };
 
         NumericUpDown x = NumberBox($"{field} x", point.X, -5000, 5000, 1, CharacterFile.PointDigits, value => { point = point with { X = value }; changed(point); });
         NumericUpDown y = NumberBox($"{field} y", point.Y, -5000, 5000, 1, CharacterFile.PointDigits, value => { point = point with { Y = value }; changed(point); });
@@ -360,13 +373,20 @@ public sealed partial class MainWindow
 
         _editorToggles[field] = toggle;
         ToolTip.SetTip(toggle, "끄면 무대의 기본 자리에 뜬다 — 발에서 잰 px, y는 위");
-        return Row(label, labelWidth, toggle, x, y);
+        return new StackPanel { Spacing = 3, Children =
+        {
+            Columns("*,Auto", Hint(label), toggle),
+            Columns("Auto,*,Auto,*", Caption("X", 11), x, Caption("Y", 11), y)
+        }};
     }
 
     // 수 칸 하나(· 슬라이더) — 슬라이더는 넓게 끌고, 칸은 정확히 넣는다. 둘은 서로 따라간다.
     private Control NumberField(string field, double value, double min, double max, double step, int digits, (double Min, double Max) slide, int slideDigits, Action<double> changed)
     {
-        Slider slider = new() { Minimum = slide.Min, Maximum = slide.Max, Value = Math.Clamp(value, slide.Min, slide.Max), Width = 280, VerticalAlignment = VerticalAlignment.Center };
+        Slider slider = new() { Minimum = slide.Min, Maximum = slide.Max, Value = Math.Clamp(value, slide.Min, slide.Max), MinWidth = 52, Height = 42, VerticalAlignment = VerticalAlignment.Center };
+        slider.AddHandler(PointerPressedEvent, (_, _) => BeginGesture(), RoutingStrategies.Tunnel);
+        slider.AddHandler(PointerReleasedEvent, (_, _) => EndGesture(), RoutingStrategies.Tunnel);
+        slider.AddHandler(PointerCaptureLostEvent, (_, _) => EndGesture(), RoutingStrategies.Bubble, handledEventsToo: true);
         bool syncing = false;
 
         NumericUpDown box = NumberBox(field, value, min, max, step, digits, number =>
@@ -394,7 +414,10 @@ public sealed partial class MainWindow
             syncing = false;
         };
 
-        return new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { box, slider } };
+        if (field != "배율") return Columns("100,*", box, slider);
+        TextBlock percent = Caption($"{box.Value:0.##%}", 12);
+        box.ValueChanged += (_, _) => percent.Text = $"{box.Value:0.##%}";
+        return Columns("82,*,60", box, slider, percent);
     }
 
     private NumericUpDown NumberBox(string field, double value, double min, double max, double step, int digits, Action<double> changed)
@@ -406,7 +429,10 @@ public sealed partial class MainWindow
             Maximum = (decimal)max,
             Increment = (decimal)step,
             FormatString = "0." + new string('#', digits),
-            Width = 170,
+            FontSize = 12,
+            ShowButtonSpinner = false,
+            MinWidth = 48,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
             VerticalAlignment = VerticalAlignment.Center,
         };
 
@@ -422,22 +448,10 @@ public sealed partial class MainWindow
         return box;
     }
 
-    private const double RowLabelWidth = 110;
+    private const double RowLabelWidth = 60;
 
-    private static Control Row(string label, params Control[] controls) => Row(label, RowLabelWidth, controls);
-
-    private static Control Row(string label, double labelWidth, params Control[] controls)
-    {
-        StackPanel row = new() { Orientation = Orientation.Horizontal, Spacing = 8 };
-        row.Children.Add(new TextBlock { Text = label, Width = labelWidth, FontSize = 13, VerticalAlignment = VerticalAlignment.Center });
-
-        foreach (Control control in controls)
-        {
-            row.Children.Add(control);
-        }
-
-        return row;
-    }
+    private static Control Row(string label, Control value)
+        => Columns("46,*", Caption(label, 12), value);
 
     // 고치는 중인 값 — 칸들이 바꾸고, 쓸 때 CharacterValues로.
     private sealed class CharacterEdit(string key, CharacterValues values, bool editable)

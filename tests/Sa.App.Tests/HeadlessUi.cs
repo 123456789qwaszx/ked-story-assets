@@ -67,6 +67,7 @@ public static class TestAppBuilder
 {
     public static AppBuilder BuildAvaloniaApp() => AppBuilder
         .Configure<App>()
+        .WithInterFont()
         .UseSkiaIfRendering()
         .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = !RenderShots.Enabled });
 }

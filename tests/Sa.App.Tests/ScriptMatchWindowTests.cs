@@ -27,16 +27,16 @@ public sealed class ScriptMatchWindowTests
             {
                 // 창은 막히지 않는다 — 폴더만 보는 점검으로 먼저 선다.
                 Assert.Equal(ScriptMatch.MatchingText, window.MatchText);
-                Assert.Equal("걸린 것이 없다", window.CheckSummary);
+                Assert.Equal("오류 0 · 경고 0 · 정보 0", window.CheckSummary);
 
                 scripts.Release();
                 HeadlessUi.Pump(window.Matching);
 
                 Assert.StartsWith("대본과 맞대 봤다", window.MatchText);
-                Assert.Equal("잘못 1 · 살펴볼 것 1", window.CheckSummary);
+                Assert.Equal("오류 1 · 경고 0 · 정보 1", window.CheckSummary);
                 Assert.Contains(window.FindingViews, view => view.Title == "배경 dune_day" && view.Where == $"{Scene} · 줄 mn01_007");
                 Assert.Contains(window.FindingViews, view => view.Title == "소리 audio/spare_theme" && view.Why == "있는데 아무 대본도 부르지 않는다");
-                Assert.Equal(new[] { "인물 1", "그림 2", "소리 2", "점검 2" }, window.TabTitles.ToArray());
+                Assert.Equal(new[] { "인물 1", "그림 2", "소리 2", "점검 1" }, window.TabTitles.ToArray());
 
                 window.SelectTab(3);
                 RenderShots.Save(window, "check-matched");
@@ -103,7 +103,7 @@ public sealed class ScriptMatchWindowTests
                 HeadlessUi.Pump(window.Matching);
 
                 Assert.Equal("대본과 맞대지 못했다 — st가 assets를 모른다 — Story Tools 0.2.4 이상이 있어야 한다(런처에서 새 판을 받는다). 폴더만 보고 아는 것을 점검했다", window.MatchText);
-                Assert.Equal("잘못 1 · 살펴볼 것 0", window.CheckSummary);
+                Assert.Equal("오류 1 · 경고 0 · 정보 0", window.CheckSummary);
                 Assert.Equal("파일 harbor.jpg", Assert.Single(window.FindingViews).Title);
 
                 // 쓰는 이야기는 보이지 않고, 소리는 한 묶음이다.
@@ -144,8 +144,8 @@ public sealed class ScriptMatchWindowTests
                 window.ReloadIfChanged();
                 HeadlessUi.Pump(window.Matching);
 
-                Assert.Contains(window.FindingViews, view => view.Title == "배경 night_lane" && view.Severity == "잘못" && view.Why.Contains("대본이 부르는데 없다"));
-                Assert.Contains(window.FindingViews, view => view.Title == "배경 night_lane_old" && view.Severity == "살펴볼 것" && view.Why == "있는데 아무 대본도 부르지 않는다");
+                Assert.Contains(window.FindingViews, view => view.Title == "배경 night_lane" && view.Severity == "오류" && view.Why.Contains("대본이 부르는데 없다"));
+                Assert.Contains(window.FindingViews, view => view.Title == "배경 night_lane_old" && view.Severity == "정보" && view.Why == "있는데 아무 대본도 부르지 않는다");
 
                 File.Move(renamed, named);
                 window.ReloadIfChanged();

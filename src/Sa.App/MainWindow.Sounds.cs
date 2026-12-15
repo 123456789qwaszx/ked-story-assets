@@ -28,8 +28,7 @@ public sealed partial class MainWindow
         void Take(IReadOnlyList<string> files) => OpenIntake(IntakeTarget.Sounds(library), files);
 
         Control guide = Guide(
-            $"소리를 넣으려면 이 탭에 WAV를 끌어 놓거나 「넣기…」를 누른다 — {AssetProject.AssetsFolder}/{AssetProject.AudioFolder}/로 간다(쓰임은 묻지 않는다 — 대본이 부르는 커맨드가 가른다). " +
-            $"대본에는 {AssetProject.AudioFolder}/<이름>으로 적는다. 같은 이름이면 바꿔 넣을지 고른다. 빼려면 소리를 오른쪽 클릭한다 — 휴지통으로 간다.",
+            "WAV 파일을 끌어 놓거나 가져오기를 선택하세요.",
             PlaceButton("소리", AssetsPath(AssetProject.AudioFolder)));
         guide.Margin = new Thickness(0);
         sections.Children.Add(new StackPanel { Spacing = 6, Children = { guide, PickButton("넣을 WAV", sounds: true, Take) } });
@@ -47,7 +46,7 @@ public sealed partial class MainWindow
             sections.Children.Add(BuildSoundSection(title, sounds, stories, empty ?? string.Empty));
         }
 
-        string noSounds = $"없다 — 여기에 WAV를 끌어 놓거나 「넣기…」로 넣는다. 대본에는 {AssetProject.AudioFolder}/<이름>으로 적는다.";
+        string noSounds = "등록한 소리가 없습니다.";
 
         if (usage is null || library.Sounds.Count == 0)
         {

@@ -541,32 +541,30 @@ public static class AssetIntake
     {
         string destination = item.Destination!;
 
-        if (item.State == IntakeState.Exists && item.Existing is { } old && (File.Exists(old) && outside.Trash(old) is { } why))
-        {
-            return $"옛 파일을 휴지통으로 보내지 못해 넣지 않았다 — {why}";
-        }
-
-        string temporary = destination + TemporarySuffix;
-
+        // 원본이 없어지거나 잠겨 있어도 기존 파일을 잃지 않도록 복사부터 마친다.
+        string temporary = destination + "." + Guid.NewGuid().ToString("N") + TemporarySuffix;
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
-            File.Copy(item.Source, temporary, overwrite: true);
+            File.Copy(item.Source, temporary, overwrite: false);
+            if (item.State == IntakeState.Exists && item.Existing is { } old && File.Exists(old)
+                && outside.Trash(old) is { } why)
+                return $"옛 파일을 휴지통으로 보내지 못해 넣지 않았다 — {why}";
+
             File.Move(temporary, destination, overwrite: false);
             return null;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            try
-            {
-                File.Delete(temporary);
-            }
+            return File.Exists(destination) ? "같은 이름의 파일이 그 사이에 생겼다 — 덮지 않았다" : $"넣지 못했다 — {exception.Message}";
+        }
+        finally
+        {
+            try { File.Delete(temporary); }
             catch (Exception cleanup) when (cleanup is IOException or UnauthorizedAccessException)
             {
                 // 남은 .tmp는 플레이어가 읽지 않는다.
             }
-
-            return File.Exists(destination) ? "같은 이름의 파일이 그 사이에 생겼다 — 덮지 않았다" : $"넣지 못했다 — {exception.Message}";
         }
     }
 

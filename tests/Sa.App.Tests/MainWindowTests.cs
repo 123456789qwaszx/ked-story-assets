@@ -175,8 +175,8 @@ public sealed class MainWindowTests
             {
                 window.SelectTab(3);
 
-                Assert.Equal("잘못 3 · 살펴볼 것 2", window.CheckSummary);
-                Assert.Equal(new[] { "잘못", "잘못", "잘못", "살펴볼 것", "살펴볼 것" }, window.FindingViews.Select(view => view.Severity).ToArray());
+                Assert.Equal("오류 3 · 경고 2 · 정보 0", window.CheckSummary);
+                Assert.Equal(new[] { "오류", "오류", "오류", "경고", "경고" }, window.FindingViews.Select(view => view.Severity).ToArray());
                 Assert.Contains(window.FindingViews, view => view.Title == "소리 wind.wav" && view.Why.Contains("받지 않는 형식이다"));
                 Assert.Contains(window.FindingViews, view => view.Title == "파일 harbor.jpg" && view.Where == "assets/backgrounds/harbor.jpg");
                 Assert.Contains(window.FindingViews, view => view.Title == "이모지 그림 drop");
@@ -208,7 +208,7 @@ public sealed class MainWindowTests
             try
             {
                 Assert.Equal(new[] { "인물 1", "그림 0", "소리 0", "점검" }, window.TabTitles.ToArray());
-                Assert.Equal("걸린 것이 없다", window.CheckSummary);
+                Assert.Equal("오류 0 · 경고 0 · 정보 0", window.CheckSummary);
                 Assert.Empty(window.FindingViews);
             }
             finally

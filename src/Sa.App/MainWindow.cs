@@ -25,8 +25,8 @@ public sealed partial class MainWindow : Window
     private static readonly IBrush CardBrush = new SolidColorBrush(Color.Parse("#14FFFFFF"));
     private static readonly IBrush LineBrush = new SolidColorBrush(Color.Parse("#33888888"));
 
-    private readonly TextBlock _projectName = new() { FontSize = 20, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center };
-    private readonly TextBlock _projectPath = new() { FontSize = 11, Opacity = 0.6, Margin = new Thickness(10, 6, 0, 0), VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
+    private readonly TextBlock _projectName = new() { FontSize = 17, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBlock _projectPath = new() { FontSize = 11, Opacity = 0.6, Margin = new Thickness(10, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
     private readonly TextBlock _status = new() { FontSize = 11, Opacity = 0.8, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
     private readonly Button _open = new() { Content = "프로젝트 열기…" };
     private readonly Button _reload = new() { Content = "새로 고침", Margin = new Thickness(0, 0, 8, 0) };
@@ -71,6 +71,7 @@ public sealed partial class MainWindow : Window
         _scripts = scripts;
         _outside = outside ?? new DesktopOutside(new StScriptQuery());
         Title = "Story Assets";
+        Background = new SolidColorBrush(Color.Parse("#151920"));
         Width = 1180;
         Height = 760;
         MinWidth = 760;
@@ -141,6 +142,7 @@ public sealed partial class MainWindow : Window
             return;
         }
 
+        FlushCharacterEdit();
         _actionStatus = null;
         Load(project);
     }
@@ -175,12 +177,24 @@ public sealed partial class MainWindow : Window
         if (_library?.Project != project)
         {
             _match = null;
+            _histories.Clear();
+            _portraits.Clear();
+            _selectedCharacter = _standBackground = _standBeside = null;
+            _characterQuery = "";
+            _pictures = new();
+            _tabIndex = 0;
         }
 
         _library = AssetLibrary.Read(project);
+        foreach (string key in _histories.Keys.ToList())
+        {
+            var c = _library.Characters.FirstOrDefault(c => c.Key == key);
+            if (c == null || c.File.Text != _histories[key].Expected) _histories.Remove(key);
+        }
         _stamp = AssetLibrary.StampOf(project);
-        StartMatching(project);
+        _matching = true;
         Check();
+        StartMatching(project);
     }
 
     // 점검을 지금의 재료와 맞댄 결과로 다시 짓고 화면을 다시 그린다.
@@ -191,10 +205,6 @@ public sealed partial class MainWindow : Window
             return;
         }
 
-        // 다시 짓기 전에 기다리던 고침을 쓴다 — 뒤에서 맞대기가 끝나 다시 지을 때 넣던 값을 잃지 않게.
-        // (쓰면 폴더를 다시 읽으므로 아래는 쓴 값으로 짓는다.)
-        FlushCharacterEdit();
-
         _findings = AssetChecks.Run(_library, _match);
         Rebuild();
 
@@ -202,7 +212,7 @@ public sealed partial class MainWindow : Window
             _actionStatus is { } action ? action
             : _library.Problems.Count > 0 ? string.Join(" · ", _library.Problems)
             : !_library.HasAssetsFolder ? $"이 프로젝트에는 {AssetProject.AssetsFolder}/ 폴더가 없다 — 재료를 넣으면 여기에 보인다"
-            : $"읽었다 — 인물 {_library.Characters.Count} · 그림 {_library.PictureCount} · 소리 {_library.Sounds.Count} · 점검에 걸린 것 {_findings.Count}");
+            : $"인물 {_library.Characters.Count} · 그림 {_library.PictureCount} · 소리 {_library.Sounds.Count} · 오류 및 경고 {IssueCount} · 정보 {_findings.Count - IssueCount}");
     }
 
     // 뒤에서 st에게 묻는다. 그 사이에 다시 걸면 앞의 답은 버린다(차례 번호).
@@ -232,9 +242,17 @@ public sealed partial class MainWindow : Window
             return;
         }
 
+        FlushCharacterEdit();
+        if (generation != _matchGeneration) return;
         _matching = false;
         _match = match;
-        Check();
+        _findings = AssetChecks.Run(_library, _match);
+        RefreshCheckTab();
+        _refreshReference?.Invoke();
+        _refreshPictures?.Invoke();
+        if (_tabs?.Items[2] is TabItem sound) sound.Content = BuildSoundsTab(_library, AssetUsage.Of(match));
+        if (_actionStatus == null && _status.Text?.StartsWith("인물 ") == true)
+            SetStatus($"인물 {_library.Characters.Count} · 그림 {_library.PictureCount} · 소리 {_library.Sounds.Count} · 오류 및 경고 {IssueCount} · 정보 {_findings.Count - IssueCount}");
     }
 
     // 머리와 몸을 지금의 모습으로 다시 짓는다 — 고른 탭과 고른 인물은 지킨다.
@@ -260,13 +278,14 @@ public sealed partial class MainWindow : Window
 
         _projectName.Text = _library.Name;
         _projectPath.Text = _library.Project;
+        ToolTip.SetTip(_projectPath, _library.Project);
 
         TabControl tabs = new() { Margin = new Thickness(8, 0, 8, 0) };
         tabs.Items.Add(new TabItem { Header = $"인물 {_library.Characters.Count}", Content = BuildCharactersTab(_library) });
         AssetUsage? usage = AssetUsage.Of(_match);
         tabs.Items.Add(new TabItem { Header = $"그림 {_library.PictureCount}", Content = BuildPicturesTab(_library, usage) });
         tabs.Items.Add(new TabItem { Header = $"소리 {_library.Sounds.Count}", Content = BuildSoundsTab(_library, usage) });
-        tabs.Items.Add(new TabItem { Header = _findings.Count > 0 ? $"점검 {_findings.Count}" : "점검", Content = BuildCheckTab(_findings, MatchLine()) });
+        tabs.Items.Add(new TabItem { Header = IssueCount > 0 ? $"점검 {IssueCount}" : "점검", Content = BuildCheckTab(_findings, MatchLine()) });
         tabs.SelectedIndex = Math.Clamp(_tabIndex, 0, tabs.Items.Count - 1);
 
         // 탭 안의 목록에서 고르는 것도 이 이벤트로 올라온다 — 어느 쪽이든 지금 고른 탭을 적어 두면 된다.
@@ -285,7 +304,9 @@ public sealed partial class MainWindow : Window
         header.Children.Add(_open);
         header.Children.Add(_reload);
         header.Children.Add(_explore);
-        header.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Children = { _projectName, _projectPath } });
+        _projectName.MaxWidth = 220;
+        _projectName.TextTrimming = TextTrimming.CharacterEllipsis;
+        header.Children.Add(Columns("Auto,*", _projectName, _projectPath));
 
         Border statusBar = new()
         {
@@ -409,7 +430,11 @@ public sealed partial class MainWindow : Window
         return _match.Describe() + problems;
     }
 
-    private void SetStatus(string text) => _status.Text = text;
+    private void SetStatus(string text)
+    {
+        _status.Text = text;
+        ToolTip.SetTip(_status, text);
+    }
 
     // 흐린 글 한 줄 — 빈 자리의 안내와 덧붙이는 말에 쓴다.
     private static TextBlock Hint(string text) => new() { Text = text, FontSize = 12, Opacity = 0.7, TextWrapping = TextWrapping.Wrap };

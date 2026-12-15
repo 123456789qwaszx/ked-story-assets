@@ -68,7 +68,6 @@ public sealed partial class MainWindow
         }
 
         StackPanel rows = new() { Spacing = 10 };
-        rows.Children.Add(new TextBlock { Text = "옷마다", FontSize = 13, FontWeight = FontWeight.SemiBold, Opacity = 0.85 });
         rows.Children.Add(notice);
 
         foreach (Outfit outfit in character.Outfits)
@@ -104,7 +103,7 @@ public sealed partial class MainWindow
         NumericUpDown y = NumberBox($"{field} 자리 y", edit.OffsetFor(key).Y, -5000, 5000, 1, CharacterFile.PointDigits, value => OutfitEdited(edit, key, y: value));
 
         ScreenFit? fit = CharacterFit.ToScreenHeight(character, key);
-        Button fitButton = new() { Content = "화면 높이에 맞추기", IsEnabled = edit.Editable && fit is not null, FontSize = 12 };
+        Button fitButton = new() { Content = "높이 맞춤", IsEnabled = edit.Editable && fit is not null, FontSize = 12 };
         ToolTip.SetTip(fitButton, fit is null
             ? $"옷 {key}에 셈할 표정 그림이 없다"
             : $"옷 {key}의 그림 높이가 화면 높이({AssetProject.ScreenHeight})에 꼭 차게 — 그 옷의 배율과 자리 y를 채운다({fit.Basis}의 높이 {fit.PictureHeight})");
@@ -125,7 +124,7 @@ public sealed partial class MainWindow
             }
         };
 
-        Button follow = new() { Content = "인물 값 따르기", FontSize = 12 };
+        Button follow = new() { Content = "기본값 사용", FontSize = 12 };
         ToolTip.SetTip(follow, $"옷 {key}의 배율 · 서는 자리를 걷는다 — 인물의 값으로 선다(이모지의 자리는 그대로)");
         follow.Click += (_, _) =>
         {
@@ -136,50 +135,19 @@ public sealed partial class MainWindow
 
         _outfitRows[key] = new OutfitRow(state, scale, x, y, fitButton, follow);
 
-        StackPanel head = new()
+        var head = Columns("40,*", picture, new StackPanel { Children = { Caption($"의상 {key}"), state } });
+        state.TextWrapping = TextWrapping.Wrap;
+        StackPanel body = new() { Spacing = 6, Children =
         {
-            Orientation = Orientation.Horizontal,
-            Spacing = 10,
-            Children =
-            {
-                new TextBlock { Text = field, FontSize = 13, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center },
-                state,
-            },
-        };
-
-        StackPanel buttons = new() { Orientation = Orientation.Horizontal, Spacing = 6, Children = { fitButton, follow } };
-        DockPanel top = new();
-        DockPanel.SetDock(buttons, Dock.Right);
-        top.Children.Add(buttons);
-        top.Children.Add(head);
-
-        StackPanel numbers = new()
-        {
-            Orientation = Orientation.Horizontal,
-            Spacing = 8,
-            Children =
-            {
-                Label("배율", OutfitLabelWidth), scale,
-                Label("자리 x"), x,
-                Label("y"), y,
-            },
-        };
-
-        Control emoji = OutfitEmojiRow(character, edit, key, "이모지", OutfitLabelWidth);
-        StackPanel body = new() { Spacing = 6, Children = { top, numbers, emoji } };
-
-        Grid row = new() { ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 12 };
-        row.Children.Add(picture);
-        Grid.SetColumn(body, 1);
-        row.Children.Add(body);
-
+            head, Tools(fitButton, follow),
+            Columns("*,*,*", Hint("배율"), Hint("위치 X"), Hint("위치 Y")),
+            Columns("*,*,*", scale, x, y),
+            OutfitEmojiRow(character, edit, key, "이모지 기준점", OutfitLabelWidth)
+        }};
         ShowOutfitRow(edit, key);
-        return row;
-
-        static TextBlock Label(string text, double width = double.NaN) => new() { Text = text, Width = width, FontSize = 12, Opacity = 0.8, VerticalAlignment = VerticalAlignment.Center };
+        return Card(body);
     }
 
-    // 사람이 옷의 칸을 고쳤다 — 그 칸을 옷의 값으로 적는다(다른 칸은 그대로 — 따르던 칸은 계속 따른다).
     private void OutfitEdited(CharacterEdit edit, string outfit, double? scale = null, double? x = null, double? y = null)
     {
         if (_syncingOutfits)
