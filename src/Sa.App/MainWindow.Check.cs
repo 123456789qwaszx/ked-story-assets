@@ -38,8 +38,10 @@ public sealed partial class MainWindow
     private static string Level(Finding f) => IsInfo(f) ? "정보" : f.Severity == Severity.Wrong ? "오류" : "경고";
     private int IssueCount => _findings.Count(f => !IsInfo(f));
     private const string ImportAction = "누락 파일 가져오기…";
-    private const string PictureAction = "그림 보기";
-    private const string SoundAction = "소리 보기";
+    private const string PictureAction = "이미지 보기";
+    private const string SoundAction = "오디오 보기";
+    internal const string MissingAction = "누락 정보";
+    private Action<Finding>? _missingImage;
     private const string AddCharacterAction = "새 인물…";
     private bool _showUnused;
 
@@ -57,7 +59,7 @@ public sealed partial class MainWindow
         int info = findings.Count(IsInfo);
         int look = findings.Count - wrong - info;
         CheckSummary = $"오류 {wrong} · 경고 {look} · 정보 {info}";
-        FindingViews = findings.Select(f => new FindingView(Level(f), $"{f.What} {f.Name}", f.Why, f.Where, ActionsOf(f))).ToList();
+        FindingViews = findings.Select(f => new FindingView(Level(f), $"{DisplayKind(f)} {f.Name}", Reason(f), f.Where, ActionsOf(f))).ToList();
         bool partial = _match is not { Matched: true, Problems.Count: 0 } || _library?.Problems.Count > 0;
         string scope = _matching ? "대본 검사 중" : partial ? "일부만 검사함" : "검사 완료";
         TextBlock badge = Caption(scope, 13);
@@ -98,6 +100,7 @@ public sealed partial class MainWindow
 
         Finding finding = _findings[index];
 
+        if (!ActionsOf(finding).Contains(action)) return;
         switch (action)
         {
             case RevealAction when finding.Folder is { } folder:
@@ -121,6 +124,22 @@ public sealed partial class MainWindow
 
             case ImportAction:
                 _ = ImportMissing(finding);
+                break;
+
+            case MissingAction:
+                if (finding.MissingUse is { } use && AssetUsage.KindOf(use.Catalog) == UseKind.Sound)
+                {
+                    SelectTab(2);
+                    ReleaseSound();
+                    SoundKey = null;
+                    HighlightSound();
+                    _soundDetail.Content = MissingDetails(finding);
+                }
+                else
+                {
+                    SelectTab(1);
+                    _missingImage?.Invoke(finding);
+                }
                 break;
 
             case PictureAction:
@@ -184,11 +203,64 @@ public sealed partial class MainWindow
             actions.Add(StoryToolsAction);
         }
 
-        if (finding.What is "배경" or "컷인 판" or "팝업" or "이모지 그림") actions.Add(PictureAction);
-        if (finding.What is "소리" or "효과음" or "배경 음악" or "목소리") actions.Add(SoundAction);
+        if (finding.What is "배경" or "컷인 판" or "팝업" or "이모지 그림" or "효과음" or "배경 음악" or "목소리"
+            && finding.Rule is CheckRule.CalledButMissing or CheckRule.MissingEmojiPicture) actions.Add(MissingAction);
+        else if (finding.Rule is CheckRule.NotCalled or CheckRule.UnusedEmojiPicture)
+        {
+            if (finding.What is "배경" or "컷인 판" or "팝업" or "이모지 그림") actions.Add(PictureAction);
+            if (finding.What == "소리") actions.Add(SoundAction);
+        }
         if (finding is { Rule: CheckRule.CalledButMissing, What: "인물" }) actions.Add(AddCharacterAction);
         if (MissingKey(finding) != null) actions.Add(ImportAction);
         return actions;
+    }
+
+    private static string DisplayKind(Finding f) => f.What switch
+    {
+        "소리" => "오디오", "이모지 그림" => "이모지 이미지", _ => f.What
+    };
+
+    private static string Reason(Finding f) => f.Rule switch
+    {
+        CheckRule.NotCalled => "대본 사용처 없음",
+        CheckRule.CalledButMissing when MissingKey(f) != null && f.What is "배경" or "컷인 판" or "팝업"
+            => "이미지 파일 누락 · 재생 시 이미지가 표시되지 않습니다.",
+        CheckRule.CalledButMissing when MissingKey(f) != null && f.What is "배경 음악" or "효과음" or "목소리"
+            => "오디오 파일 누락 · 해당 구간이 무음으로 재생됩니다.",
+        _ => f.Why
+    };
+
+    private Control MissingDetails(Finding f)
+    {
+        var warning = Caption("파일을 찾을 수 없음", 14);
+        warning.Foreground = LookBrush;
+        var panel = new StackPanel { Spacing = 12, Children = { warning, Caption(f.Name, 17) } };
+        if (MissingKey(f) is { } key)
+        {
+            string path = f.What switch
+            {
+                "배경" => $"backgrounds/{key}.png",
+                "컷인 판" => $"cutin-panels/{key}.png",
+                "팝업" => $"popups/{key}.png",
+                "이모지 그림" => $"emojis/{key}.png",
+                _ => $"audio/{key}.wav"
+            };
+            panel.Children.Add(Caption("필요한 파일"));
+            panel.Children.Add(new SelectableTextBlock { Text = $"assets/{path}", TextWrapping = TextWrapping.Wrap });
+            var import = ActionButton(ImportAction, async () => await ImportMissing(f));
+            import.Background = Active;
+            panel.Children.Add(import);
+        }
+        if (f.MissingUse is { } use)
+        {
+            panel.Children.Add(Caption($"{use.Story ?? AssetUsage.NoStory}  ·  {use.Command}"));
+            panel.Children.Add(Hint(f.Where));
+        }
+        panel.Children.Add(Hint(Reason(f)));
+        if (f.Story is { } story) panel.Children.Add(ActionButton(StoryToolsAction, () => OpenStory(story, f.Line)));
+        if (f.Folder is { } spot) panel.Children.Add(ActionButton("탐색기에서 보기", () => Reveal(spot)));
+        panel.Children.Add(ActionButton("점검으로 돌아가기", () => SelectTab(3)));
+        return panel;
     }
 
     private static string? MissingKey(Finding finding)
@@ -256,9 +328,9 @@ public sealed partial class MainWindow
             Spacing = 2,
             Children =
             {
-                new TextBlock { Text = $"{finding.What} {finding.Name}", FontSize = 13, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap },
-                new TextBlock { Text = finding.Why, FontSize = 12, Opacity = 0.85, TextWrapping = TextWrapping.Wrap },
-                new TextBlock { Text = finding.Where, FontSize = 11, Opacity = 0.55, TextWrapping = TextWrapping.Wrap },
+                new TextBlock { Text = $"{DisplayKind(finding)} {finding.Name}", FontSize = 13, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap },
+                new TextBlock { Text = Reason(finding), FontSize = 12, Opacity = 0.85, TextWrapping = TextWrapping.Wrap },
+                new TextBlock { Text = finding.Where, FontSize = 11, Opacity = 0.74, TextWrapping = TextWrapping.Wrap },
             },
         };
 
@@ -268,7 +340,9 @@ public sealed partial class MainWindow
 
             foreach (string action in actions)
             {
-                Button button = new() { Content = action, Margin = new Thickness(0,0,6,2), FontSize = 12, Padding = new Thickness(8, 2) };
+                Button button = ActionButton(action);
+                button.Margin = new Thickness(0, 0, 6, 3);
+                if (action == ImportAction) button.Background = Active;
                 button.Click += (_, _) => Act(index, action);
                 buttons.Children.Add(button);
             }

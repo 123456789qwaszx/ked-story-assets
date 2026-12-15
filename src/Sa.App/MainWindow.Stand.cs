@@ -31,6 +31,7 @@ public sealed partial class MainWindow
     private string? _standBackground;
     private string? _standBeside;
 
+    private bool _changingOutfit;
     private ComboBox? _standOutfit;
     private ComboBox? _standExpression;
     private ComboBox? _standBackgroundBox;
@@ -92,13 +93,19 @@ public sealed partial class MainWindow
         List<string> besides = [Alone, .. library.Characters.Select(other => other.Key).Where(key => key != character.Key)];
         ComboBox besideBox = new() { Width = 181, ItemsSource = besides };
 
-        // 옷을 바꾸면 그 옷의 표정으로 — 첫 표정부터.
+        // 다른 의상에 같은 번호가 있으면 고른 표정을 유지한다.
         void ShowExpressions()
         {
             Outfit? outfit = character.Outfits.FirstOrDefault(o => o.Key == outfitBox.SelectedItem as string);
             List<string> codes = outfit?.Expressions.Select(expression => expression.Code).ToList() ?? [];
-            expressionBox.ItemsSource = codes;
-            expressionBox.SelectedItem = codes.FirstOrDefault();
+            string? previous = expressionBox.SelectedItem as string;
+            _changingOutfit = true;
+            try
+            {
+                expressionBox.ItemsSource = codes;
+                expressionBox.SelectedItem = previous != null && codes.Contains(previous) ? previous : codes.FirstOrDefault();
+            }
+            finally { _changingOutfit = false; }
         }
 
         outfitBox.SelectionChanged += (_, _) => ShowExpressions();
@@ -127,7 +134,7 @@ public sealed partial class MainWindow
         var live = new CheckBox { Content = "실시간 연결", IsChecked = _live, IsEnabled = button.IsEnabled };
         _liveBox = live;
         live.IsCheckedChanged += (_, _) => SetLive(live.IsChecked == true);
-        backgroundBox.SelectionChanged += (_, _) => QueueStand();
+        backgroundBox.SelectionChanged += (_, _) => { QueueStand(); _updatePlacement?.Invoke(); };
         besideBox.SelectionChanged += (_, _) => QueueStand();
         button.IsEnabled &= !_live;
 

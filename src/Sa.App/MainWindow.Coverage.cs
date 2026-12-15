@@ -13,14 +13,14 @@ public sealed partial class MainWindow
     {
         var codes = character.Outfits.SelectMany(o => o.Expressions).Select(e => e.Code)
             .Distinct().Order(StringComparer.Ordinal).ToList();
-        var available = character.Outfits.SelectMany(o => o.Expressions.Select(e => (o.Key, e.Code))).ToHashSet();
+        var available = character.Outfits.SelectMany(o => o.Expressions.Select(e => (o.Key, Face: e))).ToDictionary(p => (p.Key, p.Face.Code), p => p.Face);
         int gaps = codes.Count * character.Outfits.Count - available.Count;
         var expander = new Expander
         {
             Header = $"의상별 표정   ·   빈칸 {gaps}", HorizontalAlignment = HorizontalAlignment.Stretch,
             HorizontalContentAlignment = HorizontalAlignment.Stretch, Padding = new Thickness(0)
         };
-        expander.Expanded += (_, _) =>
+        expander.Expanding += (_, _) =>
         {
             if (expander.Content != null) return;
             var table = new Grid { ColumnSpacing = 4, RowSpacing = 3 };
@@ -46,10 +46,16 @@ public sealed partial class MainWindow
                 for (int i = 0; i < codes.Count; i++)
                 {
                     string code = codes[i];
-                    bool exists = available.Contains((outfit, code));
+                    bool exists = available.TryGetValue((outfit, code), out var face);
                     var cell = ActionButton(exists ? "보기" : "—", () => ChooseStand(outfit, code));
                     cell.IsEnabled = exists;
                     cell.Background = exists ? Active : CardBrush;
+                    if (face != null)
+                    {
+                        cell.Content = FaceImage(face, 44, 44, true);
+                        cell.Padding = new Thickness(3);
+                    }
+                    ToolTip.SetTip(cell, $"의상 {outfit} · 표정 {code}");
                     cell.Tag = (outfit, code);
                     Cell(j + 1, i + 1, cell);
                 }

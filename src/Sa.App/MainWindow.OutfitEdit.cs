@@ -21,6 +21,7 @@ public sealed partial class MainWindow
 
     private readonly Dictionary<string, OutfitRow> _outfitRows = new(StringComparer.Ordinal);
     private bool _syncingOutfits;
+    private readonly Dictionary<string, Control> _outfitPanels = [];
 
     /// <summary>옷 줄의 형편 글(「인물의 값을 따른다」 …) — 시험이 본다. 그 옷의 줄이 없으면 <c>null</c>.</summary>
     internal string? OutfitStateText(string outfit) => _outfitRows.TryGetValue(outfit, out OutfitRow? row) ? row.State.Text : null;
@@ -49,6 +50,7 @@ public sealed partial class MainWindow
     private Control? BuildOutfitRows(Character character, CharacterEdit edit)
     {
         _outfitRows.Clear();
+        _outfitPanels.Clear();
         OutfitNoticeText = null;
 
         if (character.Outfits.Count < 2 && edit.OutfitAnchors.Count == 0 && !character.Outfits.Any(outfit => edit.OutfitEmoji.ContainsKey(outfit.Key)))
@@ -68,11 +70,13 @@ public sealed partial class MainWindow
         }
 
         StackPanel rows = new() { Spacing = 10 };
-        rows.Children.Add(notice);
+        if (severity != null) rows.Children.Add(notice);
 
         foreach (Outfit outfit in character.Outfits)
         {
-            rows.Children.Add(BuildOutfitRow(character, outfit, edit));
+            Control row = BuildOutfitRow(character, outfit, edit);
+            _outfitPanels[outfit.Key] = row;
+            rows.Children.Add(row);
         }
 
         return new Border
@@ -93,8 +97,8 @@ public sealed partial class MainWindow
             ? Thumbnails.Create(outfit.Expressions[0].File, 40, 56)
             : new Border { Width = 40, Height = 56 };
         ToolTip.SetTip(picture, outfit.Expressions.Count > 0
-            ? $"옷 {key}의 {outfit.Expressions[0].Code} — {outfit.Expressions[0].Width}×{outfit.Expressions[0].Height}"
-            : $"옷 {key}에 표정 그림이 없다");
+            ? $"의상 {key} · {outfit.Expressions[0].Code} — {outfit.Expressions[0].Width}×{outfit.Expressions[0].Height}"
+            : $"의상 {key}에 표정이 없습니다.");
 
         TextBlock state = new() { FontSize = 12, Opacity = 0.7, VerticalAlignment = VerticalAlignment.Center };
 
@@ -105,8 +109,8 @@ public sealed partial class MainWindow
         ScreenFit? fit = CharacterFit.ToScreenHeight(character, key);
         Button fitButton = new() { Content = "높이 맞춤", IsEnabled = edit.Editable && fit is not null, FontSize = 12 };
         ToolTip.SetTip(fitButton, fit is null
-            ? $"옷 {key}에 셈할 표정 그림이 없다"
-            : $"옷 {key}의 그림 높이가 화면 높이({AssetProject.ScreenHeight})에 꼭 차게 — 그 옷의 배율과 자리 y를 채운다({fit.Basis}의 높이 {fit.PictureHeight})");
+            ? $"의상 {key}에 표정 PNG를 먼저 가져오세요."
+            : $"의상 {key}의 배율과 위치 Y를 화면 높이에 맞춥니다.");
         fitButton.Click += (_, _) =>
         {
             if (CharacterFit.ToScreenHeight(character, key) is not { } answer)
@@ -125,7 +129,7 @@ public sealed partial class MainWindow
         };
 
         Button follow = new() { Content = "기본값 사용", FontSize = 12 };
-        ToolTip.SetTip(follow, $"옷 {key}의 배율 · 서는 자리를 걷는다 — 인물의 값으로 선다(이모지의 자리는 그대로)");
+        ToolTip.SetTip(follow, $"의상 {key}에 인물 기본 배율과 위치를 적용합니다. 이모지 기준점은 유지됩니다.");
         follow.Click += (_, _) =>
         {
             edit.SetAnchor(key, null);
@@ -206,7 +210,13 @@ public sealed partial class MainWindow
 
         row.ScaleBox.Opacity = anchor?.Scale is null ? Following : 1;
         row.XBox.Opacity = row.YBox.Opacity = anchor?.Offset is null ? Following : 1;
-        row.State.Text = CharacterSheet.OutfitState(edit.ToValues(), outfit);
+        row.State.Text = (anchor?.Scale == null, anchor?.Offset == null) switch
+        {
+            (true, true) => "기본값 사용 중 · 수정하면 이 의상에만 적용",
+            (false, true) => "배율 개별 설정 · 위치 기본값",
+            (true, false) => "배율 기본값 · 위치 개별 설정",
+            _ => "배율과 위치 개별 설정"
+        };
         row.Follow.IsEnabled = edit.Editable && anchor is { IsEmpty: false };
 
         static void Set(NumericUpDown box, double value)

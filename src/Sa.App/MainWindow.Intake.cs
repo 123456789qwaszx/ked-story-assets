@@ -94,7 +94,7 @@ public sealed partial class MainWindow
         }
     }
 
-    /// <summary>새 옷의 이름을 고친다 — 시험이 쓴다.</summary>
+    /// <summary>새 의상 이름을 고친다 — 시험이 쓴다.</summary>
     internal void SetIntakeOutfit(string outfit)
     {
         if (_intake is not null && _intakeCharacter is not null)
@@ -125,6 +125,10 @@ public sealed partial class MainWindow
         {
             _pictures.Query = "";
             _pictures.Category = plan.Target.Label;
+            _pictures.Filter = 0;
+            var root = IntakeTarget.Pictures(_library!, plan.Target.Kind).Folder;
+            var dir = Path.GetRelativePath(root, Path.GetDirectoryName(destination)!);
+            _pictures.Folder = dir == "." ? "" : dir.Replace(Path.DirectorySeparatorChar, '/');
             _pictures.Selected.Clear();
             _pictures.File = destination;
         }
@@ -132,7 +136,7 @@ public sealed partial class MainWindow
         Reload(result.Describe(plan.Target.Label));
     }
 
-    /// <summary>덮인 한 장을 닫는다(「그만두기」) — 시험이 쓴다.</summary>
+    /// <summary>덮인 한 장을 닫는다(「취소」) — 시험이 쓴다.</summary>
     internal void CloseSheet()
     {
         _intake = null;
@@ -205,8 +209,8 @@ public sealed partial class MainWindow
         _selectedCharacter = plan.Name;
         _tabIndex = 0;
         string where = AssetProject.Relative(_library.Project, Path.Combine(plan.Folder, AssetProject.CharacterFileName));
-        string made = file?.Outcome == CharacterWriteOutcome.Written ? $"인물 파일을 화면 높이에 맞춰 썼다({where})" : file?.Describe(where) ?? string.Empty;
-        Reload($"인물을 만들었다 — {plan.Name} · {pictures!.Describe("표정")} · {made}");
+        string made = file?.Outcome == CharacterWriteOutcome.Written ? $"높이 맞춤 완료 ({where})" : file?.Describe(where) ?? string.Empty;
+        Reload($"인물 생성 · {plan.Name} · {pictures!.Describe("표정")} · {made}");
     }
 
     /// <summary>그 (자리, 이름)을 빼려 한다 — 오른쪽 클릭 메뉴의 「휴지통으로 보내기…」와 같다. 시험이 쓴다.</summary>
@@ -290,9 +294,10 @@ public sealed partial class MainWindow
     // 「넣기…」 — 파일 고르기 창. 고른 것은 끌어 놓은 것과 같다.
     private Button PickButton(string title, bool sounds, Action<IReadOnlyList<string>> take)
     {
-        Button button = new() { Content = "가져오기…", FontSize = 11, Padding = new Thickness(8, 2), VerticalAlignment = VerticalAlignment.Center };
+        Button button = ActionButton("가져오기…");
+        button.Background = Active;
         button.Click += async (_, _) => take(await PickFilesAsync(title, sounds));
-        ToolTip.SetTip(button, $"{(sounds ? "WAV" : "PNG")}를 골라 넣는다 — 끌어 놓아도 된다. 넣기 전에 갈 자리와 이름을 한 번 보인다");
+        ToolTip.SetTip(button, $"{(sounds ? "WAV" : "PNG")} 파일을 선택하거나 끌어 놓으세요. 저장 위치와 이름을 먼저 확인합니다.");
         return button;
     }
 
@@ -324,9 +329,9 @@ public sealed partial class MainWindow
     private Button RemoveButton(string text, string zone, string key, RemovalTarget target)
     {
         _removables[(zone, key)] = target;
-        Button button = new() { Content = text, FontSize = 11, Padding = new Thickness(8, 2), VerticalAlignment = VerticalAlignment.Center };
+        Button button = ActionButton(text);
         button.Click += (_, _) => StartRemoval(target);
-        ToolTip.SetTip(button, "휴지통으로 보낸다 — 대본이 부르면 어디서 몇 곳인지 먼저 보인다");
+        ToolTip.SetTip(button, "대본 사용처를 확인한 뒤 휴지통으로 이동합니다.");
         return button;
     }
 
@@ -359,7 +364,7 @@ public sealed partial class MainWindow
 
         StackPanel body = new() { Spacing = 8 };
         body.Children.Add(SheetTitle(plan.Title));
-        body.Children.Add(Hint("원본은 그대로 두고 복사한다. 같은 이름이 있으면 고른다(대소문자만 달라도 같은 이름이다) — 바꿔 넣으면 옛 파일은 휴지통으로 먼저 간다."));
+        body.Children.Add(Hint("원본은 유지됩니다. 이름 중복 시 교체를 선택하면 기존 파일은 휴지통으로 이동합니다."));
 
         if (plan.Notice is { } notice)
         {
@@ -374,7 +379,7 @@ public sealed partial class MainWindow
             {
                 Orientation = Orientation.Horizontal,
                 Spacing = 8,
-                Children = { new TextBlock { Text = "새 옷의 이름", FontSize = 12, VerticalAlignment = VerticalAlignment.Center }, outfit, Hint("폴더 이름 — 소문자로 만든다") },
+                Children = { new TextBlock { Text = "새 의상 이름", FontSize = 12, VerticalAlignment = VerticalAlignment.Center }, outfit, Hint("폴더 이름은 소문자로 저장됩니다.") },
             });
         }
 
@@ -382,12 +387,12 @@ public sealed partial class MainWindow
 
         if (plan.PlaceCount == 0)
         {
-            body.Children.Add(new TextBlock { Text = "넣을 것이 없다 — 막힌 까닭을 보고 이름을 고치거나 바꿔 넣기를 고른다", FontSize = 12, Foreground = LookBrush });
+            body.Children.Add(new TextBlock { Text = "가져올 파일이 없습니다. 이름을 수정하거나 중복 파일의 교체 여부를 선택하세요.", FontSize = 12, Foreground = LookBrush });
         }
 
-        Button cancel = new() { Content = "그만두기" };
+        Button cancel = new() { Content = "취소" };
         cancel.Click += (_, _) => CloseSheet();
-        Button place = new() { Content = $"넣기 ({plan.PlaceCount})", IsEnabled = plan.PlaceCount > 0, Classes = { "accent" } };
+        Button place = new() { Content = $"가져오기 ({plan.PlaceCount})", IsEnabled = plan.PlaceCount > 0, Classes = { "accent" } };
         place.Click += (_, _) => ConfirmIntake();
         body.Children.Add(Footer(cancel, place));
 
@@ -430,7 +435,7 @@ public sealed partial class MainWindow
             switch (item.State)
             {
                 case IntakeState.Add:
-                    state.Children.Add(new TextBlock { Text = "넣는다", FontSize = 12, Foreground = OkBrush });
+                    state.Children.Add(new TextBlock { Text = "추가", FontSize = 12, Foreground = OkBrush });
                     break;
 
                 case IntakeState.Exists:
@@ -438,7 +443,7 @@ public sealed partial class MainWindow
 
                     if (editable)
                     {
-                        ComboBox choice = new() { ItemsSource = new[] { "건너뛰기", "바꿔 넣기" }, SelectedIndex = item.Replace ? 1 : 0, FontSize = 11 };
+                        ComboBox choice = new() { ItemsSource = new[] { "건너뛰기", "교체" }, SelectedIndex = item.Replace ? 1 : 0, FontSize = 11 };
                         choice.SelectionChanged += (_, _) => SetIntakeReplace(index, choice.SelectedIndex == 1);
                         state.Children.Add(choice);
                     }
@@ -446,7 +451,7 @@ public sealed partial class MainWindow
                     break;
 
                 default:
-                    state.Children.Add(new TextBlock { Text = $"막힘 — {item.Why}", FontSize = 12, Foreground = WrongBrush, TextWrapping = TextWrapping.Wrap });
+                    state.Children.Add(new TextBlock { Text = $"가져오기 불가 · {item.Why}", FontSize = 12, Foreground = WrongBrush, TextWrapping = TextWrapping.Wrap });
                     break;
             }
 
@@ -493,26 +498,26 @@ public sealed partial class MainWindow
         TextBox outfit = new() { Text = draft.Outfit, Width = 80, FontSize = 13 };
         Commit(outfit, text => SetNewCharacter(_newCharacter?.Name ?? string.Empty, text));
 
-        body.Children.Add(Field("이름", name, "폴더 이름 — 소문자로 만든다. 대본은 이 이름으로 부른다"));
-        body.Children.Add(Field("첫 옷", outfit, "옷 폴더의 이름(a)"));
+        body.Children.Add(Field("이름", name, "대본에서 사용할 이름입니다. 폴더는 소문자로 생성됩니다."));
+        body.Children.Add(Field("첫 의상", outfit, "의상 폴더 이름 (기본 a)"));
 
-        Button pick = PickButton("표정 그림", sounds: false, AddNewCharacterFiles);
+        Button pick = PickButton("표정 이미지", sounds: false, AddNewCharacterFiles);
         pick.Content = "고르기…";
-        body.Children.Add(Field("표정 그림", pick, draft.Sources.Count == 0 ? "PNG를 이 창에 끌어 놓아도 된다" : $"{draft.Sources.Count}개 — 이 창에 더 끌어 놓아도 된다"));
+        body.Children.Add(Field("표정 이미지", pick, draft.Sources.Count == 0 ? "PNG를 이 창에 끌어 놓으세요." : $"{draft.Sources.Count}개 선택 · PNG 추가 가능"));
 
         if (draft.Sources.Count > 0)
         {
             body.Children.Add(IntakeRows(plan.Pictures, editable: false));
         }
 
-        body.Children.Add(Hint("인물 파일은 첫 표정의 높이로 「화면 높이에 맞추기」를 한 값으로 만든다. 이모지의 자리는 적지 않는다(플레이어의 기본)."));
+        body.Children.Add(Hint("첫 표정을 화면 높이에 맞추고 이모지는 Player 기본 위치를 사용합니다."));
 
         if (problem is not null)
         {
             body.Children.Add(new TextBlock { Text = problem, FontSize = 12, Foreground = LookBrush, TextWrapping = TextWrapping.Wrap });
         }
 
-        Button cancel = new() { Content = "그만두기" };
+        Button cancel = new() { Content = "취소" };
         cancel.Click += (_, _) => CloseSheet();
         Button create = new() { Content = "만들기", IsEnabled = plan.CanCreate, Classes = { "accent" } };
         create.Click += (_, _) => ConfirmNewCharacter();
@@ -570,7 +575,7 @@ public sealed partial class MainWindow
 
         bool asking = _removalMatch is null;
         IReadOnlyList<ScriptUse> uses = asking ? [] : AssetRemoval.UsesOf(target, _removalMatch!);
-        string line = asking ? "대본에게 묻는 중…" : AssetRemoval.Describe(uses, _removalMatch!);
+        string line = asking ? "대본 검사 중…" : AssetRemoval.Describe(uses, _removalMatch!);
         string confirm = uses.Count > 0 ? "그래도 휴지통으로" : "휴지통으로";
         string place = AssetProject.Relative(_library.Project, target.Path);
         RemovalSheet = new RemovalSheetView($"휴지통으로 — {target.Title}", place, line, [.. uses.Select(AssetRemoval.Where)], confirm, asking);
@@ -597,14 +602,14 @@ public sealed partial class MainWindow
             }
 
             body.Children.Add(new ScrollViewer { MaxHeight = 220, Content = list });
-            body.Children.Add(Hint("빼면 점검 탭에 \"대본이 부르는데 없다\"로 남는다. 휴지통에서 되살릴 수 있다."));
+            body.Children.Add(Hint("삭제하면 해당 대본에 누락 오류가 표시됩니다. 파일은 휴지통에서 복원할 수 있습니다."));
         }
         else if (!asking)
         {
-            body.Children.Add(Hint("지우지 않는다 — 휴지통으로 보낸다. 휴지통에서 되살릴 수 있다."));
+            body.Children.Add(Hint("삭제한 파일은 휴지통에서 복원할 수 있습니다."));
         }
 
-        Button cancel = new() { Content = "그만두기" };
+        Button cancel = new() { Content = "취소" };
         cancel.Click += (_, _) => CloseSheet();
         Button trash = new() { Content = confirm, IsEnabled = !asking };
 

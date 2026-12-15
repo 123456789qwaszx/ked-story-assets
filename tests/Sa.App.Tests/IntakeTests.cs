@@ -60,7 +60,7 @@ public sealed class IntakeTests
                 window.DropFiles("그림 배경", [good, jpg, same]);
 
                 IntakeSheetView sheet = window.IntakeSheet!;
-                Assert.Equal("배경으로 넣기 — 3개 중 1개", sheet.Title);
+                Assert.Equal("배경 가져오기 · 3개 중 1개", sheet.Title);
                 Assert.Equal(
                     [("Field", IntakeState.Exists), ("market_night", IntakeState.Add), ("old_well", IntakeState.Blocked)],
                     sheet.Rows.Select(r => (r.Name, r.State)));
@@ -75,7 +75,7 @@ public sealed class IntakeTests
 
                 Assert.Null(window.IntakeSheet);
                 Assert.Equal(["bazaar/night", "field", "town/gate"], window.PictureSections[0].Keys);
-                Assert.Equal("배경 1개를 넣었다 · 1개를 건너뛰었다 · 1개는 막혔다(old_well.jpg — PNG가 아니다 — 플레이어는 PNG만 읽는다)", window.StatusText);
+                Assert.Equal("배경 1개 가져옴 · 1개 건너뜀 · 1개 실패 (old_well.jpg — PNG가 아니다 — 플레이어는 PNG만 읽는다)", window.StatusText);
                 Assert.True(File.Exists(good));
             }
             finally
@@ -130,7 +130,7 @@ public sealed class IntakeTests
             {
                 window.SelectTab(2);
                 window.DropFiles("소리", [Source(bench.Work, "door.wav", FakeWav.Make()), Source(bench.Work, "theme.mp3", [1])]);
-                Assert.Equal("소리로 넣기 — 2개 중 1개", window.IntakeSheet!.Title);
+                Assert.Equal("오디오 가져오기 · 2개 중 1개", window.IntakeSheet!.Title);
 
                 window.ConfirmIntake();
                 Assert.Equal(["audio/door", "audio/step"], window.SoundSections[0].Keys);
@@ -156,7 +156,7 @@ public sealed class IntakeTests
             {
                 Assert.Contains("옷 a", window.DropZones);
                 window.DropFiles("옷 a", [Source(bench.Work, "smile.png", FakePng.Make(166, 184))]);
-                Assert.Equal("mina의 옷 a로 넣기 — 1개 중 1개", window.IntakeSheet!.Title);
+                Assert.Equal("mina의 의상 a 가져오기 · 1개 중 1개", window.IntakeSheet!.Title);
                 Assert.Equal("03", window.IntakeSheet.Rows[0].Name);
                 window.ConfirmIntake();
                 Assert.Equal(["01", "02", "03"], window.CharacterDetail!.Outfits[0].Codes);
@@ -165,7 +165,7 @@ public sealed class IntakeTests
                 window.DropFiles("새 옷", [Source(bench.Work, "1.png", FakePng.Make(166, 184))]);
                 Assert.Equal("b", window.IntakeSheet!.OutfitName);
                 window.SetIntakeOutfit("Winter");
-                Assert.Equal("mina의 옷 winter로 넣기 — 1개 중 1개", window.IntakeSheet!.Title);
+                Assert.Equal("mina의 의상 winter 가져오기 · 1개 중 1개", window.IntakeSheet!.Title);
                 RenderShots.Save(window, "intake-new-outfit");
                 window.ConfirmIntake();
 
@@ -218,7 +218,7 @@ public sealed class IntakeTests
                 Assert.Null(window.NewCharacterSheet);
                 Assert.Equal(["kasha", "mina"], window.CharacterKeys);
                 Assert.Equal("kasha", window.CharacterDetail!.Key);
-                Assert.StartsWith("인물을 만들었다 — kasha · 표정 2개를 넣었다 · 인물 파일을 화면 높이에 맞춰 썼다", window.StatusText);
+                Assert.StartsWith("인물 생성 · kasha · 표정 2개 가져옴 · 높이 맞춤 완료", window.StatusText);
                 Assert.Equal(0.585366, AssetLibrary.Read(project).Characters[0].File.Values.Scale);
             }
             finally

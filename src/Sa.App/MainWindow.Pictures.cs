@@ -14,16 +14,6 @@ internal sealed record PictureSectionView(string Title, IReadOnlyList<string> Ke
 
 public sealed partial class MainWindow
 {
-    private sealed class BrowserState
-    {
-        public string Category = "전체";
-        public string Query = "";
-        public string? File;
-        public int Sort;
-        public int View = 1;
-        public readonly HashSet<string> Selected = [];
-    }
-
     private sealed record PictureItem(string Category, Picture Picture, IntakeKind Intake, long Bytes);
     private BrowserState _pictures = new();
     private Action? _refreshPictures;
@@ -43,7 +33,21 @@ public sealed partial class MainWindow
         ];
         var entries = new List<PictureItem>();
         var navigation = new StackPanel { Spacing = 7 };
-        var categories = new Dictionary<string, Button>();
+        var categories = new Dictionary<(string Category, string Folder), Button>();
+        var branches = new Dictionary<(string Category, string Folder), (StackPanel Children, Button Toggle)>();
+        var prev = ActionButton("←");
+        var next = ActionButton("→");
+        var up = ActionButton("↑");
+        ToolTip.SetTip(prev, "뒤로 (Alt + ←)");
+        ToolTip.SetTip(next, "앞으로 (Alt + →)");
+        ToolTip.SetTip(up, "상위 폴더");
+        var crumbs = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
+        var path = new ScrollViewer { Content = crumbs,
+            HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
+            VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled };
+        var filter = new ComboBox { ItemsSource = new[] { "모두", "즐겨찾기", "최근 선택", "사용 중", "미사용" },
+            SelectedIndex = state.Filter, FontSize = 12, Name = "PictureFilter" };
+        bool restoring = false;
         var places = new Dictionary<string, Control>();
         var visible = new Dictionary<Button, PictureItem>();
         var inspector = new ContentControl();
@@ -62,6 +66,7 @@ public sealed partial class MainWindow
         List<PictureItem> filtered = [];
         int columns = 0;
         bool expanded = false;
+        Finding? missing = null;
         var back = new Button { Content = "← 목록" };
         var zoomPane = Below(Tools(back, Caption("원본 보기")), preview);
         back.Click += (_, _) => Expand(false);
@@ -71,7 +76,7 @@ public sealed partial class MainWindow
             var button = ActionButton($"{label}   {total}", () => Navigate(label, null));
             button.HorizontalAlignment = HorizontalAlignment.Stretch;
             button.HorizontalContentAlignment = HorizontalAlignment.Left;
-            categories[label] = button;
+            categories[(label, "")] = button;
             if (take == null) navigation.Children.Add(button);
             else
             {
@@ -87,13 +92,45 @@ public sealed partial class MainWindow
             places[kind.Label] = Tools(PlaceButton(zone, AssetsPath(kind.Folder)),
                 PickButton($"{kind.Label} 가져오기", false, files => OpenIntake(IntakeTarget.Pictures(library, kind.Intake), files)));
             Category(kind.Label, kind.Pictures.Count, files => OpenIntake(IntakeTarget.Pictures(library, kind.Intake), files));
+            var folders = PictureFolders(AssetsPath(kind.Folder)).ToLookup(FolderOf);
+            AddFolders("", navigation);
+            void AddFolders(string parent, StackPanel container)
+            {
+                foreach (var folder in folders[parent])
+                {
+                    var button = ActionButton(Path.GetFileName(folder), () => Go(new(kind.Label, folder, "", 0, null)));
+                    button.HorizontalAlignment = HorizontalAlignment.Stretch;
+                    button.HorizontalContentAlignment = HorizontalAlignment.Left;
+                    ToolTip.SetTip(button, folder);
+                    categories[(kind.Label, folder)] = button;
+                    var zoneFolder = DropZone($"그림 {kind.Label}/{folder}", button, files =>
+                        OpenIntake(InFolder(IntakeTarget.Pictures(library, kind.Intake), folder), files));
+                    zoneFolder.Padding = new Thickness(0);
+                    var child = new StackPanel { Spacing = 4, Margin = new Thickness(12, 0, 0, 0) };
+                    container.Children.Add(child);
+                    if (!folders.Contains(folder)) { child.Children.Add(zoneFolder); continue; }
+                    var nested = new StackPanel { Spacing = 4, IsVisible = false };
+                    var toggle = ActionButton("▸");
+                    toggle.Padding = new Thickness(5, 4);
+                    ToolTip.SetTip(toggle, "하위 폴더 펼치기 / 접기");
+                    toggle.Click += (_, _) =>
+                    {
+                        nested.IsVisible = !nested.IsVisible;
+                        toggle.Content = nested.IsVisible ? "▾" : "▸";
+                    };
+                    branches[(kind.Label, folder)] = (nested, toggle);
+                    child.Children.Add(Columns("Auto,*", toggle, zoneFolder));
+                    child.Children.Add(nested);
+                    AddFolders(folder, nested);
+                }
+            }
             foreach (var picture in kind.Pictures)
             {
                 entries.Add(new(kind.Label, picture, kind.Intake, SizeOf(picture.File)));
                 _removables[(zone, picture.Key)] = AssetRemoval.ForPicture(library, kind.Label, kind.Kind, picture);
             }
         }
-        navigation.Children.Add(Hint("분류에 PNG를 끌어 놓아 추가"));
+        navigation.Children.Add(Hint("폴더에 PNG를 끌어 놓으세요."));
         int TileWidth() => state.View switch { 0 => 106, 1 => 152, _ => 200 };
 
         void UpdateHighlights()
@@ -103,13 +140,25 @@ public sealed partial class MainWindow
             count.Text = $"{filtered.Count}개  ·  {state.Selected.Count}개 선택";
         }
 
+        string Favorite(PictureItem item) => $"image/{item.Intake}/{item.Picture.Key}";
+        bool Used(PictureItem item)
+        {
+            var target = _removables[($"그림 {item.Category}", item.Picture.Key)];
+            return target.Use is { } kind ? usage!.UsesOf(kind, target.Key).Count > 0
+                : target.EmojiNames!.Any(name => usage!.UsesOf(UseKind.Emoji, name).Count > 0);
+        }
         void ShowDetails()
         {
             UpdateHighlights();
+            if (missing != null)
+            {
+                inspector.Content = Hint("누락된 이미지입니다. 가져올 파일과 대본 위치를 확인하세요.");
+                return;
+            }
             var entry = filtered.FirstOrDefault(i => i.Picture.File == state.File);
             if (entry == null)
             {
-                inspector.Content = Hint("그림을 선택하세요.");
+                inspector.Content = Hint("이미지를 선택하세요.");
                 expanded = false;
                 large.Content = null;
                 browser.IsVisible = true;
@@ -121,7 +170,12 @@ public sealed partial class MainWindow
             var info = new StackPanel { Spacing = 10, Margin = new Thickness(0,0,10,0) };
             var title = Caption(p.Key, 15);
             ToolTip.SetTip(title, p.Key);
-            info.Children.Add(title);
+            var favorite = ActionButton(_favorites.Contains(Favorite(entry)) ? "★ 해제" : "☆ 즐겨찾기", () =>
+            {
+                ToggleFavorite(Favorite(entry));
+                Filter();
+            });
+            info.Children.Add(Columns("*,Auto", title, favorite));
             var thumb = ActionButton("", () => Expand(true));
             thumb.HorizontalAlignment = HorizontalAlignment.Stretch;
             thumb.Content = Thumbnails.Create(p.File, 235, 135, 560);
@@ -147,7 +201,7 @@ public sealed partial class MainWindow
             info.Children.Add(Tools(ActionButton(expanded ? "목록 보기" : "확대 보기", () => Expand(!expanded)), copy,
                 ActionButton("탐색기에서 보기", () => Reveal(new FolderSpot(p.File, true)))));
             if (entry.Intake == IntakeKind.Background && _standBackgroundBox != null)
-                info.Children.Add(ActionButton("인물 미리보기 배경으로 선택", () => { ChooseStand(background: p.Key); SelectTab(0); }));
+                info.Children.Add(ActionButton("인물 미리보기 배경으로 선택", () => { ChooseStand(background: p.Key); _selectPlacement?.Invoke(); SelectTab(0); }));
             if (state.Selected.Count == 1)
                 info.Children.Add(Tools(ActionButton("교체…", async () => await ReplaceImage(IntakeTarget.Pictures(library, entry.Intake), p.Key)),
                     ActionButton("삭제…", () => StartRemoval(target))));
@@ -183,6 +237,7 @@ public sealed partial class MainWindow
                 state.Selected.Add(file);
             }
             state.File = state.Selected.Contains(file) ? file : state.Selected.First();
+            state.Visit(state.File);
             ShowDetails();
         }
 
@@ -199,7 +254,7 @@ public sealed partial class MainWindow
             tile.HorizontalAlignment = HorizontalAlignment.Stretch;
             tile.HorizontalContentAlignment = HorizontalAlignment.Stretch;
             var image = Thumbnails.Create(p.File, list ? 66 : width - 20, list ? 44 : (width - 20) * 0.61);
-            var title = Caption(p.Key, 12);
+            var title = Caption((_favorites.Contains(Favorite(entry)) ? "★ " : "") + p.Key.Split('/')[^1], 12);
             var dimensions = Hint($"{p.Width} × {p.Height}");
             if (list) tile.Content = Columns("66,*", image, new StackPanel { Children = { title, dimensions } });
             else
@@ -239,37 +294,143 @@ public sealed partial class MainWindow
         void Filter()
         {
             var matches = entries.Where(e => (state.Category == "전체" || e.Category == state.Category) &&
+                (state.Folder == "" || e.Picture.Key.StartsWith(state.Folder + "/", StringComparison.OrdinalIgnoreCase)) &&
                 e.Picture.Key.Contains(state.Query.Trim(), StringComparison.OrdinalIgnoreCase));
-            filtered = matches.OrderByDescending(e => state.Sort switch
+            bool unknown = state.Filter >= 3 && (_matching || usage == null || _match!.Problems.Count > 0);
+            matches = state.Filter switch
+            {
+                1 => matches.Where(e => _favorites.Contains(Favorite(e))),
+                2 => matches.Where(e => state.Recent.Contains(e.Picture.File)),
+                3 or 4 => unknown ? [] : matches.Where(e => Used(e) == (state.Filter == 3)),
+                _ => matches
+            };
+            filtered = matches.OrderByDescending(e => state.Filter == 2 ? -state.Recent.IndexOf(e.Picture.File) : state.Sort switch
             {
                 1 => (long)e.Picture.Width * e.Picture.Height, 2 => e.Bytes, _ => 0L
             }).ThenBy(e => e.Picture.Key, StringComparer.Ordinal).ToList();
+            if (unknown && _matching)
+            {
+                empty.Text = "대본 검사 중…";
+                empty.IsVisible = true;
+                Arrange(true);
+                ShowDetails();
+                return;
+            }
             var available = filtered.Select(e => e.Picture.File).ToHashSet();
             state.Selected.IntersectWith(available);
             if (state.File == null || !available.Contains(state.File))
                 state.File = state.Selected.FirstOrDefault() ?? filtered.FirstOrDefault()?.Picture.File;
             if (state.File != null) state.Selected.Add(state.File);
-            empty.Text = state.Query.Trim().Length > 0 ? "검색 결과가 없습니다." : "이 분류에 등록된 그림이 없습니다.";
+            empty.Text = unknown ? "대본 검사 완료 후 사용할 수 있습니다." :
+                state.Query.Trim().Length > 0 || state.Filter > 0 ? "조건에 맞는 이미지가 없습니다." : "이 폴더에 등록된 이미지가 없습니다.";
             empty.IsVisible = filtered.Count == 0;
             Arrange(true);
             ShowDetails();
         }
 
-        void Navigate(string label, string? key)
+        IntakeTarget CurrentTarget() => InFolder(IntakeTarget.Pictures(library,
+            kinds.First(k => k.Label == state.Category).Intake), state.Folder);
+
+        void Go(Location location, bool remember = true)
         {
-            state.Category = label;
-            if (key != null)
+            if (remember && state.Current != location)
             {
-                state.Query = "";
-                search.Text = "";
-                state.Selected.Clear();
-                state.File = entries.FirstOrDefault(e => e.Category == label && e.Picture.Key == key)?.Picture.File;
+                state.Back.Push(state.Current);
+                state.Forward.Clear();
             }
-            if (expanded) { expanded = false; large.Content = null; browser.IsVisible = true; }
-            foreach (var pair in categories) pair.Value.Background = pair.Key == label ? Active : CardBrush;
-            actions.Content = label == "전체" ? Hint("분류를 선택하면 해당 폴더로 가져올 수 있습니다.") : places[label];
+            if (!categories.ContainsKey((location.Category, location.Folder))) location = location with { Folder = "" };
+            missing = null;
+            expanded = false;
+            large.Content = null;
+            browser.IsVisible = true;
+            restoring = true;
+            state.Category = location.Category;
+            state.Folder = location.Folder;
+            state.File = location.File;
+            state.Query = location.Query;
+            state.Filter = location.Filter;
+            search.Text = state.Query;
+            filter.SelectedIndex = state.Filter;
+            restoring = false;
+            state.Selected.Clear();
+            foreach (var pair in categories)
+                pair.Value.Background = pair.Key == (state.Category, state.Folder) ? Active : CardBrush;
+            foreach (var (key, branch) in branches)
+            {
+                if (key.Category != state.Category ||
+                    !(state.Folder == key.Folder || state.Folder.StartsWith(key.Folder + "/", StringComparison.Ordinal))) continue;
+                branch.Children.IsVisible = true;
+                branch.Toggle.Content = "▾";
+            }
+            prev.IsEnabled = state.Back.Count > 0;
+            next.IsEnabled = state.Forward.Count > 0;
+            up.IsEnabled = state.Category != "전체";
+            crumbs.Children.Clear();
+            crumbs.Children.Add(ActionButton("전체", () => Navigate("전체", null)));
+            if (state.Category != "전체")
+            {
+                crumbs.Children.Add(ActionButton(state.Category, () => Navigate(state.Category, null)));
+                string parent = "";
+                foreach (var part in state.Folder.Split('/', StringSplitOptions.RemoveEmptyEntries))
+                {
+                    string folder = parent + part;
+                    crumbs.Children.Add(ActionButton(part, () => Go(new(state.Category, folder, "", 0, null))));
+                    parent = folder + "/";
+                }
+            }
+            Avalonia.Threading.Dispatcher.UIThread.Post(() => path.Offset = new Vector(path.Extent.Width, 0), Avalonia.Threading.DispatcherPriority.Loaded);
+            actions.Content = state.Category == "전체" ? Hint("폴더를 선택해 PNG를 가져올 수 있습니다.")
+                : state.Folder == "" ? places[state.Category]
+                : Tools(ActionButton("탐색기에서 보기", () => Reveal(new FolderSpot(CurrentTarget().Folder, false))),
+                    PickButton("PNG", false, files => OpenIntake(CurrentTarget(), files)));
             Filter();
         }
+
+        void History(Stack<Location> from, Stack<Location> to)
+        {
+            if (!from.TryPop(out var location)) return;
+            to.Push(state.Current);
+            Go(location, false);
+        }
+        prev.Click += (_, _) => History(state.Back, state.Forward);
+        next.Click += (_, _) => History(state.Forward, state.Back);
+        up.Click += (_, _) => Go(new(state.Folder == "" ? "전체" : state.Category, FolderOf(state.Folder), "", 0, null));
+        void Navigate(string label, string? key)
+        {
+            string? file = entries.FirstOrDefault(e => e.Category == label && e.Picture.Key == key)?.Picture.File;
+            string folder = key == null ? "" : categories.Keys.FirstOrDefault(k => k.Category == label &&
+                string.Equals(k.Folder, FolderOf(key), StringComparison.OrdinalIgnoreCase)).Folder ?? "";
+            if (file != null) state.Visit(file);
+            Go(new(label, folder, "", 0, file));
+        }
+        _pictureKeys = e =>
+        {
+            if (e.KeyModifiers == KeyModifiers.Alt && e.Key is Key.Left or Key.Right)
+            {
+                if (e.Key == Key.Left) History(state.Back, state.Forward);
+                else History(state.Forward, state.Back);
+            }
+            else if (e.Key == Key.Escape && expanded)
+            {
+                if (missing != null) Navigate(state.Category, null);
+                else Expand(false);
+            }
+            else if (e.Key == Key.Space && e.KeyModifiers == KeyModifiers.None && state.File != null &&
+                e.Source is not (TextBox or ComboBox or Slider)) Expand(!expanded);
+            else return;
+            e.Handled = true;
+        };
+        _missingImage = f =>
+        {
+            Navigate(f.What == "이모지 그림" ? "이모지" : f.What, null);
+            missing = f;
+            state.File = null;
+            state.Selected.Clear();
+            browser.IsVisible = false;
+            expanded = true;
+            large.Content = Pane(Scroll(Below(Tools(ActionButton("← 목록", () => Navigate(state.Category, null))), MissingDetails(f))));
+            ShowDetails();
+        };
         _navigatePicture = Navigate;
         _refreshPictures = () =>
         {
@@ -277,27 +438,30 @@ public sealed partial class MainWindow
             PictureSections = kinds.Select(k => new PictureSectionView($"{k.Label} {k.Pictures.Count}",
                 k.Pictures.Select(p => p.Key).ToList(),
                 k.Pictures.Select(p => k.Kind is { } kind ? usage?.StoriesText(kind, p.Key) ?? "" : "").ToList())).ToList();
-            if (!expanded) ShowDetails();
+            if (state.Filter >= 3 && missing == null) Filter();
+            else if (!expanded) ShowDetails();
         };
         rows.SizeChanged += (_, _) =>
             Avalonia.Threading.Dispatcher.UIThread.Post(() => Arrange(false), Avalonia.Threading.DispatcherPriority.Loaded);
-        search.TextChanging += (_, _) => { state.Query = search.Text ?? ""; Filter(); };
+        filter.SelectionChanged += (_, _) => { if (restoring) return; state.Filter = filter.SelectedIndex; Filter(); };
+        search.TextChanging += (_, _) => { if (restoring) return; state.Query = search.Text ?? ""; Filter(); };
         order.SelectionChanged += (_, _) => { state.Sort = order.SelectedIndex; Filter(); };
         view.SelectionChanged += (_, _) => { state.View = view.SelectedIndex; Arrange(true); };
         var bar = new StackPanel { Spacing = 7, Margin = new Thickness(0, 0, 0, 8),
-            Children = { Columns("*,Auto,Auto", search, order, view), actions, count } };
+            Children = { Columns("Auto,Auto,Auto,*", prev, next, up, path),
+                Columns("*,Auto,Auto,Auto", search, filter, order, view), Columns("*,Auto", actions, count) } };
         DockPanel.SetDock(bar, Dock.Top);
         browser.Children.Add(bar);
         var drop = DropZone(null, browse, files =>
         {
             if (state.Category == "전체") SetStatus("왼쪽의 배경, 컷인 판, 팝업 또는 이모지에 PNG를 놓으세요.");
-            else _dropZones[$"그림 {state.Category}"](files);
+            else OpenIntake(CurrentTarget(), files);
         });
         drop.Padding = new Thickness(0);
         browser.Children.Add(drop);
-        Navigate(state.Category, null);
+        Go(state.Current, false);
         _refreshPictures();
-        return Workspace(Pane(Scroll(navigation)), center, Pane(inspector));
+        return Workspace(Pane(Scroll(navigation)), center, Pane(inspector), 1);
     }
 
     private static long SizeOf(string file)

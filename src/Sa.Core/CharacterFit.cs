@@ -7,7 +7,7 @@ public sealed record ScreenFit(double Scale, double OffsetY, int PictureHeight, 
 {
     /// <summary>알림 줄에 적을 글.</summary>
     public string Describe()
-        => $"화면 높이에 맞췄다 — {Basis}의 높이 {PictureHeight} → 배율 {Scale} · 자리 y {OffsetY}" + (Note.Length > 0 ? $" · {Note}" : string.Empty);
+        => $"높이 맞춤 · {Basis} ({PictureHeight}px) · 배율 {Scale} · 위치 Y {OffsetY}" + (Note.Length > 0 ? $" · {Note}" : string.Empty);
 }
 
 /// <summary>
@@ -30,7 +30,7 @@ public static class CharacterFit
 
         int[] heights = character.Outfits.SelectMany(o => o.Expressions).Select(expression => expression.Height).Distinct().Order().ToArray();
         string note = heights.Length > 1
-            ? $"옷 · 표정마다 그림의 높이가 다르다({string.Join(" · ", heights)}) — 다른 옷은 옷의 줄에서 그 옷으로 맞춘다"
+            ? $"의상별 표정 높이가 다릅니다 ({string.Join(" · ", heights)}) · 의상 탭에서 개별 조정하세요."
             : string.Empty;
 
         return Fit(outfit, screenHeight, note);
@@ -61,6 +61,6 @@ public static class CharacterFit
         double scale = CharacterFile.RoundScale(exact);
         double offsetY = CharacterFile.RoundPoint((basis.Height - screenHeight) / 2.0 * exact);
 
-        return new ScreenFit(scale, offsetY, basis.Height, $"옷 {outfit.Key}의 {basis.Code}", note);
+        return new ScreenFit(scale, offsetY, basis.Height, $"의상 {outfit.Key} · 표정 {basis.Code}", note);
     }
 }

@@ -27,7 +27,7 @@ public sealed partial class MainWindow : Window
 
     private readonly TextBlock _projectName = new() { FontSize = 17, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center };
     private readonly TextBlock _projectPath = new() { FontSize = 11, Opacity = 0.6, Margin = new Thickness(10, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
-    private readonly TextBlock _status = new() { FontSize = 11, Opacity = 0.8, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBlock _status = new() { FontSize = 11, Opacity = 0.8, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
     private readonly Button _open = new() { Content = "프로젝트 열기…" };
     private readonly Button _reload = new() { Content = "새로 고침", Margin = new Thickness(0, 0, 8, 0) };
     private readonly Button _explore = new() { Content = "탐색기에서 보기", Margin = new Thickness(0, 0, 8, 0) };
@@ -84,12 +84,13 @@ public sealed partial class MainWindow : Window
         _explore.Click += (_, _) => ExploreProject();
 
         ToolTip.SetTip(_open, $"프로젝트 폴더({AssetProject.FileName}이 든 폴더)를 골라 연다 — 탐색기가 아니다");
-        ToolTip.SetTip(_reload, "폴더를 지금 다시 훑고 대본과 다시 맞댄다 — 창으로 돌아오면 저절로 한다");
+        ToolTip.SetTip(_reload, "파일과 대본을 다시 검사합니다. 창으로 돌아오면 변경 사항을 자동으로 확인합니다.");
         ToolTip.SetTip(_explore, $"이 프로젝트 폴더를 탐색기로 연다 — 재료는 그 안의 {AssetProject.AssetsFolder} 폴더에 넣는다");
 
         // 창으로 돌아오면 폴더가 바뀌었는지 본다 — 탐색기나 다른 툴에서 재료를 넣었을 수 있다. 달라졌을 때만 다시 훑는다.
         Activated += (_, _) => ReloadIfChanged();
         InitCharacterEditing();
+        InitWorkspace();
         _liveTimer.Tick += (_, _) => PumpStand();
         _soundTimer.Tick += (_, _) => Listen(p => p.Tick());
         Closed += (_, _) => { SetLive(false); ReleaseSound(); };
@@ -182,6 +183,7 @@ public sealed partial class MainWindow : Window
             SetLive(false);
             _match = null;
             _histories.Clear();
+            LoadFavorites(project);
             _portraits.Clear();
             _selectedCharacter = _standBackground = _standBeside = null;
             _characterQuery = "";
@@ -217,7 +219,7 @@ public sealed partial class MainWindow : Window
             _actionStatus is { } action ? action
             : _library.Problems.Count > 0 ? string.Join(" · ", _library.Problems)
             : !_library.HasAssetsFolder ? $"이 프로젝트에는 {AssetProject.AssetsFolder}/ 폴더가 없다 — 재료를 넣으면 여기에 보인다"
-            : $"인물 {_library.Characters.Count} · 그림 {_library.PictureCount} · 소리 {_library.Sounds.Count} · 오류 및 경고 {IssueCount} · 정보 {_findings.Count - IssueCount}");
+            : $"인물 {_library.Characters.Count} · 이미지 {_library.PictureCount} · 오디오 {_library.Sounds.Count} · 오류 및 경고 {IssueCount} · 정보 {_findings.Count - IssueCount}");
     }
 
     // 뒤에서 st에게 묻는다. 그 사이에 다시 걸면 앞의 답은 버린다(차례 번호).
@@ -257,7 +259,7 @@ public sealed partial class MainWindow : Window
         _refreshPictures?.Invoke();
         _refreshSounds?.Invoke();
         if (_actionStatus == null && _status.Text?.StartsWith("인물 ") == true)
-            SetStatus($"인물 {_library.Characters.Count} · 그림 {_library.PictureCount} · 소리 {_library.Sounds.Count} · 오류 및 경고 {IssueCount} · 정보 {_findings.Count - IssueCount}");
+            SetStatus($"인물 {_library.Characters.Count} · 이미지 {_library.PictureCount} · 오디오 {_library.Sounds.Count} · 오류 및 경고 {IssueCount} · 정보 {_findings.Count - IssueCount}");
     }
 
     // 머리와 몸을 지금의 모습으로 다시 짓는다 — 고른 탭과 고른 인물은 지킨다.
@@ -278,6 +280,7 @@ public sealed partial class MainWindow : Window
             _projectPath.Text = string.Empty;
             _tabs = null;
             _body.Content = BuildWelcome();
+            UpdateWorkspace();
             return;
         }
 
@@ -288,8 +291,8 @@ public sealed partial class MainWindow : Window
         TabControl tabs = new() { Margin = new Thickness(8, 0, 8, 0) };
         tabs.Items.Add(new TabItem { Header = $"인물 {_library.Characters.Count}", Content = BuildCharactersTab(_library) });
         AssetUsage? usage = AssetUsage.Of(_match);
-        tabs.Items.Add(new TabItem { Header = $"그림 {_library.PictureCount}", Content = BuildPicturesTab(_library, usage) });
-        tabs.Items.Add(new TabItem { Header = $"소리 {_library.Sounds.Count}", Content = BuildSoundsTab(_library, usage) });
+        tabs.Items.Add(new TabItem { Header = $"이미지 {_library.PictureCount}", Content = BuildPicturesTab(_library, usage) });
+        tabs.Items.Add(new TabItem { Header = $"오디오 {_library.Sounds.Count}", Content = BuildSoundsTab(_library, usage) });
         tabs.Items.Add(new TabItem { Header = IssueCount > 0 ? $"점검 {IssueCount}" : "점검", Content = BuildCheckTab(_findings, MatchLine()) });
         tabs.SelectedIndex = Math.Clamp(_tabIndex, 0, tabs.Items.Count - 1);
 
@@ -298,17 +301,19 @@ public sealed partial class MainWindow : Window
         {
             if (_tabIndex == tabs.SelectedIndex) return;
             _tabIndex = tabs.SelectedIndex;
-            if (_tabIndex == 2) SelectSound(SoundKey ?? _library.Sounds.FirstOrDefault()?.Key);
+            UpdateWorkspace();
+            if (_tabIndex == 2) SelectSound(SoundKey);
             else ReleaseSound();
         };
 
         _tabs = tabs;
         _body.Content = tabs;
+        UpdateWorkspace();
     }
 
     private Control BuildShell()
     {
-        DockPanel header = new() { Margin = new Thickness(16, 12, 16, 8) };
+        DockPanel header = new() { Margin = new Thickness(14, 7, 14, 3) };
         DockPanel.SetDock(_open, Dock.Right);
         DockPanel.SetDock(_reload, Dock.Right);
         DockPanel.SetDock(_explore, Dock.Right);
@@ -321,7 +326,7 @@ public sealed partial class MainWindow : Window
 
         Border statusBar = new()
         {
-            Padding = new Thickness(16, 6),
+            Padding = new Thickness(14, 5),
             BorderThickness = new Thickness(0, 1, 0, 0),
             BorderBrush = LineBrush,
             Child = _status,
@@ -332,7 +337,7 @@ public sealed partial class MainWindow : Window
         DockPanel.SetDock(statusBar, Dock.Bottom);
         shell.Children.Add(header);
         shell.Children.Add(statusBar);
-        shell.Children.Add(_body);
+        shell.Children.Add(new Grid { Children = { _body, _paneTools } });
 
         // 넣기 · 새 인물 · 빼기의 확인은 창 위에 덮는 한 장이다(MainWindow.Intake.cs).
         return new Panel { Children = { shell, _sheet } };
@@ -346,7 +351,7 @@ public sealed partial class MainWindow : Window
         Children =
         {
             new TextBlock { Text = "프로젝트 폴더를 연다", FontSize = 18, FontWeight = FontWeight.SemiBold, HorizontalAlignment = HorizontalAlignment.Center },
-            Hint($"「프로젝트 열기…」로 {AssetProject.FileName}이 든 폴더를 고른다(런처의 「재료」로 열면 그 프로젝트가 열린 채 뜬다). 그 프로젝트의 {AssetProject.AssetsFolder}/ 에 든 인물 · 그림 · 소리를 보이고 점검한다."),
+            Hint($"「프로젝트 열기…」에서 {AssetProject.FileName}이 있는 폴더를 선택하세요. 런처에서 열면 해당 프로젝트의 인물, 이미지, 오디오가 표시됩니다."),
         },
     };
 
@@ -382,7 +387,7 @@ public sealed partial class MainWindow : Window
     private Button PlaceButton(string name, string folder)
     {
         FolderSpot spot = new(folder, Select: false);
-        Button button = new() { Content = "탐색기에서 보기", FontSize = 11, Padding = new Thickness(8, 2), VerticalAlignment = VerticalAlignment.Center };
+        Button button = ActionButton("탐색기에서 보기");
         button.Click += (_, _) => Reveal(spot);
         _places[name] = (spot, button);
         return button;
@@ -437,7 +442,7 @@ public sealed partial class MainWindow : Window
             return string.Empty;
         }
 
-        string problems = string.Concat(_match.Problems.Select(problem => $"\n대본 {problem.File}을 Story Tools가 읽지 못했다 — {problem.Why}"));
+        string problems = string.Concat(_match.Problems.Select(problem => $"\n대본 읽기 실패 · {problem.File} · {problem.Why}"));
         return _match.Describe() + problems;
     }
 

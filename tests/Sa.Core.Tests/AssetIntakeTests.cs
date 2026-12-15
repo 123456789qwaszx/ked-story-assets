@@ -48,12 +48,12 @@ public sealed class AssetIntakeTests
         Assert.Equal(IntakeState.Add, item.State);
         Assert.Equal("market_night", item.Name);
         Assert.Equal(Path.Combine(project, "assets", "backgrounds", "market_night.png"), item.Destination);
-        Assert.Equal("배경으로 넣기 — 1개 중 1개", plan.Title);
+        Assert.Equal("배경 가져오기 · 1개 중 1개", plan.Title);
 
         IntakeResult result = AssetIntake.Apply(plan, new FakeBin(bench.Work).AsOutside());
 
         Assert.Single(result.Placed);
-        Assert.Equal("배경 1개를 넣었다", result.Describe("배경"));
+        Assert.Equal("배경 1개 가져옴", result.Describe("배경"));
         Assert.True(File.Exists(source));   // 원본은 그대로다
         Assert.Equal(["market_night"], AssetLibrary.Read(project).Backgrounds.Select(p => p.Key));
         Assert.Empty(Directory.GetFiles(Path.Combine(project, "assets", "backgrounds"), "*.tmp"));
@@ -83,7 +83,7 @@ public sealed class AssetIntakeTests
         IntakeResult result = AssetIntake.Apply(plan, new FakeBin(bench.Work).AsOutside());
         Assert.Single(result.Placed);
         Assert.Equal(4, result.Failed.Count);
-        Assert.StartsWith("팝업 1개를 넣었다 · 4개는 막혔다(broken.png — PNG로 읽히지 않는다", result.Describe("팝업"));
+        Assert.StartsWith("팝업 1개 가져옴 · 4개 실패 (broken.png — PNG로 읽히지 않는다", result.Describe("팝업"));
     }
 
     [Fact]
@@ -165,7 +165,7 @@ public sealed class AssetIntakeTests
         IntakePlan plan = AssetIntake.Plan(IntakeTarget.Pictures(AssetLibrary.Read(project), IntakeKind.Background), [a, b]);
 
         Assert.Equal(1, plan.PlaceCount);
-        Assert.Contains(plan.Items, i => i.Why == "이 묶음에 같은 이름이 또 있다 — 이름을 고친다");
+        Assert.Contains(plan.Items, i => i.Why == "파일 이름 중복 · 다른 이름을 입력하세요.");
     }
 
     [Fact]
@@ -190,7 +190,7 @@ public sealed class AssetIntakeTests
         Assert.StartsWith("플레이어가 읽지 못하는 WAV다 — ", plan.Items[1].Why);
         Assert.Equal(IntakeState.Exists, plan.Items[2].State);
         Assert.Equal("WAV가 아니다 — 플레이어는 WAV만 읽는다", plan.Items[3].Why);
-        Assert.Equal("소리로 넣기 — 4개 중 1개", plan.Title);
+        Assert.Equal("오디오 가져오기 · 4개 중 1개", plan.Title);
 
         AssetIntake.Apply(plan, new FakeBin(bench.Work).AsOutside());
         Assert.Equal(["audio/door", "audio/step"], AssetLibrary.Read(project).Sounds.Select(s => s.Key));
@@ -212,7 +212,7 @@ public sealed class AssetIntakeTests
         Assert.Equal(["01", "07", "08", "09"], plan.Items.Select(i => i.Name));
         Assert.Equal([IntakeState.Exists, IntakeState.Add, IntakeState.Add, IntakeState.Add], plan.Items.Select(i => i.State));
         Assert.Equal("이름이 번호가 아니라 08번으로", plan.Items[2].Note);
-        Assert.Equal("maru의 옷 a로 넣기 — 4개 중 3개", plan.Title);
+        Assert.Equal("maru의 의상 a 가져오기 · 4개 중 3개", plan.Title);
         Assert.Equal("표정의 이름은 한두 자리 숫자다(01)", plan.WithName(2, "big").Items[2].Why);
 
         AssetIntake.Apply(plan, new FakeBin(bench.Work).AsOutside());

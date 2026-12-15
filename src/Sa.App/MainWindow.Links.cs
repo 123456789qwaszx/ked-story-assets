@@ -37,6 +37,7 @@ public sealed partial class MainWindow
             SelectTab(0);
             SelectCharacter(c.Key);
             ChooseStand(o.Key, e.Code);
+            SetScope(2);
             return true;
         }
         foreach (var (label, images) in new[] { ("배경", library.Backgrounds), ("컷인 판", library.CutInPanels),
@@ -59,11 +60,11 @@ public sealed partial class MainWindow
 
     private Control ReferenceList(RemovalTarget target)
     {
-        if (_matching) return Hint("검사 중…");
+        if (_matching) return Hint("대본 검사 중…");
         if (_match is not { Matched: true } match) return Hint("대본 미검사");
         var uses = AssetRemoval.UsesOf(target, match);
         string note = match.Problems.Count > 0 ? "일부 대본 미검사 · " : "";
-        if (uses.Count == 0) return Hint(note + "참조 없음");
+        if (uses.Count == 0) return Hint(note + "사용처 없음");
         var rows = new StackPanel { Spacing = 4 };
         var next = new Button { Content = "더 보기" };
         int shown = 0;

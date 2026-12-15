@@ -64,7 +64,7 @@ public sealed class WorkbenchTests
         group.IsExpanded = true;
         Dispatcher.UIThread.RunJobs();
         RenderShots.Save(window, "unused");
-        Click(window, "그림 보기");
+        Click(window, "이미지 보기");
         Click(window, "전체   1");
         Click(window, "배경   1");
         Assert.Equal(1, window.SelectedTab);

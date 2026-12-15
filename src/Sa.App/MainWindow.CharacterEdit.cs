@@ -93,6 +93,7 @@ public sealed partial class MainWindow
 
     private void EditChanged()
     {
+        _updatePlacement?.Invoke();
         _editPending = true;
         ShowHistory("저장 대기");
         _editTimer.Stop();
@@ -205,7 +206,7 @@ public sealed partial class MainWindow
         // 옷마다의 이모지 자리는 옷의 줄에 있다(N3 — 소유자 12-11 안 B). 여기에는 폴더가 없는 옷에 적힌 것만 — 걷을 수 있게.
         foreach (string outfit in edit.OutfitEmoji.Keys.Where(outfit => character.Outfits.All(o => o.Key != outfit)).Order(StringComparer.Ordinal).ToList())
         {
-            rows.Children.Add(OutfitEmojiRow(character, edit, outfit, $"옷 {outfit}의 이모지"));
+            rows.Children.Add(OutfitEmojiRow(character, edit, outfit, $"의상 {outfit} 이모지"));
         }
 
         // 옷마다의 배율 · 서는 자리(N3).
@@ -213,10 +214,10 @@ public sealed partial class MainWindow
         if (outfitRows != null) outfitRows.IsEnabled = edit.Editable;
 
         ScreenFit? fit = CharacterFit.ToScreenHeight(character);
-        Button fitButton = new() { Content = "화면 높이에 맞추기", FontSize = 12, IsEnabled = edit.Editable && fit is not null };
+        Button fitButton = new() { Content = "높이 맞춤", FontSize = 12, IsEnabled = edit.Editable && fit is not null };
         ToolTip.SetTip(fitButton, fit is null
-            ? "셈할 표정 그림이 없다 — <옷>/<표정 번호>.png를 넣는다"
-            : $"그림의 높이가 화면 높이({AssetProject.ScreenHeight})에 꼭 차게 — 배율과 자리 y를 채운다({fit.Basis}의 높이 {fit.PictureHeight})");
+            ? "표정 PNG를 먼저 가져오세요."
+            : $"{fit.Basis}의 높이({fit.PictureHeight}px)를 기준으로 배율과 위치 Y를 조절합니다.");
         fitButton.Click += (_, _) =>
         {
             if (CharacterFit.ToScreenHeight(character) is { } answer)
@@ -274,61 +275,24 @@ public sealed partial class MainWindow
     }
 
     // 표정의 작은 그림과 그 아래 이름 칸(A10) — 이름은 인물마다 하나라 옷이 달라도 같은 번호의 칸은 함께 바뀐다.
-    private Control NamedTile(Control tile, string code)
+    private TextBox NameEditor(string code)
     {
-        if (_edit is not { } edit)
-        {
-            return tile;
-        }
-
-        TextBox box = new()
-        {
-            Text = edit.ExpressionNames.GetValueOrDefault(code, string.Empty),
-            PlaceholderText = "이름",
-            FontSize = 11,
-            Width = ExpressionTileWidth + 12,
-            Margin = new Thickness(0, 3, 0, 0),
-            IsEnabled = edit.Editable,
-        };
-        ToolTip.SetTip(box, $"표정 {code}의 이름 — 붙여도 되고 안 붙여도 된다. 옷이 달라도 같은 번호는 같은 이름이다");
-
-        if (!_nameBoxes.TryGetValue(code, out List<TextBox>? boxes))
-        {
-            boxes = [];
-            _nameBoxes[code] = boxes;
-        }
-
+        var edit = _edit!;
+        var box = new TextBox { Text = edit.ExpressionNames.GetValueOrDefault(code, ""), PlaceholderText = "표정 이름",
+            IsEnabled = edit.Editable, FontSize = 12, IsVisible = false };
+        if (!_nameBoxes.TryGetValue(code, out var boxes)) _nameBoxes[code] = boxes = [];
         boxes.Add(box);
-
         box.TextChanging += (_, _) =>
         {
             if (_edit != edit) return;
-            string name = box.Text ?? string.Empty;
-
-            if ((edit.ExpressionNames.GetValueOrDefault(code, string.Empty)) == name)
-            {
-                return;
-            }
-
-            if (name.Trim().Length > 0)
-            {
-                edit.ExpressionNames[code] = name;
-            }
-            else
-            {
-                edit.ExpressionNames.Remove(code);
-            }
-
-            // 다른 옷의 같은 번호 칸을 따라 맞춘다 — 그 칸의 이벤트는 값이 같아 위에서 멈춘다.
-            foreach (TextBox other in boxes.Where(other => other != box))
-            {
-                other.Text = name;
-            }
-
+            string name = box.Text ?? "";
+            if (edit.ExpressionNames.GetValueOrDefault(code, "") == name) return;
+            if (string.IsNullOrWhiteSpace(name)) edit.ExpressionNames.Remove(code);
+            else edit.ExpressionNames[code] = name;
+            foreach (var other in boxes.Where(other => other != box)) other.Text = name;
             EditChanged();
         };
-
-        return new StackPanel { Children = { tile, box } };
+        return box;
     }
 
     // 옷 하나의 이모지 자리 한 줄 — 옷의 줄 안(라벨 「이모지」)이거나, 폴더가 없는 옷이면 인물의 값 아래.
@@ -373,7 +337,7 @@ public sealed partial class MainWindow
         };
 
         _editorToggles[field] = toggle;
-        ToolTip.SetTip(toggle, "끄면 무대의 기본 자리에 뜬다 — 발에서 잰 px, y는 위");
+        ToolTip.SetTip(toggle, "끄면 기본 기준점을 사용합니다. 발 기준 픽셀 단위이며 위쪽이 +Y입니다.");
         return new StackPanel { Spacing = 3, Children =
         {
             Columns("*,Auto", Hint(label), toggle),

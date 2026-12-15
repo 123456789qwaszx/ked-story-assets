@@ -29,7 +29,7 @@ public sealed record ScriptProblem(string File, string Why);
 public sealed record ScriptMatch(IReadOnlyList<ScriptUse> Uses, IReadOnlyList<ScriptProblem> Problems, string? Why)
 {
     /// <summary>점검 탭에 뜨는 한 줄 — 맞대는 동안.</summary>
-    public const string MatchingText = "대본과 맞대는 중…";
+    public const string MatchingText = "대본 검사 중…";
 
     /// <summary>맞댔는가. 거짓이면 <see cref="Why"/>가 까닭이다.</summary>
     public bool Matched => Why is null;
@@ -40,8 +40,8 @@ public sealed record ScriptMatch(IReadOnlyList<ScriptUse> Uses, IReadOnlyList<Sc
 
     /// <summary>점검 탭에 뜨는 한 줄 — 맞댔는지 · 못 맞댔으면 왜.</summary>
     public string Describe() => Matched
-        ? $"대본과 맞대 봤다 — 대본이 부르는 재료 {Uses.Count}곳(Story Tools가 game/story의 대본을 읽었다)"
-        : $"대본과 맞대지 못했다 — {Why}. 폴더만 보고 아는 것을 점검했다";
+        ? $"대본 참조 {Uses.Count}곳 · Story Tools · game/story"
+        : $"대본 검사 실패 · {Why}. 프로젝트 폴더만 검사했습니다.";
 }
 
 /// <summary>대본에 묻는 쪽 — 진짜는 <see cref="StScriptQuery"/>(<c>st</c>를 부른다), 시험은 가짜를 준다.</summary>

@@ -435,7 +435,7 @@ public static class AssetChecks
             if (!character.File.Exists && character.ExpressionCount > 0)
             {
                 findings.Add(new Finding(CheckRule.UntunedCharacter, Severity.Look, "인물", character.Key,
-                    "값을 맞추지 않았다 — 인물 파일이 없어 배율 1 · 자리 0으로 선다",
+                    "인물 설정 파일 없음 · 기본 배율 1과 위치 (0, 0)을 사용합니다.",
                     AssetProject.Relative(library.Project, character.Folder) + "/")
                 {
                     Folder = new FolderSpot(character.Folder, false),

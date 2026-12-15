@@ -32,11 +32,11 @@ public sealed class ScriptMatchWindowTests
                 scripts.Release();
                 HeadlessUi.Pump(window.Matching);
 
-                Assert.StartsWith("대본과 맞대 봤다", window.MatchText);
+                Assert.StartsWith("대본 참조", window.MatchText);
                 Assert.Equal("오류 1 · 경고 0 · 정보 1", window.CheckSummary);
                 Assert.Contains(window.FindingViews, view => view.Title == "배경 dune_day" && view.Where == $"{Scene} · 줄 mn01_007");
-                Assert.Contains(window.FindingViews, view => view.Title == "소리 audio/spare_theme" && view.Why == "있는데 아무 대본도 부르지 않는다");
-                Assert.Equal(new[] { "인물 1", "그림 2", "소리 2", "점검 1" }, window.TabTitles.ToArray());
+                Assert.Contains(window.FindingViews, view => view.Title == "오디오 audio/spare_theme" && view.Why == "대본 사용처 없음");
+                Assert.Equal(new[] { "인물 1", "이미지 2", "오디오 2", "점검 1" }, window.TabTitles.ToArray());
 
                 window.SelectTab(3);
                 RenderShots.Save(window, "check-matched");
@@ -64,14 +64,14 @@ public sealed class ScriptMatchWindowTests
             {
                 HeadlessUi.Pump(window.Matching);
 
-                Assert.Equal(new[] { "쓰는 이야기 moon" }, window.PictureSections[0].Stories.ToArray());
-                Assert.Equal(new[] { "쓰는 이야기 moon" }, window.PictureSections[1].Stories.ToArray());   // 줄에 딸리지 않은 부름도 센다
+                Assert.Equal(new[] { "사용처 · moon" }, window.PictureSections[0].Stories.ToArray());
+                Assert.Equal(new[] { "사용처 · moon" }, window.PictureSections[1].Stories.ToArray());   // 줄에 딸리지 않은 부름도 센다
 
                 Assert.Equal(
-                    new[] { "배경 음악 1", "효과음 0", "목소리 0", "부르는 대본이 없는 소리 1" },
+                    new[] { "배경 음악 1", "효과음 0", "목소리 0", "미사용 오디오 1" },
                     window.SoundSections.Select(section => section.Title).ToArray());
                 Assert.Equal(new[] { "audio/night_theme" }, window.SoundSections[0].Keys.ToArray());
-                Assert.Equal(new[] { "쓰는 이야기 moon" }, window.SoundSections[0].Stories.ToArray());
+                Assert.Equal(new[] { "사용처 · moon" }, window.SoundSections[0].Stories.ToArray());
 
                 window.SelectTab(2);
                 RenderShots.Save(window, "sounds-matched");
@@ -102,13 +102,13 @@ public sealed class ScriptMatchWindowTests
             {
                 HeadlessUi.Pump(window.Matching);
 
-                Assert.Equal("대본과 맞대지 못했다 — st가 assets를 모른다 — Story Tools 0.2.4 이상이 있어야 한다(런처에서 새 판을 받는다). 폴더만 보고 아는 것을 점검했다", window.MatchText);
+                Assert.Equal("대본 검사 실패 · st가 assets를 모른다 — Story Tools 0.2.4 이상이 있어야 한다(런처에서 새 판을 받는다). 프로젝트 폴더만 검사했습니다.", window.MatchText);
                 Assert.Equal("오류 1 · 경고 0 · 정보 0", window.CheckSummary);
                 Assert.Equal("파일 harbor.jpg", Assert.Single(window.FindingViews).Title);
 
                 // 쓰는 이야기는 보이지 않고, 소리는 한 묶음이다.
                 Assert.All(window.PictureSections[0].Stories, story => Assert.Equal(string.Empty, story));
-                Assert.Equal("소리 2", Assert.Single(window.SoundSections).Title);
+                Assert.Equal("오디오 2", Assert.Single(window.SoundSections).Title);
 
                 window.SelectTab(3);
                 RenderShots.Save(window, "check-no-st");
@@ -144,8 +144,8 @@ public sealed class ScriptMatchWindowTests
                 window.ReloadIfChanged();
                 HeadlessUi.Pump(window.Matching);
 
-                Assert.Contains(window.FindingViews, view => view.Title == "배경 night_lane" && view.Severity == "오류" && view.Why.Contains("대본이 부르는데 없다"));
-                Assert.Contains(window.FindingViews, view => view.Title == "배경 night_lane_old" && view.Severity == "정보" && view.Why == "있는데 아무 대본도 부르지 않는다");
+                Assert.Contains(window.FindingViews, view => view.Title == "배경 night_lane" && view.Severity == "오류" && view.Why.Contains("이미지 파일 누락"));
+                Assert.Contains(window.FindingViews, view => view.Title == "배경 night_lane_old" && view.Severity == "정보" && view.Why == "대본 사용처 없음");
 
                 File.Move(renamed, named);
                 window.ReloadIfChanged();

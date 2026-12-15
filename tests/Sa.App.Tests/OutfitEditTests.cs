@@ -23,7 +23,7 @@ public sealed class OutfitEditTests
 
             try
             {
-                Assert.Equal("인물의 값을 따른다", window.OutfitStateText("b"));
+                Assert.Equal("기본값 사용 중 · 수정하면 이 의상에만 적용", window.OutfitStateText("b"));
                 Assert.Equal((true, true), window.OutfitFollowing("b"));
                 Assert.Equal((0.5, 0, 200), window.OutfitShown("b"));
 
@@ -33,7 +33,7 @@ public sealed class OutfitEditTests
                 CharacterValues values = CharacterFile.Read(file).Values;
                 Assert.Equal(new OutfitAnchor(0.4, null), values.OutfitAnchors["b"]);
                 Assert.Equal((false, true), window.OutfitFollowing("b"));
-                Assert.Equal("옷의 배율 · 서는 자리는 인물의 값", window.OutfitStateText("b"));
+                Assert.Equal("배율 개별 설정 · 위치 기본값", window.OutfitStateText("b"));
 
                 // 인물의 자리를 고치면 따르던 칸이 따라온다 — 옷의 값으로 치지 않는다.
                 window.SetEditorNumber("자리 y", 150);
@@ -91,7 +91,7 @@ public sealed class OutfitEditTests
 
             try
             {
-                Assert.Equal("옷의 배율 · 서는 자리", window.OutfitStateText("b"));
+                Assert.Equal("배율과 위치 개별 설정", window.OutfitStateText("b"));
                 Assert.Equal((0.4, 0, 180), window.OutfitShown("b"));
 
                 window.PressOutfitFollow("b");
@@ -102,7 +102,7 @@ public sealed class OutfitEditTests
                 Assert.Equal(new Point2(0, 760), values.OutfitEmoji["b"]);
                 Assert.Equal((true, true), window.OutfitFollowing("b"));
                 Assert.Equal((0.5, 0, 200), window.OutfitShown("b"));
-                Assert.Equal("인물의 값을 따른다", window.OutfitStateText("b"));
+                Assert.Equal("기본값 사용 중 · 수정하면 이 의상에만 적용", window.OutfitStateText("b"));
             }
             finally
             {
@@ -128,7 +128,7 @@ public sealed class OutfitEditTests
 
                 Assert.False(window.HasPendingEdit);
                 Assert.Equal(new OutfitAnchor(0.534125, new Point2(0, 251.5727)), CharacterFile.Read(file).Values.OutfitAnchors["b"]);
-                Assert.Equal("화면 높이에 맞췄다 — 옷 b의 01의 높이 2022 → 배율 0.534125 · 자리 y 251.5727", window.StatusText);
+                Assert.Equal("높이 맞춤 · 의상 b · 표정 01 (2022px) · 배율 0.534125 · 위치 Y 251.5727", window.StatusText);
 
                 // 인물의 값은 그대로다.
                 Assert.Equal(0.5, CharacterFile.Read(file).Values.Scale);
@@ -161,7 +161,7 @@ public sealed class OutfitEditTests
                 CharacterValues values = CharacterFile.Read(file).Values;
                 Assert.Equal(760, values.OutfitEmoji["b"].Y);
                 Assert.Empty(values.OutfitAnchors);
-                Assert.Equal("인물의 값을 따른다", window.OutfitStateText("b"));
+                Assert.Equal("기본값 사용 중 · 수정하면 이 의상에만 적용", window.OutfitStateText("b"));
             }
             finally
             {

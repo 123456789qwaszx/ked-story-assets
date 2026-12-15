@@ -131,7 +131,7 @@ public sealed class OutfitAnchorTests
 
         Assert.Equal(0.534125, fit.Scale);
         Assert.Equal(251.5727, fit.OffsetY);
-        Assert.Equal("옷 b의 02", fit.Basis);
+        Assert.Equal("의상 b · 표정 02", fit.Basis);
         Assert.Equal(string.Empty, fit.Note);
         Assert.Null(CharacterFit.ToScreenHeight(mina, "c"));
         Assert.Null(CharacterFit.ToScreenHeight(mina, "z"));

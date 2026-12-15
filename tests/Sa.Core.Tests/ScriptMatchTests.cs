@@ -35,7 +35,7 @@ public sealed class ScriptMatchTests
         Assert.Equal("game/story/loose.yarn", match.Uses[2].Where);
         Assert.Equal("game/story/moon/moon_01.yarn · 줄 mn01_001", match.Uses[0].Where);
         Assert.Equal(new ScriptProblem("game/story/moon/broken.yarn", "UTF-8이 아니다"), Assert.Single(match.Problems));
-        Assert.StartsWith("대본과 맞대 봤다 — 대본이 부르는 재료 4곳", match.Describe());
+        Assert.StartsWith("대본 참조 4곳", match.Describe());
     }
 
     [Fact]
@@ -45,8 +45,8 @@ public sealed class ScriptMatchTests
 
         Assert.False(match.Matched);
         Assert.Contains("st가 assets를 모른다 — Story Tools 0.2.4 이상", match.Why);
-        Assert.StartsWith("대본과 맞대지 못했다 — st가 assets를 모른다", match.Describe());
-        Assert.EndsWith("폴더만 보고 아는 것을 점검했다", match.Describe());
+        Assert.StartsWith("대본 검사 실패 · st가 assets를 모른다", match.Describe());
+        Assert.EndsWith("프로젝트 폴더만 검사했습니다.", match.Describe());
     }
 
     [Fact]
@@ -127,8 +127,8 @@ public sealed class ScriptMatchTests
 
         Assert.Equal(3, usage.UsesOf(UseKind.Background, "night_lane").Count);
         Assert.Equal(new[] { "(이야기 밖)", "moon", "sun" }, usage.StoriesOf(UseKind.Background, "night_lane").ToArray());
-        Assert.Equal("쓰는 이야기 (이야기 밖) · moon · sun", usage.StoriesText(UseKind.Background, "night_lane"));
-        Assert.Equal("부르는 대본이 없다", usage.StoriesText(UseKind.Background, "dune"));
+        Assert.Equal("사용처 · (이야기 밖) · moon · sun", usage.StoriesText(UseKind.Background, "night_lane"));
+        Assert.Equal("사용처 없음", usage.StoriesText(UseKind.Background, "dune"));
         Assert.Equal(new[] { "bgm", "sfx" }, usage.SoundCatalogsOf("audio/theme").Order().ToArray());
 
         // 이모지의 이름은 대소문자를 가린다(플레이어가 그렇다).

@@ -103,7 +103,7 @@ public sealed class CharacterEditTests
 
                 Assert.False(window.HasPendingEdit);
                 Assert.Equal("{\n  \"format\": \"ked-character/1\",\n  \"scale\": 0.585366,\n  \"offset\": [0, 223.9024]\n}\n", File.ReadAllText(file));
-                Assert.Equal("화면 높이에 맞췄다 — 옷 a의 01의 높이 1845 → 배율 0.585366 · 자리 y 223.9024", window.StatusText);
+                Assert.Equal("높이 맞춤 · 의상 a · 표정 01 (1845px) · 배율 0.585366 · 위치 Y 223.9024", window.StatusText);
 
                 RenderShots.Save(window, "character-edit");
             }
@@ -349,7 +349,7 @@ public sealed class CharacterEditTests
                 Assert.Equal("zeno", editor.Key);
                 Assert.True(editor.Editable);
                 Assert.False(editor.CanFit);
-                Assert.StartsWith("셈할 표정 그림이 없다", editor.FitTip);
+                Assert.StartsWith("표정 PNG를 먼저 가져오세요.", editor.FitTip);
             }
             finally
             {

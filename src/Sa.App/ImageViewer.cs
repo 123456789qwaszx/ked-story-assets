@@ -17,8 +17,8 @@ internal sealed class ImageViewer : DockPanel
     private int _refWidth, _refHeight;
     private string? _file;
     private string _label = "";
-    private readonly WrapPanel _comparison = new() { IsVisible = false };
-    private readonly Slider _mix = new() { Minimum = 0, Maximum = 100, Width = 112 };
+    private readonly StackPanel _comparison = new() { IsVisible = false, Orientation = Orientation.Horizontal };
+    private readonly Slider _mix = new() { Minimum = 0, Maximum = 100, Width = 88, Height = 30 };
     private readonly TextBlock _names = new() { VerticalAlignment = VerticalAlignment.Center, FontSize = 12 };
     private string _pinned = "";
     private int _width, _height;
@@ -54,16 +54,19 @@ internal sealed class ImageViewer : DockPanel
         {
             1 => Brushes.Black, 2 => Brushes.White, _ => Checker
         };
-        WrapPanel tools = new() { Margin = new Thickness(0, 0, 0, 6) };
+        StackPanel tools = new() { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 3) };
         tools.Children.Add(Tool("맞춤", () => Fit(false)));
         tools.Children.Add(Tool("1:1", () => Zoom(1, new Rect(_view.Bounds.Size).Center)));
         if (portrait) tools.Children.Add(Tool("얼굴", () => Fit(true)));
         tools.Children.Add(backdrop);
+        _zoom.MaxWidth = 50;
         tools.Children.Add(_zoom);
         if (portrait)
         {
             tools.Children.Add(Tool("기준 지정", Pin));
             _mix.ValueChanged += (_, _) => Blend();
+            _names.MaxWidth = 112;
+            _names.TextTrimming = TextTrimming.CharacterEllipsis;
             _comparison.Children.Add(_names);
             _comparison.Children.Add(Tool("A", () => _mix.Value = 0));
             _comparison.Children.Add(_mix);
@@ -136,7 +139,8 @@ internal sealed class ImageViewer : DockPanel
         double mix = _mix.Value / 100;
         _reference.Opacity = mix >= 1 ? 0 : 1;
         _image.Opacity = mix;
-        _names.Text = $"A {_pinned}   B {_label}   {mix:P0}";
+        _names.Text = $"A {_pinned}   B {_label}";
+        ToolTip.SetTip(_names, $"{_names.Text} · {mix:P0}");
     }
 
     public void ShowImage(string? file, int width, int height, string label = "")

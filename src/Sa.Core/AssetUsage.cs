@@ -83,7 +83,7 @@ public sealed class AssetUsage
     public IReadOnlyList<ScriptUse> UsesOf(UseKind kind, string key)
         => _byKey.TryGetValue((kind, key), out List<ScriptUse>? uses) ? uses : [];
 
-    /// <summary>그 재료를 쓰는 이야기 — 겹치지 않게 · 이름 순.</summary>
+    /// <summary>그 재료를 사용처 · — 겹치지 않게 · 이름 순.</summary>
     public IReadOnlyList<string> StoriesOf(UseKind kind, string key)
         => UsesOf(kind, key).Select(use => use.Story ?? NoStory).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList();
 
@@ -91,7 +91,7 @@ public sealed class AssetUsage
     public IReadOnlySet<string> SoundCatalogsOf(string key)
         => UsesOf(UseKind.Sound, key).Select(use => use.Catalog).ToHashSet(StringComparer.Ordinal);
 
-    /// <summary>화면의 한 줄 — "쓰는 이야기 dune_bazaar" · "부르는 대본이 없다".</summary>
+    /// <summary>화면의 한 줄 — "사용처 · dune_bazaar" · "사용처 없음".</summary>
     public string StoriesText(UseKind kind, string key)
-        => StoriesOf(kind, key) is { Count: > 0 } stories ? "쓰는 이야기 " + string.Join(" · ", stories) : "부르는 대본이 없다";
+        => StoriesOf(kind, key) is { Count: > 0 } stories ? "사용처 · " + string.Join(" · ", stories) : "사용처 없음";
 }

@@ -74,7 +74,7 @@ public sealed class MainWindowTests
             try
             {
                 Assert.Equal("지어낸 작품", window.ProjectTitle);
-                Assert.Equal(new[] { "인물 2", "그림 4", "소리 1", "점검 5" }, window.TabTitles.ToArray());
+                Assert.Equal(new[] { "인물 2", "이미지 4", "오디오 1", "점검 5" }, window.TabTitles.ToArray());
                 Assert.Contains("인물 2", window.StatusText);
 
                 // 첫 인물이 골라져 있다.
@@ -148,7 +148,7 @@ public sealed class MainWindowTests
                 window.SelectTab(2);
 
                 SoundSectionView section = Assert.Single(window.SoundSections);
-                Assert.Equal("소리 1", section.Title);
+                Assert.Equal("오디오 1", section.Title);
                 Assert.Equal(new[] { "audio/harbor_theme" }, section.Keys.ToArray());
 
                 RenderShots.Save(window, "sounds");
@@ -177,11 +177,11 @@ public sealed class MainWindowTests
 
                 Assert.Equal("오류 3 · 경고 2 · 정보 0", window.CheckSummary);
                 Assert.Equal(new[] { "오류", "오류", "오류", "경고", "경고" }, window.FindingViews.Select(view => view.Severity).ToArray());
-                Assert.Contains(window.FindingViews, view => view.Title == "소리 wind.wav" && view.Why.Contains("받지 않는 형식이다"));
+                Assert.Contains(window.FindingViews, view => view.Title == "오디오 wind.wav" && view.Why.Contains("받지 않는 형식이다"));
                 Assert.Contains(window.FindingViews, view => view.Title == "파일 harbor.jpg" && view.Where == "assets/backgrounds/harbor.jpg");
-                Assert.Contains(window.FindingViews, view => view.Title == "이모지 그림 drop");
+                Assert.Contains(window.FindingViews, view => view.Title == "이모지 이미지 drop");
                 Assert.Contains(window.FindingViews, view => view.Title == "인물 mina · 옷 a" && view.Where == "대부분 166×184 · 05는 166×190");
-                Assert.Contains(window.FindingViews, view => view.Title == "인물 sora" && view.Why.Contains("값을 맞추지 않았다"));
+                Assert.Contains(window.FindingViews, view => view.Title == "인물 sora" && view.Why.Contains("인물 설정 파일 없음"));
 
                 RenderShots.Save(window, "check");
             }
@@ -207,7 +207,7 @@ public sealed class MainWindowTests
 
             try
             {
-                Assert.Equal(new[] { "인물 1", "그림 0", "소리 0", "점검" }, window.TabTitles.ToArray());
+                Assert.Equal(new[] { "인물 1", "이미지 0", "오디오 0", "점검" }, window.TabTitles.ToArray());
                 Assert.Equal("오류 0 · 경고 0 · 정보 0", window.CheckSummary);
                 Assert.Empty(window.FindingViews);
             }

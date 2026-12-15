@@ -12,7 +12,7 @@ internal sealed record SoundSectionView(string Title, IReadOnlyList<string> Keys
 
 // 소리 탭 — 소리마다 이름(대본이 부르는 그 이름) · 길이 · 형식. 선택한 소리의 파형과 사용처를 보이고 미리 듣는다.
 // 폴더는 배경 음악 · 효과음 · 목소리를 가르지 않는다 — 어느 커맨드로 부르는지는 대본이 안다. 그래서 대본과 맞댔으면
-// 부르는 커맨드로 묶는다(배경 음악 · 효과음 · 목소리 · 부르는 대본이 없는 소리 — 둘로 부르는 소리는 두 묶음에 다 선다).
+// 부르는 커맨드로 묶는다(배경 음악 · 효과음 · 목소리 · 미사용 오디오 — 둘로 부르는 소리는 두 묶음에 다 선다).
 // 맞대지 못했으면 한 묶음이다. 탭 전체가 끌어 놓는 자리이고(쓰임을 묻지 않는다 — 폴더는 가르지 않는다), 머리에 「넣기…」와 그 폴더로 가는 단추(§8.4 F3 · N2).
 // 소리 줄을 오른쪽 클릭하면 「휴지통으로 보내기…」(N2).
 public sealed partial class MainWindow
@@ -24,7 +24,7 @@ public sealed partial class MainWindow
     {
         ReleaseSound();
         if (!library.Sounds.Any(s => s.Key == SoundKey)) SoundKey = library.Sounds.FirstOrDefault()?.Key;
-        _soundDetail = new ContentControl { Content = Hint("미리 들을 소리를 선택하세요.") };
+        _soundDetail = new ContentControl { Content = Hint("미리 들을 오디오를 선택하세요.") };
         StackPanel sections = new() { Spacing = 18, Margin = new Thickness(4) };
         List<SoundSectionView> views = [];
 
@@ -34,7 +34,7 @@ public sealed partial class MainWindow
             "WAV 파일을 끌어 놓거나 가져오기를 선택하세요.",
             PlaceButton("소리", AssetsPath(AssetProject.AudioFolder)));
         guide.Margin = new Thickness(0);
-        var head = Tools(PickButton("넣을 WAV", sounds: true, Take), guide);
+        var head = Tools(PickButton("WAV 가져오기", sounds: true, Take), guide);
 
         void Add(string label, IReadOnlyList<Sound> sounds, string? empty)
         {
@@ -49,7 +49,7 @@ public sealed partial class MainWindow
             sections.Children.Add(BuildSoundSection(title, sounds, stories, empty ?? string.Empty));
         }
 
-        string noSounds = "등록한 소리가 없습니다.";
+        string noSounds = "등록된 오디오가 없습니다.";
 
         void Refresh()
         {
@@ -58,14 +58,14 @@ public sealed partial class MainWindow
             views.Clear();
             if (usage is null || library.Sounds.Count == 0)
             {
-                Add("소리", library.Sounds, noSounds);
+                Add("오디오", library.Sounds, noSounds);
             }
             else
             {
-                Add("배경 음악", library.Sounds.Where(sound => usage.SoundCatalogsOf(sound.Key).Contains("bgm")).ToList(), "대본이 bgm으로 부르는 소리가 없다.");
+                Add("배경 음악", library.Sounds.Where(sound => usage.SoundCatalogsOf(sound.Key).Contains("bgm")).ToList(), "배경 음악 사용처가 없습니다.");
                 Add("효과음", library.Sounds.Where(sound => usage.SoundCatalogsOf(sound.Key).Contains("sfx")).ToList(), "대본이 sfx로 부르는 소리가 없다.");
                 Add("목소리", library.Sounds.Where(sound => usage.SoundCatalogsOf(sound.Key).Contains("voice")).ToList(), "대본이 voice로 부르는 소리가 없다.");
-                Add("부르는 대본이 없는 소리", library.Sounds.Where(sound => usage.SoundCatalogsOf(sound.Key).Count == 0).ToList(), null);
+                Add("미사용 오디오", library.Sounds.Where(sound => usage.SoundCatalogsOf(sound.Key).Count == 0).ToList(), null);
             }
 
             SoundSections = views;

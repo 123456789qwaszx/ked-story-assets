@@ -43,7 +43,7 @@ public sealed record IntakeTarget(IntakeKind Kind, string Folder, string Label, 
         return new IntakeTarget(
             IntakeKind.Sound,
             Path.Combine(library.Project, AssetProject.AssetsFolder, AssetProject.AudioFolder),
-            "소리",
+            "오디오",
             Keys(library.Sounds.Select(s => (s.Key.StartsWith(prefix, StringComparison.Ordinal) ? s.Key[prefix.Length..] : s.Key, s.File))));
     }
 
@@ -57,7 +57,7 @@ public sealed record IntakeTarget(IntakeKind Kind, string Folder, string Label, 
         if (character.Outfits.FirstOrDefault(o => o.Key == key) is { Expressions.Count: > 0 } found)
         {
             string folder = Path.GetDirectoryName(found.Expressions[0].File)!;
-            return new IntakeTarget(IntakeKind.Expression, folder, $"{character.Key}의 옷 {key}", Keys(found.Expressions.Select(e => (e.Code, e.File))));
+            return new IntakeTarget(IntakeKind.Expression, folder, $"{character.Key}의 의상 {key}", Keys(found.Expressions.Select(e => (e.Code, e.File))));
         }
 
         return New(character.Folder, character.Key, key);
@@ -65,7 +65,7 @@ public sealed record IntakeTarget(IntakeKind Kind, string Folder, string Label, 
 
     /// <summary>아직 없는 인물 · 옷의 폴더 — 새 인물을 만들 때.</summary>
     public static IntakeTarget New(string characterFolder, string character, string outfit)
-        => new(IntakeKind.Expression, Path.Combine(characterFolder, outfit), $"{character}의 옷 {outfit}", new Dictionary<string, string>());
+        => new(IntakeKind.Expression, Path.Combine(characterFolder, outfit), $"{character}의 의상 {outfit}", new Dictionary<string, string>());
 
     /// <summary>파일의 확장자 — 그림은 PNG, 소리는 WAV.</summary>
     public string Extension => Kind == IntakeKind.Sound ? AssetProject.SoundExtension : AssetProject.PictureExtension;
@@ -143,7 +143,7 @@ public sealed class IntakePlan
     public int PlaceCount => Items.Count(item => item.WillPlace);
 
     /// <summary>확인의 머리 — "배경으로 넣기 — 4개 중 2개".</summary>
-    public string Title => $"{Target.Label}{(EndsWithConsonant(Target.Label) ? "으로" : "로")} 넣기 — {Items.Count}개 중 {PlaceCount}개";
+    public string Title => $"{Target.Label} 가져오기 · {Items.Count}개 중 {PlaceCount}개";
 
     /// <summary>확인에 덧붙이는 말 — 이모지 그림이면 움직임은 Character Rig에서 붙인다. 없으면 <c>null</c>.</summary>
     public string? Notice => Target.Kind == IntakeKind.Emoji
@@ -173,31 +173,24 @@ public sealed class IntakePlan
 
         return new IntakePlan(Target, Sources, _names, replaces);
     }
-
-    // 받침이 있으면 "으로" — "배경으로" · "소리로" · "옷 b로". 한글이 아니면 "로".
-    private static bool EndsWithConsonant(string text)
-    {
-        char last = text.Length > 0 ? text[^1] : ' ';
-        return last is >= '가' and <= '힣' && (last - '가') % 28 is not 0 and not 8;   // ㄹ 받침은 "로"
-    }
 }
 
 /// <summary>넣은 결과 — 넣은 것 · 건너뛴 것 · 막힌 것(까닭과 함께).</summary>
 public sealed record IntakeResult(IReadOnlyList<IntakeItem> Placed, IReadOnlyList<IntakeItem> Skipped, IReadOnlyList<(IntakeItem Item, string Why)> Failed)
 {
-    /// <summary>알림 줄의 글 — "배경 2개를 넣었다 · 1개를 건너뛰었다 · 1개는 막혔다(old_well.jpg — PNG가 아니다)".</summary>
+    /// <summary>알림 줄의 글 — "배경 2개 가져옴 · 1개 건너뜀 · 1개 실패 (old_well.jpg — PNG가 아니다)".</summary>
     public string Describe(string label)
     {
-        List<string> parts = [$"{label} {Placed.Count}개를 넣었다"];
+        List<string> parts = [$"{label} {Placed.Count}개 가져옴"];
 
         if (Skipped.Count > 0)
         {
-            parts.Add($"{Skipped.Count}개를 건너뛰었다");
+            parts.Add($"{Skipped.Count}개 건너뜀");
         }
 
         if (Failed.Count > 0)
         {
-            parts.Add($"{Failed.Count}개는 막혔다({string.Join(" · ", Failed.Select(f => $"{f.Item.SourceName} — {f.Why}"))})");
+            parts.Add($"{Failed.Count}개 실패 ({string.Join(" · ", Failed.Select(f => $"{f.Item.SourceName} — {f.Why}"))})");
         }
 
         return string.Join(" · ", parts);
@@ -432,12 +425,12 @@ public static class AssetIntake
 
             if (item.State != IntakeState.Blocked && !claimed.Add(item.Name))
             {
-                item = item with { State = IntakeState.Blocked, Why = "이 묶음에 같은 이름이 또 있다 — 이름을 고친다" };
+                item = item with { State = IntakeState.Blocked, Why = "파일 이름 중복 · 다른 이름을 입력하세요." };
             }
 
             if (item.State != IntakeState.Blocked && target.Existing.TryGetValue(item.Name, out string? existing))
             {
-                item = item with { State = IntakeState.Exists, Existing = existing, Why = "같은 이름이 있다", Replace = replaces.Contains(i) };
+                item = item with { State = IntakeState.Exists, Existing = existing, Why = "파일 이름 중복", Replace = replaces.Contains(i) };
             }
 
             items.Add(item);

@@ -18,7 +18,7 @@ public sealed class CharacterFitTests
         Assert.Equal(scale, fit.Scale);
         Assert.Equal(offsetY, fit.OffsetY);
         Assert.Equal(height, fit.PictureHeight);
-        Assert.Equal("옷 a의 01", fit.Basis);
+        Assert.Equal("의상 a · 표정 01", fit.Basis);
         Assert.Equal(string.Empty, fit.Note);
     }
 
@@ -34,9 +34,9 @@ public sealed class CharacterFitTests
         ScreenFit fit = CharacterFit.ToScreenHeight(Character(("a", 1845), ("b", 2022)))!;
 
         Assert.Equal(0.585366, fit.Scale);
-        Assert.Equal("옷 · 표정마다 그림의 높이가 다르다(1845 · 2022) — 다른 옷은 옷의 줄에서 그 옷으로 맞춘다", fit.Note);
+        Assert.Equal("의상별 표정 높이가 다릅니다 (1845 · 2022) · 의상 탭에서 개별 조정하세요.", fit.Note);
         Assert.Equal(
-            "화면 높이에 맞췄다 — 옷 a의 01의 높이 1845 → 배율 0.585366 · 자리 y 223.9024 · 옷 · 표정마다 그림의 높이가 다르다(1845 · 2022) — 다른 옷은 옷의 줄에서 그 옷으로 맞춘다",
+            "높이 맞춤 · 의상 a · 표정 01 (1845px) · 배율 0.585366 · 위치 Y 223.9024 · 의상별 표정 높이가 다릅니다 (1845 · 2022) · 의상 탭에서 개별 조정하세요.",
             fit.Describe());
     }
 
