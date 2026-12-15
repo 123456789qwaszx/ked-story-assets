@@ -47,6 +47,39 @@ public sealed partial class MainWindow
         }
     }
 
+    internal Silver.StudioWindow? CreateStudio()
+    {
+        if (FlushCharacterEdit() is not (null or CharacterWriteOutcome.Written or CharacterWriteOutcome.Same)) return null;
+        if (_library is not { } library || !library.Characters.Any(c => c.ExpressionCount > 0)) return null;
+        if (_audio?.Playing == true) Listen(p => p.Toggle());
+        var usage = AssetUsage.Of(_match);
+        var tracks = library.Sounds.OrderByDescending(s => usage?.SoundCatalogsOf(s.Key).Contains("bgm") == true).ToArray();
+
+        string? Apply(Character character, CharacterValues values)
+        {
+            if (_library?.Project != library.Project || !_library.Characters.Contains(character))
+                return "프로젝트가 변경되었습니다. 창을 다시 여세요.";
+            if (WriteCharacter(character.Key, values) is not (CharacterWriteOutcome.Written or CharacterWriteOutcome.Same))
+                return StatusText;
+            if (_selectedCharacter == character.Key) ShowCharacter();
+            else SelectCharacter(character.Key);
+            return null;
+        }
+
+        return new Silver.StudioWindow(library, _selectedCharacter, Stand, tracks, Apply);
+    }
+
+    internal async Task OpenStudio()
+    {
+        if (CreateStudio() is not { } window) return;
+        if (Screens.ScreenFromWindow(this) is { } screen)
+        {
+            window.Width = Math.Clamp(screen.WorkingArea.Width / screen.Scaling - 48, window.MinWidth, 1600);
+            window.Height = Math.Clamp(screen.WorkingArea.Height / screen.Scaling - 76, window.MinHeight, 900);
+        }
+        await window.ShowDialog(this);
+    }
+
     private Control BuildCharactersTab(AssetLibrary library)
     {
         CharacterDetail = null;
@@ -93,8 +126,12 @@ public sealed partial class MainWindow
         add.Padding = new Thickness(6, 3);
         add.FontSize = StudioStyle.Detail;
         var title = Caption("인물", StudioStyle.Heading);
+        var studio = ActionButton("Silver Studio", async () => await OpenStudio());
+        studio.HorizontalAlignment = HorizontalAlignment.Stretch;
+        studio.IsEnabled = library.Characters.Any(c => c.ExpressionCount > 0);
+        ToolTip.SetTip(studio, studio.IsEnabled ? "인물과 배경을 함께 보고 음악을 들으며 배치를 조정합니다." : "표정 PNG를 먼저 등록하세요.");
         var top = new StackPanel { Spacing = StudioStyle.Gap, Margin = new Thickness(0, 0, 0, 8),
-            Children = { Columns("*,Auto", title, add), search } };
+            Children = { Columns("*,Auto", title, add), studio, search } };
         var folder = StudioStyle.Quiet(PlaceButton("인물", AssetsPath(AssetProject.PortraitsFolder)));
         StudioStyle.WithIcon(folder, StudioStyle.Folder);
         folder.FontSize = StudioStyle.Detail;

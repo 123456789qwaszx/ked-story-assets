@@ -128,7 +128,7 @@ public sealed partial class MainWindow
         Scanning = DrawPeaks(sound.File, wave, message, _scan.Token);
     }
 
-    private static async Task DrawPeaks(string file, Waveform wave, TextBlock message, CancellationToken token)
+    internal static async Task DrawPeaks(string file, Waveform wave, TextBlock message, CancellationToken token)
     {
         try
         {

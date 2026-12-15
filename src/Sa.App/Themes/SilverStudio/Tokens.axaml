@@ -1,0 +1,74 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <!-- Generated from Silver Studio library.json. Bounds include the transparent icon grid. -->
+  <SolidColorBrush x:Key="Silver.Color.Ink" Color="#1D2125"/>
+  <SolidColorBrush x:Key="Silver.Color.Graphite" Color="#292D31"/>
+  <SolidColorBrush x:Key="Silver.Color.Black" Color="#16191C"/>
+  <SolidColorBrush x:Key="Silver.Color.Gunmetal" Color="#434B54"/>
+  <SolidColorBrush x:Key="Silver.Color.Slate" Color="#535D68"/>
+  <SolidColorBrush x:Key="Silver.Color.Fog" Color="#AFB7BF"/>
+  <SolidColorBrush x:Key="Silver.Color.Line" Color="#C8CDD1"/>
+  <SolidColorBrush x:Key="Silver.Color.Silver" Color="#D6DADB"/>
+  <SolidColorBrush x:Key="Silver.Color.Mist" Color="#E9EDEC"/>
+  <SolidColorBrush x:Key="Silver.Color.Cloud" Color="#F5F7F6"/>
+  <SolidColorBrush x:Key="Silver.Color.Paper" Color="#FAFBF9"/>
+  <SolidColorBrush x:Key="Silver.Color.White" Color="#FFFFFF"/>
+  <SolidColorBrush x:Key="Silver.Color.Yellow" Color="#F2DC3E"/>
+  <SolidColorBrush x:Key="Silver.Color.Gold" Color="#D3BA20"/>
+  <SolidColorBrush x:Key="Silver.Color.Orange" Color="#D88925"/>
+  <SolidColorBrush x:Key="Silver.Color.Error" Color="#C54839"/>
+  <SolidColorBrush x:Key="Silver.Color.LightError" Color="#FF9386"/>
+  <SolidColorBrush x:Key="Silver.Color.LightAmber" Color="#FFD186"/>
+  <SolidColorBrush x:Key="Silver.Color.Clear" Color="#00000000"/>
+  <SolidColorBrush x:Key="Silver.Color.Glass" Color="#F2F8FAF9"/>
+  <SolidColorBrush x:Key="Silver.Color.Shade" Color="#E820252B"/>
+  <SolidColorBrush x:Key="Silver.Light.Brush.fg" Color="#1D2125"/>
+  <SolidColorBrush x:Key="Silver.Light.Brush.sub" Color="#535D68"/>
+  <SolidColorBrush x:Key="Silver.Light.Brush.base" Color="#FAFBF9"/>
+  <SolidColorBrush x:Key="Silver.Light.Brush.bg" Color="#F5F7F6"/>
+  <SolidColorBrush x:Key="Silver.Light.Brush.border" Color="#C8CDD1"/>
+  <SolidColorBrush x:Key="Silver.Light.Brush.hover" Color="#E9EDEC"/>
+  <SolidColorBrush x:Key="Silver.Light.Brush.press" Color="#D6DADB"/>
+  <SolidColorBrush x:Key="Silver.Light.Brush.disabled" Color="#AFB7BF"/>
+  <SolidColorBrush x:Key="Silver.Light.Brush.input" Color="#E9EDEC"/>
+  <SolidColorBrush x:Key="Silver.Light.Brush.selected" Color="#1D2125"/>
+  <SolidColorBrush x:Key="Silver.Light.Brush.on" Color="#F2DC3E"/>
+  <SolidColorBrush x:Key="Silver.Light.Brush.warn" Color="#D88925"/>
+  <SolidColorBrush x:Key="Silver.Light.Brush.error" Color="#C54839"/>
+  <SolidColorBrush x:Key="Silver.Dark.Brush.fg" Color="#FAFBF9"/>
+  <SolidColorBrush x:Key="Silver.Dark.Brush.sub" Color="#D6DADB"/>
+  <SolidColorBrush x:Key="Silver.Dark.Brush.base" Color="#1D2125"/>
+  <SolidColorBrush x:Key="Silver.Dark.Brush.bg" Color="#292D31"/>
+  <SolidColorBrush x:Key="Silver.Dark.Brush.border" Color="#434B54"/>
+  <SolidColorBrush x:Key="Silver.Dark.Brush.hover" Color="#434B54"/>
+  <SolidColorBrush x:Key="Silver.Dark.Brush.press" Color="#535D68"/>
+  <SolidColorBrush x:Key="Silver.Dark.Brush.disabled" Color="#535D68"/>
+  <SolidColorBrush x:Key="Silver.Dark.Brush.input" Color="#16191C"/>
+  <SolidColorBrush x:Key="Silver.Dark.Brush.selected" Color="#F2DC3E"/>
+  <SolidColorBrush x:Key="Silver.Dark.Brush.on" Color="#1D2125"/>
+  <SolidColorBrush x:Key="Silver.Dark.Brush.warn" Color="#FFD186"/>
+  <SolidColorBrush x:Key="Silver.Dark.Brush.error" Color="#FF9386"/>
+  <StreamGeometry x:Key="Silver.Clip.CastMask">M0 0H112V62L98 76H0Z</StreamGeometry>
+  <StreamGeometry x:Key="Silver.Clip.SceneMask">M0 0H238V82L222 98H0Z</StreamGeometry>
+  <StreamGeometry x:Key="Silver.Clip.CoverMask">M0 0H48V48H0Z</StreamGeometry>
+  <StreamGeometry x:Key="Silver.Clip.PoseMask">M0 0h96v104h-96Z</StreamGeometry>
+  <StreamGeometry x:Key="Silver.Clip.PlateMask">M145 0H778L633 690H0Z</StreamGeometry>
+  <Thickness x:Key="Silver.Slice.PanelTitle">6,22,22,6</Thickness>
+  <Thickness x:Key="Silver.Slice.PanelBody">2,2,2,2</Thickness>
+  <Thickness x:Key="Silver.Slice.ViewBar">14,3,3,14</Thickness>
+  <Thickness x:Key="Silver.Slice.TopBar">2,2,2,2</Thickness>
+  <Thickness x:Key="Silver.Slice.MusicBar">2,2,2,2</Thickness>
+  <Thickness x:Key="Silver.Slice.Flyout">6,4,4,4</Thickness>
+  <Thickness x:Key="Silver.Slice.NumberRest">4,4,4,4</Thickness>
+  <Thickness x:Key="Silver.Slice.NumberHover">4,4,4,4</Thickness>
+  <Thickness x:Key="Silver.Slice.NumberFocus">4,4,4,4</Thickness>
+  <Thickness x:Key="Silver.Slice.NumberDisabled">4,4,4,4</Thickness>
+  <Thickness x:Key="Silver.Slice.NumberInvalid">4,4,4,4</Thickness>
+  <Thickness x:Key="Silver.Slice.ButtonRest">22,4,4,7</Thickness>
+  <Thickness x:Key="Silver.Slice.ButtonHover">22,4,4,7</Thickness>
+  <Thickness x:Key="Silver.Slice.ButtonPressed">22,4,4,7</Thickness>
+  <Thickness x:Key="Silver.Slice.ButtonSelected">22,4,4,7</Thickness>
+  <Thickness x:Key="Silver.Slice.ButtonDisabled">22,4,4,7</Thickness>
+  <Thickness x:Key="Silver.Slice.RailActive">1,1,1,1</Thickness>
+  <Thickness x:Key="Silver.Slice.RailBase">1,1,1,1</Thickness>
+  <Thickness x:Key="Silver.Slice.FocusRing">6,6,6,6</Thickness>
+</ResourceDictionary>
