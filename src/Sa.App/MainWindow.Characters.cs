@@ -114,6 +114,7 @@ public sealed partial class MainWindow
         foreach (string key in _dropZones.Keys.Where(k => k.StartsWith("옷 ") || k == "새 옷").ToList()) _dropZones.Remove(key);
         if (_library?.Characters.FirstOrDefault(c => c.Key == _selectedCharacter) is not { } character)
         {
+            SetLive(false);
             CharacterDetail = null;
             _characterDetail.Content = _inspector.Content = null;
             _edit = null;
@@ -138,7 +139,9 @@ public sealed partial class MainWindow
         ImageViewer viewer = new(true);
         ContentControl strip = new();
         TextBlock metadata = Hint("");
-        TextBlock usage = Hint("");
+        var usage = new ContentControl();
+        var scope = new ComboBox { ItemsSource = new[] { "표정", "의상", "인물 전체" }, SelectedIndex = 0 };
+        scope.SelectionChanged += (_, _) => _refreshReference?.Invoke();
         Button replace = ActionButton("표정 교체…", async () =>
         {
             if (outfits.SelectedItem is string o && faces.SelectedItem is string code)
@@ -156,9 +159,10 @@ public sealed partial class MainWindow
         var controls = new StackPanel { Spacing = 9, Children =
         {
             HistoryBar(), editor, Card(stand), Caption("선택한 표정"), metadata, Tools(replace),
-            Caption("대본 사용처"), usage,
+            Columns("*,130", Caption("대본 사용처"), scope), usage,
             Tools(PlaceButton("고른 인물", character.Folder), RemoveButton("인물 삭제…", "인물", character.Key, AssetRemoval.ForCharacter(character)))
         }};
+        if (character.Outfits.Count > 1) controls.Children.Insert(3, Coverage(character));
         if (outfitRows != null) controls.Children.Insert(3, new Expander
         {
             Header = "의상별 설정", Content = outfitRows, HorizontalAlignment = HorizontalAlignment.Stretch,
@@ -215,10 +219,12 @@ public sealed partial class MainWindow
             strip.Content = outfit == null ? null : strips[outfit.Key];
             if (previous != null) previous.ClearValue(BackgroundProperty);
             replace.IsEnabled = face != null;
-            viewer.ShowImage(face?.File, face?.Width ?? 0, face?.Height ?? 0);
+            viewer.ShowImage(face?.File, face?.Width ?? 0, face?.Height ?? 0, $"{outfit?.Key}/{face?.Code}");
             _refreshReference = null;
-            metadata.Text = usage.Text = "";
+            metadata.Text = "";
+            usage.Content = null;
             if (outfit == null || face == null) return;
+            QueueStand();
             _portraits[character.Key] = (outfit.Key, face.Code);
             var current = buttons[(outfit.Key, face.Code)];
             previous = current;
@@ -226,7 +232,12 @@ public sealed partial class MainWindow
             Dispatcher.UIThread.Post(() => current.BringIntoView(), DispatcherPriority.Loaded);
             metadata.Text = $"{outfit.Key}/{Path.GetFileName(face.File)}   ·   {face.Width} × {face.Height}   ·   {FileSize(face.File)}";
             var target = AssetRemoval.ForExpression(character, outfit, face);
-            _refreshReference = () => usage.Text = References(target);
+            _refreshReference = () => usage.Content = ReferenceList(scope.SelectedIndex switch
+            {
+                1 => AssetRemoval.ForOutfit(character, outfit),
+                2 => AssetRemoval.ForCharacter(character),
+                _ => target
+            });
             _refreshReference();
         }
         outfits.SelectionChanged += (_, _) => SelectFace();
@@ -240,20 +251,11 @@ public sealed partial class MainWindow
         body.PointerPressed += (_, e) => { if (e.Source is Image or Canvas) body.Focus(); };
         body.KeyDown += (_, e) =>
         {
-            if (e.Key is not (Key.Left or Key.Right) || e.Source is TextBox or ComboBox || faces.ItemCount == 0) return;
+            if (e.Key is not (Key.Left or Key.Right) || e.Source is TextBox or ComboBox or Slider || faces.ItemCount == 0) return;
             faces.SelectedIndex = Math.Clamp(faces.SelectedIndex + (e.Key == Key.Right ? 1 : -1), 0, faces.ItemCount - 1);
             e.Handled = true;
         };
         _characterDetail.Content = body;
-    }
-
-    private string References(RemovalTarget target)
-    {
-        if (_matching) return "검사 중…";
-        if (_match is not { Matched: true } match) return "대본 미검사";
-        var uses = AssetRemoval.UsesOf(target, match);
-        string note = match.Problems.Count > 0 ? "일부 대본 미검사 · " : "";
-        return note + (uses.Count == 0 ? "참조 없음" : $"{uses.Count}곳 · " + string.Join(", ", uses.Select(u => u.Story ?? AssetUsage.NoStory).Distinct()));
     }
 
     private async Task ReplaceImage(IntakeTarget target, string name)

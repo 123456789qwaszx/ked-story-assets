@@ -131,7 +131,7 @@ public sealed partial class MainWindow
             info.Children.Add(Caption("대본 키"));
             info.Children.Add(new SelectableTextBlock { Text = p.Key, TextWrapping = TextWrapping.Wrap });
             info.Children.Add(Caption("사용처"));
-            info.Children.Add(Hint(References(target)));
+            info.Children.Add(ReferenceList(target));
             info.Children.Add(Hint(AssetProject.Relative(library.Project, p.File)));
             var copy = ActionButton("선택 키 복사", async () =>
             {

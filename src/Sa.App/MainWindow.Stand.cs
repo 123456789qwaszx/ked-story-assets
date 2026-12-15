@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Threading;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
@@ -123,6 +124,12 @@ public sealed partial class MainWindow
         _standBackgroundBox = backgroundBox;
         _standBesideBox = besideBox;
         _standButton = button;
+        var live = new CheckBox { Content = "실시간 연결", IsChecked = _live, IsEnabled = button.IsEnabled };
+        _liveBox = live;
+        live.IsCheckedChanged += (_, _) => SetLive(live.IsChecked == true);
+        backgroundBox.SelectionChanged += (_, _) => QueueStand();
+        besideBox.SelectionChanged += (_, _) => QueueStand();
+        button.IsEnabled &= !_live;
 
         return new StackPanel
         {
@@ -131,22 +138,105 @@ public sealed partial class MainWindow
                 Caption("무대 미리보기"),
                 Columns("*,181", Hint("배경"), backgroundBox),
                 Columns("*,181", Hint("비교 인물"), besideBox),
-                button
+                Columns("Auto,*", live, button)
             }
         };
     }
 
-    private void StandInPlayer(string character)
+    private readonly DispatcherTimer _liveTimer = new() { Interval = TimeSpan.FromMilliseconds(150) };
+    private CheckBox? _liveBox;
+    private bool _live, _connected, _pendingStand;
+    private long _deadline;
+    private DateTime _requestTime, _sendAfter;
+
+    internal void SetLive(bool enabled)
+    {
+        if (enabled == _live) return;
+        _live = enabled;
+        _pendingStand = false;
+        _liveTimer.Stop();
+        if (_liveBox != null) _liveBox.IsChecked = enabled;
+        if (_standButton != null) _standButton.IsEnabled = !enabled && _liveBox?.IsEnabled == true;
+        if (!enabled || _library == null || CharacterDetail == null) return;
+        if (!ReadRequestTime(_library.Project, out _requestTime)) return;
+        // Player는 읽은 파일을 보관한다. 연결 직전의 요청은 한 번의 감시 주기를 보장한다.
+        _sendAfter = _requestTime > DateTime.UtcNow.AddMilliseconds(-600) ? DateTime.UtcNow.AddMilliseconds(600) : DateTime.MinValue;
+        _connected = PlayerLink.IsRunning(_library.Project);
+        _deadline = Environment.TickCount64 + 20000;
+        if (_connected)
+        {
+            if (PlayerLink.InstalledVersion(_outside) is { } version && version < PlayerLink.StandSince)
+            {
+                SetStatus("실시간 연결에는 Player 0.4 이상이 필요합니다.");
+                SetLive(false);
+                return;
+            }
+            QueueStand();
+            PumpStand();
+        }
+        else if (!StandInPlayer(CharacterDetail.Key)) SetLive(false);
+        if (_live) _liveTimer.Start();
+    }
+
+    private bool ReadRequestTime(string project, out DateTime time)
+    {
+        try
+        {
+            time = PlayerLink.RequestTime(project);
+            return true;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            time = default;
+            SetLive(false);
+            SetStatus(e.Message);
+            return false;
+        }
+    }
+
+    private void QueueStand()
+    {
+        if (!_live) return;
+        _pendingStand = true;
+        _liveTimer.Stop();
+        _liveTimer.Start();
+    }
+
+    internal void PumpStand()
+    {
+        if (!_live || _library == null) return;
+        var project = _library.Project;
+        if (!PlayerLink.IsRunning(project))
+        {
+            if (!_connected && Environment.TickCount64 < _deadline) return;
+            SetLive(false);
+            SetStatus("Player 연결이 종료되었습니다.");
+            return;
+        }
+        _connected = true;
+        if (!ReadRequestTime(project, out DateTime time)) return;
+        if (time != _requestTime)
+        {
+            SetLive(false);
+            SetStatus("Player 요청이 변경되어 실시간 연결을 해제했습니다.");
+            return;
+        }
+        if (!_pendingStand || CharacterDetail == null || DateTime.UtcNow < _sendAfter) return;
+        if (!StandInPlayer(CharacterDetail.Key, live: true)) SetLive(false);
+        _pendingStand = false;
+    }
+
+    private bool StandInPlayer(string character, bool live = false)
     {
         if (_library is not { } library)
         {
-            return;
+            return false;
         }
 
         // 기다리던 고침을 먼저 쓴다 — 플레이어가 읽을 값은 지금 칸의 값이어야 한다. 못 썼으면 그 까닭이 알림 줄에 남는다.
         if (FlushCharacterEdit() is CharacterWriteOutcome outcome and not (CharacterWriteOutcome.Written or CharacterWriteOutcome.Same))
         {
-            return;
+            return false;
         }
 
         StandRequest request = new(
@@ -154,6 +244,15 @@ public sealed partial class MainWindow
             _standBackground,
             _standBeside is { } beside ? new StandFigure(beside) : null);
 
-        SetStatus(PlayerLink.Stand(library.Project, request, _outside).Message);
+        if (live)
+        {
+            string? problem = PlayerLink.SendLive(library.Project, request, _requestTime);
+            if (problem == null && !ReadRequestTime(library.Project, out _requestTime)) return false;
+            SetStatus(problem ?? $"Player에 전송 · {request.Describe()}");
+            return problem == null;
+        }
+        var result = PlayerLink.Stand(library.Project, request, _outside);
+        SetStatus(result.Message);
+        return result.Done;
     }
 }

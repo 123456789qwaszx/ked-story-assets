@@ -172,7 +172,7 @@ public sealed class FakeBin(string work)
     {
         public string? Reveal(FolderSpot spot) => "쓰지 않는다";
 
-        public string? OpenStoryTools(string path) => "쓰지 않는다";
+        public string? OpenStoryTools(string path, string? line = null) => "쓰지 않는다";
 
         public string? FindPlayer(out string why)
         {

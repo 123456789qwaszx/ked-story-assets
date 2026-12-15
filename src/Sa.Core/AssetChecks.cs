@@ -60,7 +60,7 @@ public sealed record Finding(CheckRule Rule, Severity Severity, string What, str
     /// <summary>「인물 화면에서 보기」 — 그 인물의 키. 없으면 단추가 없다.</summary>
     public string? Character { get; init; }
 
-    /// <summary>「Story Tools에서 열기」 — 이야기의 이름(<c>stories/&lt;이야기&gt;</c>). 그 줄은 넘기지 못한다 — <see cref="Line"/>은 사람이 찾는다.</summary>
+    /// <summary>「Story Tools에서 열기」 — 이야기의 이름(<c>stories/&lt;이야기&gt;</c>). 줄 ID는 <see cref="Line"/>으로 넘긴다.</summary>
     public string? Story { get; init; }
 
     /// <summary>그 이야기에서 찾을 줄의 ID — 알릴 때 쓴다(Story Tools는 줄을 받지 못한다).</summary>

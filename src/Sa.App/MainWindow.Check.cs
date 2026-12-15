@@ -21,7 +21,7 @@ public sealed partial class MainWindow
     /// <summary>「인물 화면에서 보기」 — 인물 탭에서 그 인물을 고른다.</summary>
     internal const string CharacterAction = "인물 화면에서 보기";
 
-    /// <summary>「Story Tools에서 열기」 — 그 이야기 폴더를 넘긴다. 줄은 넘기지 못한다(Story Tools에 그 길이 없다).</summary>
+    /// <summary>「Story Tools에서 열기」 — 그 이야기 폴더를 넘긴다. 줄 ID가 있으면 함께 넘긴다.</summary>
     internal const string StoryToolsAction = "Story Tools에서 열기";
 
     /// <summary>점검의 요약 한 줄("잘못 2 · 살펴볼 것 1") — 시험이 본다.</summary>
@@ -130,6 +130,7 @@ public sealed partial class MainWindow
 
             case SoundAction:
                 SelectTab(2);
+                SelectSound(finding.Name);
                 break;
 
             case AddCharacterAction:
@@ -144,9 +145,14 @@ public sealed partial class MainWindow
         }
     }
 
-    // 이야기 폴더(stories/<이야기>)를 Story Tools에 넘긴다 — 그 연출 층이 열린다. 줄은 넘기지 못해 알림 줄에 적는다.
+    // 이야기 폴더(stories/<이야기>)를 Story Tools에 넘긴다 — 그 연출 층이 열린다. 줄 ID로 연출 위치를 고른다.
     private void OpenStory(string story, string? line)
     {
+        if (string.IsNullOrWhiteSpace(story) || story is "." or ".." || story.IndexOfAny(['/', '\\', ':', '\0']) >= 0)
+        {
+            SetStatus("이야기 이름을 확인하세요.");
+            return;
+        }
         string folder = Path.Combine(_library!.Project, AssetProject.StoriesFolder, story);
 
         if (!Directory.Exists(folder))
@@ -155,8 +161,8 @@ public sealed partial class MainWindow
             return;
         }
 
-        string lineNote = line is null ? string.Empty : $" — 줄 {line}은 거기서 찾는다(줄은 넘기지 못한다)";
-        SetStatus(_outside.OpenStoryTools(folder) is { } problem ? problem : $"Story Tools에 이야기 {story}를 넘겼다{lineNote}");
+        string lineNote = line is null ? string.Empty : $" — 줄 {line}";
+        SetStatus(_outside.OpenStoryTools(folder, line) is { } problem ? problem : $"Story Tools로 전송 · {story}{lineNote}");
     }
 
     private static List<string> ActionsOf(Finding finding)

@@ -174,6 +174,7 @@ public sealed partial class MainWindow
         }
 
         ShowFileLine(sheet);
+        QueueStand();
     }
 
     // 값 칸 — 배율 · 서는 자리 · 이모지의 자리(· 옷마다) · 「화면 높이에 맞추기」 · 파일 줄.

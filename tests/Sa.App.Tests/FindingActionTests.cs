@@ -133,7 +133,8 @@ public sealed class FindingActionTests
                 window.Act(Index(window, "배경 dune_day"), MainWindow.StoryToolsAction);
 
                 Assert.Equal(Path.Combine(project, "stories", "moon"), Assert.Single(outside.Opened));
-                Assert.Equal("Story Tools에 이야기 moon를 넘겼다 — 줄 mn01_007은 거기서 찾는다(줄은 넘기지 못한다)", window.StatusText);
+                Assert.Equal("Story Tools로 전송 · moon — 줄 mn01_007", window.StatusText);
+                Assert.Equal("mn01_007", outside.LastLine);
             }
             finally
             {

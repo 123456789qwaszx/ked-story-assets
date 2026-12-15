@@ -20,9 +20,11 @@ internal sealed class FakeOutside : IOutside
         return Problem;
     }
 
-    public string? OpenStoryTools(string path)
+    public string? LastLine { get; private set; }
+    public string? OpenStoryTools(string path, string? line = null)
     {
         Opened.Add(path);
+        LastLine = line;
         return Problem;
     }
 

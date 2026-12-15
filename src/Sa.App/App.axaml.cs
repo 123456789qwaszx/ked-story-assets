@@ -18,7 +18,10 @@ public partial class App : Application
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
             // 열 것은 경로 하나다 — 프로젝트 폴더나 그 안의 아무 자리(런처가 넘긴다). 없으면 빈 창이 뜬다.
-            desktop.MainWindow = new MainWindow(desktop.Args is { Length: > 0 } args ? args[0] : null);
+            MainWindow.RegisterLocation();
+            var window = new MainWindow(desktop.Args is { Length: > 0 } args ? args[0] : null);
+            if (desktop.Args is [_, "--asset", var file]) window.OpenAsset(file);
+            desktop.MainWindow = window;
         }
 
         base.OnFrameworkInitializationCompleted();

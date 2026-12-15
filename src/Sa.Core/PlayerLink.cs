@@ -225,19 +225,29 @@ public static class PlayerLink
     }
 
     // 한 번에 바꿔 쓴다 — 임시 파일의 이름은 .tmp로 끝낸다(.json으로 끝나면 플레이어가 그것까지 읽는다 — 런타임 §5.2).
-    private static string? WriteRequest(string project, StandRequest request)
+    public static string? SendLive(string project, StandRequest request, DateTime expected)
+        => WriteRequest(project, request, expected);
+
+    public static DateTime RequestTime(string project)
+        => File.GetLastWriteTimeUtc(Path.Combine(project, RequestFileName));
+
+    private static string? WriteRequest(string project, StandRequest request, DateTime? expected = null)
     {
         string path = Path.Combine(project, RequestFileName);
-        string temporary = path + ".tmp";
+        string temporary = path + $".{Guid.NewGuid():N}.tmp";
 
         try
         {
             File.WriteAllText(temporary, request.ToJson(), new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+            if (expected.HasValue && RequestTime(project) != expected)
+                throw new IOException("다른 도구에서 Player에 요청을 보냈습니다.");
             File.Move(temporary, path, overwrite: true);
             return null;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
+            try { File.Delete(temporary); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
             return exception.Message;
         }
     }

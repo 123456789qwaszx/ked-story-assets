@@ -189,7 +189,7 @@ public sealed class PlayerLinkTests : IDisposable
 
         public string? Reveal(FolderSpot spot) => throw new InvalidOperationException("세워 보기는 탐색기를 열지 않는다");
 
-        public string? OpenStoryTools(string path) => throw new InvalidOperationException("세워 보기는 Story Tools를 켜지 않는다");
+        public string? OpenStoryTools(string path, string? line = null) => throw new InvalidOperationException("세워 보기는 Story Tools를 켜지 않는다");
 
         public string? FindPlayer(out string why)
         {

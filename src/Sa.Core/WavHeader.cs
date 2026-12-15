@@ -72,7 +72,11 @@ public static class WavHeader
 
     /// <summary>흐름(처음부터 끝까지 찾아갈 수 있는 것)에서 머리를 읽는다.</summary>
     public static bool TryRead(Stream stream, out WavInfo? info, out string? problem)
+        => TryRead(stream, out info, out problem, out _, out _);
+
+    internal static bool TryRead(Stream stream, out WavInfo? info, out string? problem, out long dataOffset, out int frameBytes)
     {
+        dataOffset = frameBytes = 0;
         info = null;
         problem = null;
 
@@ -134,6 +138,7 @@ public static class WavHeader
             else if (chunk[..4].SequenceEqual("data"u8))
             {
                 // 길이를 적지 않고 쓰는 도구가 있다(0xFFFFFFFF) — 파일 끝까지로 본다.
+                dataOffset = start;
                 dataLength = Math.Min(size, available);
                 break;
             }
@@ -176,7 +181,7 @@ public static class WavHeader
 
         // 한 표본 묶음(모든 채널)의 크기 — 적힌 값이 맞지 않으면 비트에서 센다.
         int bytesPerSample = bits / 8;
-        int frameBytes = blockAlign >= bytesPerSample * channels ? blockAlign : bytesPerSample * channels;
+        frameBytes = blockAlign >= bytesPerSample * channels ? blockAlign : bytesPerSample * channels;
         long frames = dataLength / frameBytes;
 
         if (frames <= 0)

@@ -90,6 +90,9 @@ public sealed partial class MainWindow : Window
         // 창으로 돌아오면 폴더가 바뀌었는지 본다 — 탐색기나 다른 툴에서 재료를 넣었을 수 있다. 달라졌을 때만 다시 훑는다.
         Activated += (_, _) => ReloadIfChanged();
         InitCharacterEditing();
+        _liveTimer.Tick += (_, _) => PumpStand();
+        _soundTimer.Tick += (_, _) => Listen(p => p.Tick());
+        Closed += (_, _) => { SetLive(false); ReleaseSound(); };
 
         Rebuild();
 
@@ -176,12 +179,14 @@ public sealed partial class MainWindow : Window
     {
         if (_library?.Project != project)
         {
+            SetLive(false);
             _match = null;
             _histories.Clear();
             _portraits.Clear();
             _selectedCharacter = _standBackground = _standBeside = null;
             _characterQuery = "";
             _pictures = new();
+            SoundKey = null;
             _tabIndex = 0;
         }
 
@@ -250,7 +255,7 @@ public sealed partial class MainWindow : Window
         RefreshCheckTab();
         _refreshReference?.Invoke();
         _refreshPictures?.Invoke();
-        if (_tabs?.Items[2] is TabItem sound) sound.Content = BuildSoundsTab(_library, AssetUsage.Of(match));
+        _refreshSounds?.Invoke();
         if (_actionStatus == null && _status.Text?.StartsWith("인물 ") == true)
             SetStatus($"인물 {_library.Characters.Count} · 그림 {_library.PictureCount} · 소리 {_library.Sounds.Count} · 오류 및 경고 {IssueCount} · 정보 {_findings.Count - IssueCount}");
     }
@@ -289,7 +294,13 @@ public sealed partial class MainWindow : Window
         tabs.SelectedIndex = Math.Clamp(_tabIndex, 0, tabs.Items.Count - 1);
 
         // 탭 안의 목록에서 고르는 것도 이 이벤트로 올라온다 — 어느 쪽이든 지금 고른 탭을 적어 두면 된다.
-        tabs.SelectionChanged += (_, _) => _tabIndex = tabs.SelectedIndex;
+        tabs.SelectionChanged += (_, _) =>
+        {
+            if (_tabIndex == tabs.SelectedIndex) return;
+            _tabIndex = tabs.SelectedIndex;
+            if (_tabIndex == 2) SelectSound(SoundKey ?? _library.Sounds.FirstOrDefault()?.Key);
+            else ReleaseSound();
+        };
 
         _tabs = tabs;
         _body.Content = tabs;

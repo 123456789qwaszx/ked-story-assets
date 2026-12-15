@@ -12,7 +12,7 @@ public interface IOutside
     string? Reveal(FolderSpot spot);
 
     /// <summary>Story Tools를 켜고 경로 하나(이야기 폴더)를 넘긴다. 했으면 <c>null</c>, 못 했으면 까닭.</summary>
-    string? OpenStoryTools(string path);
+    string? OpenStoryTools(string path, string? line = null);
 
     /// <summary>플레이어의 실행 파일 — PC의 자리 파일(<c>player.txt</c>)을 읽기만 한다. 없으면 <c>null</c>과 까닭.</summary>
     string? FindPlayer(out string why);
@@ -71,7 +71,7 @@ public sealed class DesktopOutside(StScriptQuery st) : IOutside
         }
     }
 
-    public string? OpenStoryTools(string path)
+    public string? OpenStoryTools(string path, string? line = null)
     {
         if (st.FindSt(out string why) is not { } executable)
         {
@@ -89,6 +89,11 @@ public sealed class DesktopOutside(StScriptQuery st) : IOutside
         {
             ProcessStartInfo info = new(app) { UseShellExecute = false, WorkingDirectory = folder };
             info.ArgumentList.Add(path);
+            if (!string.IsNullOrEmpty(line))
+            {
+                info.ArgumentList.Add("--line");
+                info.ArgumentList.Add(line);
+            }
             using Process? process = Process.Start(info);
             return process is null ? "Story Tools를 켜지 못했다" : null;
         }

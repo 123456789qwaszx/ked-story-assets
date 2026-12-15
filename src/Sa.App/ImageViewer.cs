@@ -13,7 +13,14 @@ internal sealed class ImageViewer : DockPanel
     private readonly TextBlock _zoom = new() { FontSize = 12, VerticalAlignment = VerticalAlignment.Center };
     private readonly TextBlock _message = new() { HorizontalAlignment = HorizontalAlignment.Center,
         VerticalAlignment = VerticalAlignment.Center, IsHitTestVisible = false, TextWrapping = TextWrapping.Wrap };
-    private Image? _image;
+    private Image? _image, _reference;
+    private int _refWidth, _refHeight;
+    private string? _file;
+    private string _label = "";
+    private readonly WrapPanel _comparison = new() { IsVisible = false };
+    private readonly Slider _mix = new() { Minimum = 0, Maximum = 100, Width = 112 };
+    private readonly TextBlock _names = new() { VerticalAlignment = VerticalAlignment.Center, FontSize = 12 };
+    private string _pinned = "";
     private int _width, _height;
     private double _scale;
     private Point _offset;
@@ -53,9 +60,23 @@ internal sealed class ImageViewer : DockPanel
         if (portrait) tools.Children.Add(Tool("얼굴", () => Fit(true)));
         tools.Children.Add(backdrop);
         tools.Children.Add(_zoom);
+        if (portrait)
+        {
+            tools.Children.Add(Tool("기준 지정", Pin));
+            _mix.ValueChanged += (_, _) => Blend();
+            _comparison.Children.Add(_names);
+            _comparison.Children.Add(Tool("A", () => _mix.Value = 0));
+            _comparison.Children.Add(_mix);
+            _comparison.Children.Add(Tool("B", () => _mix.Value = 100));
+            _comparison.Children.Add(Tool("겹치기", () => _mix.Value = 50));
+            _comparison.Children.Add(Tool("해제", ClearPin));
+            foreach (Control c in _comparison.Children) c.Margin = new Thickness(0, 0, 5, 3);
+            SetDock(_comparison, Dock.Top);
+        }
         foreach (Control c in tools.Children) c.Margin = new Thickness(0, 0, 5, 2);
         SetDock(tools, Dock.Top);
         Children.Add(tools);
+        if (portrait) Children.Add(_comparison);
         Children.Add(new Panel { Children = { _view, _message } });
         _view.SizeChanged += (_, _) => { if (_fit) Fit(_crop); };
         _view.PointerWheelChanged += (_, e) =>
@@ -83,9 +104,46 @@ internal sealed class ImageViewer : DockPanel
         _view.DoubleTapped += (_, _) => Fit(false);
     }
 
-    public void ShowImage(string? file, int width, int height)
+    private void ClearPin()
     {
-        _view.Children.Clear();
+        if (_reference != null) _view.Children.Remove(_reference);
+        _reference = null;
+        _refWidth = _refHeight = 0;
+        _comparison.IsVisible = false;
+        if (_image != null) _image.Opacity = 1;
+        if (_fit) Fit(_crop);
+    }
+
+    private void Pin()
+    {
+        if (_file == null) return;
+        ClearPin();
+        _pinned = _label;
+        _refWidth = _width;
+        _refHeight = _height;
+        _reference = Thumbnails.Create(_file, _width, _height, Math.Min(8192, Math.Max(_width, _height)));
+        _reference.Stretch = Stretch.Fill;
+        _view.Children.Insert(0, _reference);
+        _comparison.IsVisible = true;
+        _mix.Value = 50;
+        Blend();
+        Place();
+    }
+
+    private void Blend()
+    {
+        if (_reference == null || _image == null) return;
+        double mix = _mix.Value / 100;
+        _reference.Opacity = mix >= 1 ? 0 : 1;
+        _image.Opacity = mix;
+        _names.Text = $"A {_pinned}   B {_label}   {mix:P0}";
+    }
+
+    public void ShowImage(string? file, int width, int height, string label = "")
+    {
+        _file = file;
+        _label = label;
+        if (_image != null) _view.Children.Remove(_image);
         _image = null;
         _zoom.Text = "";
         _message.Text = file == null ? "이미지가 없습니다" : "";
@@ -96,7 +154,9 @@ internal sealed class ImageViewer : DockPanel
             ok => _message.Text = ok ? "" : "이미지를 읽을 수 없습니다");
         _image.Stretch = Stretch.Fill;
         _view.Children.Add(_image);
-        Fit(_crop);
+        Blend();
+        if (_reference == null || _fit) Fit(_crop);
+        else Place();
     }
 
     private void Fit(bool crop)
@@ -104,9 +164,10 @@ internal sealed class ImageViewer : DockPanel
         _crop = crop;
         _fit = true;
         if (_image is null || _view.Bounds.Width <= 0 || _view.Bounds.Height <= 0) return;
-        _scale = Math.Min(_view.Bounds.Width / _width, _view.Bounds.Height / _height) * (crop ? 2.8 : 1);
-        _offset = new Point((_view.Bounds.Width - _width * _scale) / 2,
-            crop ? 0 : (_view.Bounds.Height - _height * _scale) / 2);
+        int width = Math.Max(_width, _refWidth), height = Math.Max(_height, _refHeight);
+        _scale = Math.Min(_view.Bounds.Width / width, _view.Bounds.Height / height) * (crop ? 2.8 : 1);
+        _offset = new Point((_view.Bounds.Width - width * _scale) / 2,
+            crop ? 0 : (_view.Bounds.Height - height * _scale) / 2);
         Place();
     }
 
@@ -127,6 +188,13 @@ internal sealed class ImageViewer : DockPanel
         _image.Height = _height * _scale;
         Canvas.SetLeft(_image, _offset.X);
         Canvas.SetTop(_image, _offset.Y);
+        if (_reference != null)
+        {
+            _reference.Width = _refWidth * _scale;
+            _reference.Height = _refHeight * _scale;
+            Canvas.SetLeft(_reference, _offset.X);
+            Canvas.SetTop(_reference, _offset.Y);
+        }
         _zoom.Text = $"{_scale:P0}";
     }
 }
