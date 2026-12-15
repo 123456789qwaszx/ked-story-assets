@@ -58,7 +58,7 @@ public sealed partial class MainWindow
             notice.Foreground = weight == Severity.Wrong ? WrongBrush : LookBrush;
         }
 
-        StackPanel rows = new() { Spacing = StudioStyle.Gap };
+        StackPanel rows = new() { Spacing = SilverStyle.Gap };
 
         foreach (Outfit outfit in character.Outfits)
         {
@@ -119,7 +119,7 @@ public sealed partial class MainWindow
         body.Children.Add(state);
         body.Children.Add(OutfitEmojiRow(edit, key, "이모지 기준점"));
         ShowOutfitRow(edit, key);
-        return new StackPanel { Spacing = StudioStyle.Gap, Children = { head, body } };
+        return new StackPanel { Spacing = SilverStyle.Gap, Children = { head, body } };
     }
 
     private void OutfitEdited(CharacterEdit edit, string outfit, double? scale = null, double? x = null, double? y = null)

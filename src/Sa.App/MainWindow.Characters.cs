@@ -48,39 +48,6 @@ public sealed partial class MainWindow
         }
     }
 
-    internal Silver.StudioWindow? CreateStudio()
-    {
-        if (FlushCharacterEdit() is not (null or CharacterWriteOutcome.Written or CharacterWriteOutcome.Same)) return null;
-        if (_library is not { } library || !library.Characters.Any(c => c.ExpressionCount > 0)) return null;
-        if (_audio?.Playing == true) Listen(p => p.Toggle());
-        var usage = AssetUsage.Of(_match);
-        var tracks = library.Sounds.OrderByDescending(s => usage?.SoundCatalogsOf(s.Key).Contains("bgm") == true).ToArray();
-
-        string? Apply(Character character, CharacterValues values)
-        {
-            if (_library?.Project != library.Project || !_library.Characters.Contains(character))
-                return "프로젝트가 변경되었습니다. 창을 다시 여세요.";
-            if (WriteCharacter(character.Key, values) is not (CharacterWriteOutcome.Written or CharacterWriteOutcome.Same))
-                return StatusText;
-            if (_selectedCharacter == character.Key) ShowCharacter();
-            else SelectCharacter(character.Key);
-            return null;
-        }
-
-        return new Silver.StudioWindow(library, _selectedCharacter, Stand, tracks, Apply);
-    }
-
-    internal async Task OpenStudio()
-    {
-        if (CreateStudio() is not { } window) return;
-        if (Screens.ScreenFromWindow(this) is { } screen)
-        {
-            window.Width = Math.Clamp(screen.WorkingArea.Width / screen.Scaling - 48, window.MinWidth, 1600);
-            window.Height = Math.Clamp(screen.WorkingArea.Height / screen.Scaling - 76, window.MinHeight, 900);
-        }
-        await window.ShowDialog(this);
-    }
-
     private Control BuildCharactersTab(AssetLibrary library)
     {
         CharacterDetail = null;
@@ -89,7 +56,7 @@ public sealed partial class MainWindow
         _refreshReference = null;
         ListBox list = new() { Background = Brushes.Transparent, Padding = new Thickness(0) };
         _characterList = list;
-        TextBox search = new() { Text = _characterQuery, PlaceholderText = "인물 검색", FontSize = StudioStyle.Body };
+        TextBox search = new() { Text = _characterQuery, PlaceholderText = "인물 검색", FontSize = SilverStyle.Body };
         _characterSearch = search;
         foreach (Character character in library.Characters)
         {
@@ -125,13 +92,13 @@ public sealed partial class MainWindow
         var add = ActionButton("＋ 추가", () => StartNewCharacter());
         ToolTip.SetTip(add, "새 인물 추가");
         add.Padding = new Thickness(6, 3);
-        add.FontSize = StudioStyle.Detail;
+        add.FontSize = SilverStyle.Detail;
         var title = SilverUi.Label($"등장인물  {library.Characters.Count}", 17, Brushes.White);
-        var dark = StudioStyle.Brush("#202429");
-        search.Background = StudioStyle.Brush("#32383E");
-        search.BorderBrush = StudioStyle.Brush("#535D65");
+        var dark = SilverStyle.Brush("#202429");
+        search.Background = SilverStyle.Brush("#32383E");
+        search.BorderBrush = SilverStyle.Brush("#535D65");
         search.Foreground = Brushes.White;
-        search.PlaceholderForeground = StudioStyle.Brush("#BBC6CE");
+        search.PlaceholderForeground = SilverStyle.Brush("#BBC6CE");
         add.Content = "＋";
         var top = new StackPanel { Spacing = 14, Margin = new Thickness(13,15,13,13),
             Children = { Columns("*,Auto", title, add), new ThemeVariantScope { RequestedThemeVariant = Avalonia.Styling.ThemeVariant.Dark, Child = search } } };
@@ -139,7 +106,8 @@ public sealed partial class MainWindow
         Symbol(folder, "Folder");
         folder.ContentTemplate = new Avalonia.Controls.Templates.FuncDataTemplate<string>((_, _) => SilverUi.Icon("Folder", 16, true));
         folder.Classes.Add("rail");
-        var libraryButton = ActionButton("인물 라이브러리", () => ShowCatalog(false));
+        var libraryButton = ActionButton("인물 라이브러리", () => SelectTab(0, secondary: true));
+        libraryButton.Name = "OpenCast";
         libraryButton.Content = SilverUi.Line(SilverUi.Icon("Grid", 15, true), SilverUi.Label("인물 라이브러리", 13, Brushes.White));
         libraryButton.HorizontalAlignment = HorizontalAlignment.Stretch;
         libraryButton.Background = Brushes.Transparent;
@@ -147,10 +115,16 @@ public sealed partial class MainWindow
         libraryButton.Padding = new Thickness(0);
         var foot = Columns("*,Auto", libraryButton, folder);
         foot.Height = 44;
-        foot.Background = StudioStyle.Brush("#333B41");
+        foot.Background = SilverStyle.Brush("#333B41");
         DockPanel.SetDock(foot, Dock.Bottom);
         var left = new DockPanel { Background = dark, Children = { foot, Below(top, list) } };
-        return Workspace(left, _characterDetail, Pane(_inspector));
+        var editor = Workspace(left, _characterDetail, Pane(_inspector));
+        var page = new ContentControl();
+        _showCharacterPage = () => page.Content = _castOpen
+            ? new Border { Padding = new Thickness(24,18), Child = CastLibrary(library) }
+            : editor;
+        _showCharacterPage();
+        return page;
     }
 
     private static Control BuildCharacterRow(AssetLibrary library, Character character)
@@ -159,10 +133,10 @@ public sealed partial class MainWindow
         TextBlock name = SilverUi.Label(character.Key, 15, Brushes.White);
         ToolTip.SetTip(name, character.Key);
         if (sheet.FileSeverity is { } severity)
-            name.Foreground = StudioStyle.Brush(severity == Severity.Wrong ? "#FF9E91" : "#FFD773");
+            name.Foreground = SilverStyle.Brush(severity == Severity.Wrong ? "#FF9E91" : "#FFD773");
         var row = new StackPanel { Spacing = 4, VerticalAlignment = VerticalAlignment.Center,
             Children = { name, SilverUi.Label($"의상 {character.Outfits.Count} · 표정 {character.ExpressionCount}", 12,
-                StudioStyle.Brush("#C3CCD1"), false) } };
+                SilverStyle.Brush("#C3CCD1"), false) } };
         if (character.Outfits.SelectMany(o => o.Expressions).FirstOrDefault() is not { } first) return row;
         return Columns("46,*", SilverUi.Crop(first,46,46), row);
     }
@@ -238,12 +212,12 @@ public sealed partial class MainWindow
             currentName.IsVisible = e.NewSize.Width > 580;
             crumbs.ColumnSpacing = compact ? 2 : 10;
             crumbs.Children[1].IsVisible = !compact;
-            header.ColumnSpacing = compact ? StudioStyle.Unit : StudioStyle.Gap;
+            header.ColumnSpacing = compact ? SilverStyle.Unit : SilverStyle.Gap;
             outfits.MaxWidth = compact ? 72 : 100;
             faces.MaxWidth = compact ? 72 : 90;
         };
         header.Margin = new Thickness(10, 8);
-        var head = new Border { Child = header, Background = StudioStyle.Panel };
+        var head = new Border { Child = header, Background = SilverStyle.Panel };
         var palette = FacePalette(character, outfits, faces);
         foreach (var (code, boxes) in _nameBoxes)
         {
@@ -266,7 +240,7 @@ public sealed partial class MainWindow
             Columns("Auto,*", photo, new StackPanel { VerticalAlignment = VerticalAlignment.Center, Spacing = 5, Children = { name, metadata } }),
             path, Columns("*,*", rename, replace),
             Columns("*,Auto", Caption("무대 배치", 14), adjust),
-            new Border { Background = StudioStyle.Shell, Padding = new Thickness(10), Child = transform }
+            new Border { Background = SilverStyle.Shell, Padding = new Thickness(10), Child = transform }
         }};
         var outfitPanel = new StackPanel { Spacing = 5 };
         if (outfitRows != null) outfitPanel.Children.Add(outfitRows);
@@ -274,7 +248,7 @@ public sealed partial class MainWindow
         var removeOutfit = new ContentControl();
 
 
-        var caption = Caption(character.Key, StudioStyle.Heading);
+        var caption = Caption(character.Key, SilverStyle.Heading);
         var basic = ActionButton("인물", () => SetScope(0));
         var costume = ActionButton("의상", () => SetScope(1));
         var portrait = ActionButton("표정", () => SetScope(2));
@@ -282,12 +256,12 @@ public sealed partial class MainWindow
         foreach (var item in switches) item.HorizontalAlignment = HorizontalAlignment.Stretch;
         var inspectorHead = new StackPanel { Spacing = 6, Margin = new Thickness(0, 0, 0, 8),
             Children = { Columns("Auto,*", Caption("속성", 18), HistoryBar()), Columns("*,*,*", switches), caption } };
-        var controls = new StackPanel { Spacing = StudioStyle.Inset, Margin = new Thickness(0, 0, 6, 0),
+        var controls = new StackPanel { Spacing = SilverStyle.Inset, Margin = new Thickness(0, 0, 6, 0),
             Children = { editor, outfitPanel, expression, Caption("대본 사용처"), usage, new Border { BorderBrush = LineBrush, BorderThickness = new Thickness(0,1,0,0), Padding = new Thickness(0,12,0,0), Child = stand } } };
         if (character.Outfits.Count > 1) controls.Children.Add(Coverage(character));
         var removeCharacter = RemoveButton("인물 삭제…", "인물", character.Key, AssetRemoval.ForCharacter(character));
 
-        controls.Children.Add(Tools(StudioStyle.Quiet(PlaceButton("고른 인물", character.Folder)), removeCharacter, removeOutfit));
+        controls.Children.Add(Tools(SilverStyle.Quiet(PlaceButton("고른 인물", character.Folder)), removeCharacter, removeOutfit));
         var scroll = Scroll(controls);
         _inspector.Content = Below(inspectorHead, scroll);
 
@@ -301,7 +275,7 @@ public sealed partial class MainWindow
         {
             _scope = index;
             for (int i = 0; i < switches.Length; i++)
-                StudioStyle.Select(switches[i], i == index, tab: true);
+                SilverStyle.Select(switches[i], i == index, tab: true);
             string? outfit = outfits.SelectedItem as string;
             string? code = faces.SelectedItem as string;
             caption.Text = index switch

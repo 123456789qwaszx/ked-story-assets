@@ -36,7 +36,7 @@ public sealed class ScriptMatchWindowTests
                 Assert.Equal("오류 1 · 경고 0 · 정보 1", window.CheckSummary);
                 Assert.Contains(window.FindingViews, view => view.Title == "배경 dune_day" && view.Where == $"{Scene} · 줄 mn01_007");
                 Assert.Contains(window.FindingViews, view => view.Title == "오디오 audio/spare_theme" && view.Why == "대본 사용처 없음");
-                Assert.Equal(new[] { "인물 1", "이미지 2", "오디오 2", "점검 1" }, window.TabTitles.ToArray());
+                Assert.Equal(new[] { "인물 1", "그림 2", "오디오 2", "점검 1" }, window.TabTitles.ToArray());
 
                 window.SelectTab(3);
                 RenderShots.Save(window, "check-matched");

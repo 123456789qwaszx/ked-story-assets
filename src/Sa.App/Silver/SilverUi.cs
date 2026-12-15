@@ -1,7 +1,6 @@
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
-using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
 using Avalonia.Markup.Xaml.Styling;
 using Avalonia.Media;
@@ -16,29 +15,23 @@ internal static class SilverUi
 {
     private static ResourceDictionary Read(string key)
     {
-        var uri = new Uri($"avares://KedStoryAssets/Themes/SilverStudio/{key}.axaml");
+        var uri = new Uri($"avares://KedStoryAssets/Themes/Silver/{key}.axaml");
         return (ResourceDictionary)new ResourceInclude(uri) { Source = uri }.Loaded;
     }
 
-    private static readonly ResourceDictionary Light = Read("Light"), Dark = Read("Dark"), Tokens = Read("Tokens");
-    public static IBrush Paint(string key) => (IBrush)Tokens["Silver.Color." + key]!;
-    public static IBrush Ink => Paint("Ink");
-    public static IBrush Slate => Paint("Slate");
-    public static IBrush Paper => Paint("Paper");
+    private static readonly ResourceDictionary Light = Read("Light"), Dark = Read("Dark");
     public static IImage Art(string key, bool dark = false) =>
         (IImage)(dark ? Dark["Silver.Dark." + key] : Light["Silver.Light." + key])!;
 
-    public static Geometry Mask(string name) => (Geometry)Tokens["Silver.Clip." + name + "Mask"]!;
     public static Image Icon(string key, double size = 20, bool dark = false) => new()
     {
         Source = Art(key, dark), Width = size, Height = size,
         VerticalAlignment = VerticalAlignment.Center, IsHitTestVisible = false
     };
-    public static Image Layer(string key) => new() { Source = Art(key), Stretch = Stretch.Fill, IsHitTestVisible = false };
     public static TextBlock Label(string text, double size = 15, IBrush? color = null, bool bold = true) => new()
     {
         Text = text, FontSize = size, FontWeight = bold ? FontWeight.Bold : FontWeight.Normal,
-        Foreground = color ?? Ink, VerticalAlignment = VerticalAlignment.Center,
+        Foreground = color ?? SilverStyle.Text, VerticalAlignment = VerticalAlignment.Center,
         TextTrimming = TextTrimming.CharacterEllipsis, MaxLines = 1
     };
 
@@ -80,20 +73,6 @@ internal static class SilverUi
         AutomationProperties.SetName(control, title);
     }
 
-    public static void Choose(Control parent, IEnumerable<string> titles, int selected, Action<int> choose)
-    {
-        var menu = new ContextMenu { Placement = PlacementMode.Bottom };
-        int i = 0;
-        foreach (var title in titles)
-        {
-            int index = i++;
-            var entry = new MenuItem { Header = title, Icon = index == selected ? Icon("Check", 16) : null };
-            entry.Click += (_, _) => choose(index);
-            menu.Items.Add(entry);
-        }
-        menu.Open(parent);
-    }
-
     // 상단 실루엣의 무게중심을 찾는다. 제한된 줄만 읽고 실제 배치와 저장값에는 관여하지 않는다.
     internal static double Center(Image image)
     {
@@ -132,17 +111,10 @@ internal static class SilverUi
         double scale = Math.Max((double)w / face.Width, h * 3.7 / face.Height);
         photo.Width = scale * face.Width;
         photo.Height = scale * face.Height;
-        var tile = new Canvas { Width = w, Height = h, Background = Paint("Silver"), ClipToBounds = true };
+        var tile = new Canvas { Width = w, Height = h, Background = SilverStyle.PortraitTile, ClipToBounds = true };
         Canvas.SetLeft(photo, (w - photo.Width) / 2);
         Canvas.SetTop(photo, -photo.Height * 0.015);
         tile.Children.Add(photo);
         return new Grid { Width = w, Height = h, Children = { tile } };
     }
-
-    public static LinearGradientBrush Fade(string from, string to, bool vertical = false) => new()
-    {
-        StartPoint = RelativePoint.TopLeft,
-        EndPoint = new RelativePoint(vertical ? 0 : 1, vertical ? 1 : 0, RelativeUnit.Relative),
-        GradientStops = { new GradientStop(Color.Parse(from), 0), new GradientStop(Color.Parse(to), 1) }
-    };
 }

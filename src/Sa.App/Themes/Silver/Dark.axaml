@@ -1,0 +1,126 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <DrawingImage x:Key="Silver.Dark.Character">
+    <DrawingImage.Drawing>
+      <DrawingGroup>
+        <GeometryDrawing Brush="Transparent" Geometry="M0 0H24V24H0Z"/>
+        <GeometryDrawing Geometry="M4.5 21v-1.75c0-8.35 15-8.35 15 0V21z M16 7a4 4 0 1 1-8 0a4 4 0 1 1 8 0Z"><GeometryDrawing.Pen><Pen Brush="#FAFBF9" Thickness="1.8" LineCap="Round" LineJoin="Round"/></GeometryDrawing.Pen></GeometryDrawing>
+      </DrawingGroup>
+    </DrawingImage.Drawing>
+  </DrawingImage>
+  <DrawingImage x:Key="Silver.Dark.Background">
+    <DrawingImage.Drawing>
+      <DrawingGroup>
+        <GeometryDrawing Brush="Transparent" Geometry="M0 0H24V24H0Z"/>
+        <GeometryDrawing Geometry="M2 4h20v16H2z M2 17l6-6 5 5 3-3 6 6 M18 8a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0"><GeometryDrawing.Pen><Pen Brush="#FAFBF9" Thickness="1.8" LineCap="Round" LineJoin="Round"/></GeometryDrawing.Pen></GeometryDrawing>
+      </DrawingGroup>
+    </DrawingImage.Drawing>
+  </DrawingImage>
+  <DrawingImage x:Key="Silver.Dark.Music">
+    <DrawingImage.Drawing>
+      <DrawingGroup>
+        <GeometryDrawing Brush="Transparent" Geometry="M0 0H24V24H0Z"/>
+        <GeometryDrawing Geometry="M9 17V5l12-2v12 M9 17a3.5 3 0 1 1-7 0 3.5 3 0 1 1 7 0 M21 15a3.5 3 0 1 1-7 0 3.5 3 0 1 1 7 0"><GeometryDrawing.Pen><Pen Brush="#FAFBF9" Thickness="1.8" LineCap="Round" LineJoin="Round"/></GeometryDrawing.Pen></GeometryDrawing>
+      </DrawingGroup>
+    </DrawingImage.Drawing>
+  </DrawingImage>
+  <DrawingImage x:Key="Silver.Dark.Next">
+    <DrawingImage.Drawing>
+      <DrawingGroup>
+        <GeometryDrawing Brush="Transparent" Geometry="M0 0H24V24H0Z"/>
+        <GeometryDrawing Geometry="M9 5l7 7-7 7"><GeometryDrawing.Pen><Pen Brush="#FAFBF9" Thickness="1.8" LineCap="Round" LineJoin="Round"/></GeometryDrawing.Pen></GeometryDrawing>
+      </DrawingGroup>
+    </DrawingImage.Drawing>
+  </DrawingImage>
+  <DrawingImage x:Key="Silver.Dark.Reset">
+    <DrawingImage.Drawing>
+      <DrawingGroup>
+        <GeometryDrawing Brush="Transparent" Geometry="M0 0H24V24H0Z"/>
+        <GeometryDrawing Geometry="M3 4v6h6 M3 10a9 9 0 1 1 2 8"><GeometryDrawing.Pen><Pen Brush="#FAFBF9" Thickness="1.8" LineCap="Round" LineJoin="Round"/></GeometryDrawing.Pen></GeometryDrawing>
+      </DrawingGroup>
+    </DrawingImage.Drawing>
+  </DrawingImage>
+  <DrawingImage x:Key="Silver.Dark.Previous">
+    <DrawingImage.Drawing>
+      <DrawingGroup>
+        <GeometryDrawing Brush="Transparent" Geometry="M0 0H24V24H0Z"/>
+        <GeometryDrawing Geometry="M15 5l-7 7 7 7"><GeometryDrawing.Pen><Pen Brush="#FAFBF9" Thickness="1.8" LineCap="Round" LineJoin="Round"/></GeometryDrawing.Pen></GeometryDrawing>
+      </DrawingGroup>
+    </DrawingImage.Drawing>
+  </DrawingImage>
+  <DrawingImage x:Key="Silver.Dark.Search">
+    <DrawingImage.Drawing>
+      <DrawingGroup>
+        <GeometryDrawing Brush="Transparent" Geometry="M0 0H24V24H0Z"/>
+        <GeometryDrawing Geometry="M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0ZM15 15l6 6"><GeometryDrawing.Pen><Pen Brush="#FAFBF9" Thickness="1.8" LineCap="Round" LineJoin="Round"/></GeometryDrawing.Pen></GeometryDrawing>
+      </DrawingGroup>
+    </DrawingImage.Drawing>
+  </DrawingImage>
+  <DrawingImage x:Key="Silver.Dark.Folder">
+    <DrawingImage.Drawing>
+      <DrawingGroup>
+        <GeometryDrawing Brush="Transparent" Geometry="M0 0H24V24H0Z"/>
+        <GeometryDrawing Geometry="M2 5h7l2 2h11v12H2zM2 10h20"><GeometryDrawing.Pen><Pen Brush="#FAFBF9" Thickness="1.8" LineCap="Round" LineJoin="Round"/></GeometryDrawing.Pen></GeometryDrawing>
+      </DrawingGroup>
+    </DrawingImage.Drawing>
+  </DrawingImage>
+  <DrawingImage x:Key="Silver.Dark.Import">
+    <DrawingImage.Drawing>
+      <DrawingGroup>
+        <GeometryDrawing Brush="Transparent" Geometry="M0 0H24V24H0Z"/>
+        <GeometryDrawing Geometry="M12 2v13m-5-5 5 5 5-5M3 15v6h18v-6"><GeometryDrawing.Pen><Pen Brush="#FAFBF9" Thickness="1.8" LineCap="Round" LineJoin="Round"/></GeometryDrawing.Pen></GeometryDrawing>
+      </DrawingGroup>
+    </DrawingImage.Drawing>
+  </DrawingImage>
+  <DrawingImage x:Key="Silver.Dark.Undo">
+    <DrawingImage.Drawing>
+      <DrawingGroup>
+        <GeometryDrawing Brush="Transparent" Geometry="M0 0H24V24H0Z"/>
+        <GeometryDrawing Geometry="M8 4 3 9l5 5M4 9h11a6 5 0 0 1 0 10H9"><GeometryDrawing.Pen><Pen Brush="#FAFBF9" Thickness="1.8" LineCap="Round" LineJoin="Round"/></GeometryDrawing.Pen></GeometryDrawing>
+      </DrawingGroup>
+    </DrawingImage.Drawing>
+  </DrawingImage>
+  <DrawingImage x:Key="Silver.Dark.Redo">
+    <DrawingImage.Drawing>
+      <DrawingGroup>
+        <GeometryDrawing Brush="Transparent" Geometry="M0 0H24V24H0Z"/>
+        <GeometryDrawing Geometry="M16 4l5 5-5 5m4-5H9a6 5 0 0 0 0 10h6"><GeometryDrawing.Pen><Pen Brush="#FAFBF9" Thickness="1.8" LineCap="Round" LineJoin="Round"/></GeometryDrawing.Pen></GeometryDrawing>
+      </DrawingGroup>
+    </DrawingImage.Drawing>
+  </DrawingImage>
+  <DrawingImage x:Key="Silver.Dark.Grid">
+    <DrawingImage.Drawing>
+      <DrawingGroup>
+        <GeometryDrawing Brush="Transparent" Geometry="M0 0H24V24H0Z"/>
+        <GeometryDrawing Geometry="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"><GeometryDrawing.Pen><Pen Brush="#FAFBF9" Thickness="1.8" LineCap="Round" LineJoin="Round"/></GeometryDrawing.Pen></GeometryDrawing>
+      </DrawingGroup>
+    </DrawingImage.Drawing>
+  </DrawingImage>
+  <DrawingImage x:Key="Silver.Dark.Audit">
+    <DrawingImage.Drawing>
+      <DrawingGroup>
+        <GeometryDrawing Brush="Transparent" Geometry="M0 0H24V24H0Z"/>
+        <GeometryDrawing Geometry="M16 3h-8v3h8zM16 4h4v17H4V4h4M8 13l3 3 5-6"><GeometryDrawing.Pen><Pen Brush="#FAFBF9" Thickness="1.8" LineCap="Round" LineJoin="Round"/></GeometryDrawing.Pen></GeometryDrawing>
+      </DrawingGroup>
+    </DrawingImage.Drawing>
+  </DrawingImage>
+  <DrawingImage x:Key="Silver.Dark.Brand">
+    <DrawingImage.Drawing>
+      <DrawingGroup>
+        <GeometryDrawing Brush="Transparent" Geometry="M0 0H40V32H0Z"/>
+        <GeometryDrawing Geometry="M1 2H10V14L22 2H34L20 16L34 30H22L10 18V30H1Z" Brush="#FAFBF9"/>
+        <GeometryDrawing Geometry="M25 16L38 3V16L31.5 22.5Z" Brush="#F2DC3E"/>
+      </DrawingGroup>
+    </DrawingImage.Drawing>
+  </DrawingImage>
+  <DrawingImage x:Key="Silver.Dark.Record">
+    <DrawingImage.Drawing>
+      <DrawingGroup>
+        <GeometryDrawing Brush="Transparent" Geometry="M0 0H32V32H0Z"/>
+        <GeometryDrawing Geometry="M31 16a15 15 0 1 1 -30 0a15 15 0 1 1 30 0Z" Brush="#FFFFFF"/>
+        <GeometryDrawing Geometry="M30 16a14 14 0 1 1 -28 0a14 14 0 1 1 28 0Z" Brush="#1D2125"/>
+        <GeometryDrawing Geometry="M21 16a5 5 0 1 1 -10 0a5 5 0 1 1 10 0Z" Brush="#FFFFFF"/>
+        <GeometryDrawing Geometry="M18 16a2 2 0 1 1 -4 0a2 2 0 1 1 4 0Z" Brush="#1D2125"/>
+      </DrawingGroup>
+    </DrawingImage.Drawing>
+  </DrawingImage>
+</ResourceDictionary>

@@ -89,7 +89,7 @@ public sealed partial class MainWindow
         Closing += (_, _) => FlushCharacterEdit();
         AddHandler(KeyDownEvent, (_, e) =>
         {
-            if (SelectedTab != 0 || _catalog.IsVisible || _finder.IsVisible || _sheet.IsVisible || !e.KeyModifiers.HasFlag(KeyModifiers.Control)) return;
+            if (SelectedTab != 0 || InCastLibrary || _finder.IsVisible || _sheet.IsVisible || !e.KeyModifiers.HasFlag(KeyModifiers.Control)) return;
             if (e.Key is not (Key.Z or Key.Y)) return;
             if (e.Source is TextBox) return;
             TraverseHistory(e.Key == Key.Y || e.KeyModifiers.HasFlag(KeyModifiers.Shift));
@@ -240,7 +240,7 @@ public sealed partial class MainWindow
         ShowFileLine(sheet);
 
         rows.IsEnabled = edit.Editable;
-        return new StackPanel { Spacing = StudioStyle.Gap, Children = { head, rows, _editorFileLine } };
+        return new StackPanel { Spacing = SilverStyle.Gap, Children = { head, rows, _editorFileLine } };
     }
 
     private void ShowFileLine(CharacterSheet sheet)
@@ -359,7 +359,7 @@ public sealed partial class MainWindow
             EditChanged();
         }
 
-        return new StackPanel { Spacing = StudioStyle.Unit, Children =
+        return new StackPanel { Spacing = SilverStyle.Unit, Children =
         {
             Row("배율", NumberField(prefix + "배율", scale, 0.01, 10, 0.01, CharacterFile.ScaleDigits,
                 (0.1, 2.0), 3, v => Apply(scale: v))),
@@ -407,7 +407,7 @@ public sealed partial class MainWindow
         if (!field.EndsWith("배율", StringComparison.Ordinal)) return Columns("92,*", box, slider);
         TextBlock percent = Caption($"{box.Value:0.##%}", 12);
         box.ValueChanged += (_, _) => percent.Text = $"{box.Value:0.##%}";
-        percent.Foreground = StudioStyle.Muted;
+        percent.Foreground = SilverStyle.Muted;
         percent.HorizontalAlignment = HorizontalAlignment.Right;
         return Columns("92,*,Auto", box, slider, percent);
     }
@@ -422,7 +422,7 @@ public sealed partial class MainWindow
             Maximum = (decimal)max,
             Increment = (decimal)step,
             FormatString = "0." + new string('#', digits),
-            FontSize = StudioStyle.Body,
+            FontSize = SilverStyle.Body,
             ShowButtonSpinner = false,
             TextAlignment = TextAlignment.Right,
             MinWidth = 48,

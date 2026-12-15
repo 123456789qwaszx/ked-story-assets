@@ -40,7 +40,7 @@ public sealed partial class MainWindow
         _redo = ActionButton("다시 실행", () => TraverseHistory(true));
         Symbol(_undo, "Undo");
         Symbol(_redo, "Redo");
-        _undo.FontSize = _redo.FontSize = StudioStyle.Detail;
+        _undo.FontSize = _redo.FontSize = SilverStyle.Detail;
         ToolTip.SetTip(_undo, "인물 설정 실행 취소 (Ctrl+Z)");
         ToolTip.SetTip(_redo, "다시 실행 (Ctrl+Y)");
         _saveLabel = Hint("");
@@ -58,7 +58,7 @@ public sealed partial class MainWindow
         {
             "저장 실패" => WrongBrush,
             "저장 대기" => LookBrush,
-            _ => StudioStyle.Muted
+            _ => SilverStyle.Muted
         };
         ToolTip.SetTip(_saveLabel, CharacterDetail?.Sheet.FileLine);
         _histories.TryGetValue(_edit.Key, out var history);

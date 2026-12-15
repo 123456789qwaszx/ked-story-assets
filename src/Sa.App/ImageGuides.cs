@@ -10,10 +10,10 @@ internal sealed class ImageGuides : Control
 {
     private Rect _bounds;
     private double _scale;
-    private static readonly IBrush Rail = StudioStyle.Brush("#24292F");
-    private static readonly IBrush Ink = StudioStyle.Brush("#C4CDD1");
-    private static readonly Pen Tick = new(StudioStyle.Brush("#74808B"));
-    private static readonly Pen Frame = new(StudioStyle.Brush("#66FFFFFF"));
+    private static readonly IBrush Rail = SilverStyle.Brush("#24292F");
+    private static readonly IBrush Ink = SilverStyle.Brush("#C4CDD1");
+    private static readonly Pen Tick = new(SilverStyle.Brush("#74808B"));
+    private static readonly Pen Frame = new(SilverStyle.Brush("#66FFFFFF"));
     private static readonly Pen Corner = new(Brushes.White, 2);
 
     public void Show(Rect rect, double scale)

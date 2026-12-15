@@ -37,7 +37,7 @@ public class L09Tests
                     w.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
                     Dispatcher.UIThread.RunJobs();
                 }
-                w.ShowCatalog(false);
+                w.SelectTab(0, secondary: true);
                 Search("02");
                 Assert.Equal("lily", w.CharacterDetail!.Key);
                 Assert.Equal("02", w.Stand!.Expression);
@@ -46,7 +46,7 @@ public class L09Tests
                 Assert.EndsWith("clear_sky.png", w.CurrentPicture);
                 w.SelectTab(0);
                 Assert.Equal("02", w.Stand!.Expression);
-                w.ShowCatalog(false);
+                w.SelectTab(0, secondary: true);
                 w.Reload();
                 HeadlessUi.Pump(w.Matching);
                 w.SelectTab(0);
@@ -73,7 +73,7 @@ public class L09Tests
             w.Show();
             try
             {
-                w.ShowCatalog(true);
+                w.SelectTab(2, secondary: true);
                 HeadlessUi.Pump(w.Matching);
                 Dispatcher.UIThread.RunJobs();
                 w.UpdateLayout();
@@ -155,7 +155,7 @@ public class L09Tests
                 Assert.Equal("02", w.Stand!.Expression);
                 Assert.Equal("해변 연습실", w.Stand.Background);
                 Dispatcher.UIThread.RunJobs();
-                RenderShots.Save(w, "Silver-Studio-L09");
+                RenderShots.Save(w, "Story-Assets-L10");
                 w.Width = 1180;
                 w.Height = 760;
                 w.SelectCharacter("앨리스");
@@ -165,13 +165,15 @@ public class L09Tests
                 w.GetVisualDescendants().OfType<ComboBox>().Single(c => c.Name == "ViewMode").SelectedIndex = 1;
                 Dispatcher.UIThread.RunJobs();
                 RenderShots.Save(w, "Placement");
-                w.ShowCatalog(false);
+                w.SelectTab(0, secondary: true);
                 RenderShots.Save(w, "Cast");
                 w.SelectTab(1);
                 RenderShots.Save(w, "Images");
                 w.SelectTab(2);
                 HeadlessUi.Pump(w.Scanning);
                 RenderShots.Save(w, "Audio");
+                w.SelectTab(2, secondary: true);
+                RenderShots.Save(w, "Voices");
                 w.SelectTab(3);
                 RenderShots.Save(w, "Check");
             }

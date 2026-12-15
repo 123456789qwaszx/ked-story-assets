@@ -93,6 +93,9 @@ internal static class RenderShots
         }
 
         System.IO.Directory.CreateDirectory(directory);
+        // 탭 전환 뒤 목록 항목이 화면에 붙어야 섬네일 요청이 등록된다.
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
         HeadlessUi.Pump(Thumbnails.Pending);
         Dispatcher.UIThread.RunJobs();
         Bitmap? frame = window.CaptureRenderedFrame();

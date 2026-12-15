@@ -9,19 +9,19 @@ namespace Sa.App;
 
 public sealed partial class MainWindow
 {
-    private static readonly IBrush Surface = StudioStyle.Panel;
-    private static readonly IBrush Active = StudioStyle.Selection;
-    private static readonly IBrush AccentText = StudioStyle.Light;
+    private static readonly IBrush Surface = SilverStyle.Panel;
+    private static readonly IBrush Active = SilverStyle.Selection;
+    private static readonly IBrush AccentText = SilverStyle.Light;
 
     private static Button ActionButton(string title, Action? action = null)
     {
-        Button button = new() { Content = title, FontSize = StudioStyle.Body, Padding = new Thickness(10, 4),
+        Button button = new() { Content = title, FontSize = SilverStyle.Body, Padding = new Thickness(10, 4),
             VerticalAlignment = VerticalAlignment.Center, HorizontalContentAlignment = HorizontalAlignment.Center };
         if (action != null) button.Click += (_, _) => action();
         return button;
     }
 
-    private static TextBlock Caption(string text, double size = StudioStyle.Body) => new()
+    private static TextBlock Caption(string text, double size = SilverStyle.Body) => new()
     {
         Text = text, FontSize = size, FontWeight = FontWeight.SemiBold,
         VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis
@@ -41,7 +41,7 @@ public sealed partial class MainWindow
 
     private static Grid Columns(string sizes, params Control[] controls)
     {
-        Grid grid = new() { ColumnDefinitions = new ColumnDefinitions(sizes), ColumnSpacing = StudioStyle.Gap };
+        Grid grid = new() { ColumnDefinitions = new ColumnDefinitions(sizes), ColumnSpacing = SilverStyle.Gap };
         for (int i = 0; i < controls.Length; i++)
         {
             Grid.SetColumn(controls[i], i);
@@ -58,7 +58,7 @@ public sealed partial class MainWindow
 
     private static Border Pane(Control child) => new()
     {
-        Background = Surface, Padding = new Thickness(StudioStyle.Inset), Child = child, CornerRadius = new CornerRadius(0)
+        Background = Surface, Padding = new Thickness(SilverStyle.Inset), Child = child, CornerRadius = new CornerRadius(0)
     };
 
     private static WrapPanel Tools(params Control[] items)
@@ -88,19 +88,19 @@ public sealed partial class MainWindow
     {
         foreach (var button in new[] { _leftPane, _rightPane, _focusPane })
         {
-            StudioStyle.Quiet(button);
-            button.FontSize = StudioStyle.Detail;
+            SilverStyle.Quiet(button);
+            button.FontSize = SilverStyle.Detail;
             button.Padding = new Thickness(10, 4);
             _paneTools.Children.Add(button);
         }
-        StudioStyle.WithIcon(_focusPane, StudioStyle.Focus);
+        SilverStyle.WithIcon(_focusPane, SilverStyle.Focus);
         _leftPane.Click += (_, _) => TogglePane(0);
         _rightPane.Click += (_, _) => TogglePane(1);
         _focusPane.Click += (_, _) => TogglePane(2);
         ToolTip.SetTip(_focusPane, "양쪽 패널 숨기기 / 복원 (F11)");
         AddHandler(KeyDownEvent, (_, e) =>
         {
-            if (_sheet.IsVisible || _finder.IsVisible || _catalog.IsVisible || SelectedTab is not (0 or 1)) return;
+            if (_sheet.IsVisible || _finder.IsVisible || InCastLibrary || SelectedTab is not (0 or 1)) return;
             if (SelectedTab == 1) _pictureKeys?.Invoke(e);
             if (e.Handled) return;
             if (e.Key == Key.F11 || (e.Key == Key.Escape && _layouts[SelectedTab].Focus))
@@ -114,7 +114,7 @@ public sealed partial class MainWindow
     private void UpdateWorkspace()
     {
         MarkSection();
-        _paneTools.IsVisible = !_catalog.IsVisible && _library != null && _tabIndex is 0 or 1;
+        _paneTools.IsVisible = !InCastLibrary && _library != null && _tabIndex is 0 or 1;
         if (_paneTools.IsVisible) _layouts[_tabIndex].Arrange?.Invoke();
     }
 
@@ -199,8 +199,8 @@ public sealed partial class MainWindow
             _leftPane.Content = tab == 0 ? "인물 목록" : "폴더";
             _rightPane.Content = "속성";
             _focusPane.Content = state.Focus ? "패널 복원" : "집중 보기";
-            StudioStyle.Option(_leftPane, showLeft);
-            StudioStyle.Option(_rightPane, showRight);
+            SilverStyle.Option(_leftPane, showLeft);
+            SilverStyle.Option(_rightPane, showRight);
         }
         state.Arrange = Arrange;
         grid.SizeChanged += (_, _) => Arrange();

@@ -15,7 +15,7 @@ public sealed partial class MainWindow
     private double _volume = 0.7;
     private bool _loop;
     private ContentControl _soundDetail = new(), _soundUses = new();
-    private Action? _highlightSound;
+    private Action<bool>? _highlightSound;
     internal string? SoundKey { get; private set; }
     internal Task Scanning { get; private set; } = Task.CompletedTask;
 
@@ -49,15 +49,15 @@ public sealed partial class MainWindow
         }
     }
 
-    private void HighlightSound() => _highlightSound?.Invoke();
+    private void HighlightSound(bool reveal = true) => _highlightSound?.Invoke(reveal);
 
-    internal void SelectSound(string? key)
+    internal void SelectSound(string? key, bool reveal = true)
     {
         if (_library?.Sounds.FirstOrDefault(s => s.Key == key) is not { } sound) return;
-        if (SoundKey == key && _audio != null) { HighlightSound(); return; }
+        if (SoundKey == key && _audio != null) { HighlightSound(reveal); return; }
         ReleaseSound();
         SoundKey = key;
-        HighlightSound();
+        HighlightSound(reveal);
         WavPreview source;
         try { source = new WavPreview(sound.File); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException)

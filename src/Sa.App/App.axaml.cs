@@ -24,7 +24,6 @@ public partial class App : Application
             if (desktop.Args is [_, "--asset", var portrait, "--background", var background] &&
                 window.OpenAsset(portrait) && window.Stand?.Backgrounds.Contains(background) == true)
                 window.ChooseStand(background: background);
-            if (desktop.Args is [_, "--studio"]) window.Opened += async (_, _) => await window.OpenStudio();
             desktop.MainWindow = window;
         }
 

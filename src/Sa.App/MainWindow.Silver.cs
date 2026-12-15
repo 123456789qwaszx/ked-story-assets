@@ -11,17 +11,18 @@ namespace Sa.App;
 
 public sealed partial class MainWindow
 {
-    private readonly ContentControl _catalog = new() { IsVisible = false };
     private readonly Border _finder = new() { IsVisible = false, Background = ScrimBrush };
     private readonly List<(Button Button, TextBlock Label, Control Mark)> _sections = [];
-    private bool _voices;
+    private bool _castOpen, _voiceOpen, _missingVoices;
+    private Action? _showCharacterPage, _showAudioPage;
+    private bool InCastLibrary => _tabIndex == 0 && _castOpen;
     private string _castQuery = "", _voiceQuery = "";
     private Action? _refreshVoices, _refreshFinder;
     private readonly Button _findButton = new() { Content = "통합 검색" };
 
     private static void Symbol(Button b, string icon, double size = 17)
     {
-        StudioStyle.Quiet(b);
+        SilverStyle.Quiet(b);
         b.Margin = default;
         b.ContentTemplate = new FuncDataTemplate<string>((_, _) => SilverUi.Icon(icon, size));
     }
@@ -29,30 +30,26 @@ public sealed partial class MainWindow
     private Control SilverHeader()
     {
         var logo = SilverUi.Line(SilverUi.Icon("Brand", 32), SilverUi.Label("Story Assets", 19));
-        _projectName.Margin = new Thickness(10,0,0,0);
-        _projectName.FontSize = 13;
-        _projectName.Foreground = StudioStyle.Muted;
-        _projectName.TextTrimming = TextTrimming.CharacterEllipsis;
         var nav = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center };
-        string[] icons = ["Player","Character","Adjust","Background","Music","Record","Audit"];
-        string[] labels = ["Studio","인물","정밀 편집","그림","음악·효과음","보이스","통합 점검"];
-        Action[] actions = [async () => await OpenStudio(), () => ShowCatalog(false), () => SelectTab(0),
-            () => SelectTab(1), () => SelectTab(2), () => ShowCatalog(true), () => SelectTab(3)];
-        for (int i = 0; i < actions.Length; i++)
+        string[] icons = ["Character", "Background", "Music", "Audit"];
+        string[] labels = ["인물", "그림", "오디오", "점검"];
+        for (int i = 0; i < labels.Length; i++)
         {
+            int index = i;
             var label = SilverUi.Label(labels[i], 14);
             var line = SilverUi.Line(SilverUi.Icon(icons[i], 17), label);
-            var mark = SilverUi.Row("*,16", new Border { Background = StudioStyle.Text },
-                new Border { Background = StudioStyle.Brush("#F4DC37") });
+            var mark = SilverUi.Row("*,16", new Border { Background = SilverStyle.Text },
+                new Border { Background = SilverStyle.Brush("#F4DC37") });
             mark.Height = 4;
             mark.VerticalAlignment = VerticalAlignment.Bottom;
-            var button = SilverUi.Press(labels[i], new Grid { Children = { line, mark } }, actions[i]);
+            var button = SilverUi.Press(labels[i], new Grid { Children = { line, mark } }, () => { if (_tabs != null) _tabs.SelectedIndex = index; });
+            button.Name = $"Section{index}";
             button.VerticalContentAlignment = VerticalAlignment.Stretch;
             _sections.Add((button, label, mark));
             nav.Children.Add(button);
         }
-        StudioStyle.Quiet(_findButton);
-        var findLabel = SilverUi.Label("통합 검색   Ctrl K", 12, StudioStyle.Muted);
+        SilverStyle.Quiet(_findButton);
+        var findLabel = SilverUi.Label("통합 검색   Ctrl K", 12, SilverStyle.Muted);
         _findButton.Content = SilverUi.Line(SilverUi.Icon("Search", 17), findLabel);
         _findButton.Click += (_, _) => ShowFinder();
         ToolTip.SetTip(_findButton, "통합 검색  Ctrl+K");
@@ -61,19 +58,19 @@ public sealed partial class MainWindow
         Symbol(_open, "Import");
         var tools = SilverUi.Line(_findButton, _explore, _reload, _open);
         tools.Spacing = 0;
-        var header = Columns("Auto,*,Auto,*,Auto", logo, _projectName, nav, new Border(), tools);
-        header.Background = StudioStyle.Panel;
+        logo.HorizontalAlignment = HorizontalAlignment.Left;
+        tools.HorizontalAlignment = HorizontalAlignment.Right;
+        var header = Columns("*,Auto,*", logo, nav, tools);
+        header.Background = SilverStyle.Panel;
         header.SizeChanged += (_, e) =>
         {
             var w = e.NewSize.Width;
-            findLabel.IsVisible = w >= 1350;
-            logo.IsVisible = w >= 970;
-            _projectName.IsVisible = w >= 1140 && _library != null;
+            findLabel.IsVisible = w >= 1040;
             header.Height = w < 1000 ? 43 : w < 1350 ? 53 : 63;
             foreach (var (b, l, _) in _sections)
             {
-                b.Padding = new Thickness(w < 970 ? 5 : w < 1350 ? 10 : 16, 0);
-                l.FontSize = w < 970 ? 12 : 14;
+                b.Padding = new Thickness(w < 970 ? 11 : w < 1350 ? 20 : 26, 0);
+                l.FontSize = w < 970 ? 13 : 15;
                 ((StackPanel)l.Parent!).Spacing = w < 970 ? 3 : 7;
             }
         };
@@ -82,46 +79,25 @@ public sealed partial class MainWindow
             if (_sheet.IsVisible || _library == null) return;
             if (e.Key == Key.K && e.KeyModifiers == KeyModifiers.Control) { ShowFinder(); e.Handled = true; }
             else if (_finder.IsVisible && e.Key == Key.Escape) { HideFinder(); e.Handled = true; }
-            else if (_catalog.IsVisible && !_finder.IsVisible && e.Key == Key.Escape) { CloseCatalog(); e.Handled = true; }
+            else if (e.Key == Key.Escape && (InCastLibrary || (_tabIndex == 2 && _voiceOpen)))
+            {
+                SelectTab(_tabIndex);
+                e.Handled = true;
+            }
         }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
-        return new Border { Background = StudioStyle.Panel, Padding = new Thickness(14,0), Child = header };
+        return new Border { Background = SilverStyle.Panel, Padding = new Thickness(14,0), Child = header };
     }
 
     private void MarkSection()
     {
-        int index = _catalog.IsVisible ? _voices ? 5 : 1 : _tabIndex switch { 0 => 2, 1 => 3, 2 => 4, _ => 6 };
         _findButton.IsEnabled = _library != null;
-        _projectName.IsVisible = _library != null && Bounds.Width >= 1168;
         for (int i = 0; i < _sections.Count; i++)
         {
             var (button,label,mark) = _sections[i];
-            button.IsEnabled = _library != null && (i != 0 || _library.Characters.Any(c => c.ExpressionCount > 0));
-            mark.IsVisible = _library != null && index == i;
-            label.Foreground = mark.IsVisible ? StudioStyle.Text : StudioStyle.Muted;
+            button.IsEnabled = _library != null;
+            mark.IsVisible = _library != null && _tabIndex == i;
+            label.Foreground = mark.IsVisible ? SilverStyle.Text : SilverStyle.Muted;
         }
-    }
-
-    private void CloseCatalog()
-    {
-        if (!_catalog.IsVisible) return;
-        _catalog.Content = null;
-        _catalog.IsVisible = false;
-        _refreshVoices = null;
-        _body.IsVisible = true;
-        UpdateWorkspace();
-    }
-
-    internal void ShowCatalog(bool voices)
-    {
-        if (_library is not { } library) return;
-        if (_audio?.Playing == true) Listen(p => p.Toggle());
-        _voices = voices;
-        _refreshVoices = null;
-        _catalog.Content = new Border { Padding = new Thickness(24,18),
-            Child = voices ? VoiceLibrary(library) : CastLibrary(library) };
-        _body.IsVisible = false;
-        _catalog.IsVisible = true;
-        UpdateWorkspace();
     }
 
     private void EditCast(string key)
@@ -133,7 +109,7 @@ public sealed partial class MainWindow
 
     private Control CastLibrary(AssetLibrary lib)
     {
-        var query = new TextBox { Text = _castQuery, PlaceholderText = "이름 또는 의상 검색", Width = 230 };
+        var query = new TextBox { Name = "CastQuery", Text = _castQuery, PlaceholderText = "이름 또는 의상 검색", Width = 230 };
         var tiles = new WrapPanel();
         var title = Caption("", 21);
         var add = ActionButton("＋ 새 인물", () => { SelectTab(0); StartNewCharacter(); });
@@ -151,8 +127,8 @@ public sealed partial class MainWindow
             card.Width = 162;
             card.Tag = c;
             card.Margin = new Thickness(0,0,12,12);
-            card.Background = StudioStyle.Panel;
-            card.BorderBrush = _selectedCharacter == c.Key ? StudioStyle.Text : Brushes.Transparent;
+            card.Background = SilverStyle.Panel;
+            card.BorderBrush = _selectedCharacter == c.Key ? SilverStyle.Text : Brushes.Transparent;
             card.BorderThickness = new Thickness(2);
             tiles.Children.Add(card);
         }
@@ -171,7 +147,11 @@ public sealed partial class MainWindow
         }
         query.TextChanging += (_, _) => Filter();
         Filter();
-        var bar = Columns("*,Auto,Auto", title, query, add);
+        var back = ActionButton("편집으로 돌아가기", () => SelectTab(0));
+        back.Name = "ReturnToEditor";
+        back.Content = SilverUi.Line(SilverUi.Icon("Previous", 15), Caption("편집으로 돌아가기"));
+        ToolTip.SetTip(back, "인물 편집으로 돌아가기 (Esc)");
+        var bar = Columns("Auto,*,Auto,Auto", back, title, query, add);
         bar.Margin = new Thickness(0,0,0,16);
         return Below(bar, Scroll(tiles));
     }
@@ -182,11 +162,11 @@ public sealed partial class MainWindow
     private Control VoiceLibrary(AssetLibrary lib)
     {
         var files = lib.Sounds.DistinctBy(s => s.Key).ToDictionary(s => s.Key);
-        var query = new TextBox { PlaceholderText = "이야기 · 줄 ID · 파일명 검색", Width = 270, Text = _voiceQuery };
-        var missing = new CheckBox { Content = "누락만" };
+        var query = new TextBox { Name = "VoiceQuery", PlaceholderText = "이야기 · 줄 ID · 파일명 검색", Width = 270, Text = _voiceQuery };
+        var missing = new CheckBox { Content = "누락만", IsChecked = _missingVoices };
         var title = Caption("보이스", 21);
         var state = Hint("");
-        var list = new ListBox { Name = "VoiceList", Background = StudioStyle.Panel };
+        var list = new ListBox { Name = "VoiceList", Background = SilverStyle.Panel };
         Sound? SoundFor(ScriptUse use) => files.GetValueOrDefault(AssetUsage.KeyOf(UseKind.Sound, use.Name));
         list.ItemTemplate = new FuncDataTemplate<ScriptUse>((u, _) =>
         {
@@ -203,6 +183,7 @@ public sealed partial class MainWindow
         });
         void Filter()
         {
+            _missingVoices = missing.IsChecked == true;
             _voiceQuery = query.Text?.Trim() ?? "";
             var results = VoiceUses.Where(u => (missing.IsChecked != true || SoundFor(u) == null) &&
                 $"{u.Story} {u.Where} {u.Name}".Contains(_voiceQuery,StringComparison.OrdinalIgnoreCase)).ToArray();
@@ -240,7 +221,9 @@ public sealed partial class MainWindow
             yield return new("보이스",$"{u.Story}  /  {u.Line}  /  {u.Name}", () =>
             {
                 _voiceQuery = u.Line ?? u.Name;
-                ShowCatalog(true);
+                _missingVoices = false;
+                if (_voiceOpen) _showAudioPage?.Invoke();
+                SelectTab(2, secondary: true);
             });
     }
 
@@ -256,7 +239,7 @@ public sealed partial class MainWindow
     {
         if (_library is not { } lib || _finder.IsVisible) return;
         var query = new TextBox { Name = "GlobalQuery", PlaceholderText = "인물 · 표정 · 그림 · 오디오 · 줄 ID 검색" };
-        var results = new ListBox { Name = "Results", Background = StudioStyle.Panel,
+        var results = new ListBox { Name = "Results", Background = SilverStyle.Panel,
             ItemTemplate = new FuncDataTemplate<Hit>((h, _) => h == null ? null : Columns("76,*", FieldLabel(h.Kind), Caption(h.Name, 14))) };
         var info = Hint("");
         void Refresh()
@@ -276,7 +259,7 @@ public sealed partial class MainWindow
         _refreshFinder = Refresh;
         query.TextChanging += (_, _) => Refresh();
         results.DoubleTapped += (_, _) => Go();
-        var pane = new Border { MaxHeight = 520, Width = 620, Background = StudioStyle.Panel,
+        var pane = new Border { MaxHeight = 520, Width = 620, Background = SilverStyle.Panel,
             Padding = new Thickness(16), Margin = new Thickness(20), Child = Below(new StackPanel { Spacing = 9,
             Margin = new Thickness(0,0,0,9), Children = { Columns("*,Auto", query, ActionButton("닫기", HideFinder)), info } }, results) };
         pane.AddHandler(KeyDownEvent, (_, e) =>

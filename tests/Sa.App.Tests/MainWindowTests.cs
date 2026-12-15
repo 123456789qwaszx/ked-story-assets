@@ -19,7 +19,7 @@ public sealed class MainWindowTests
 
             try
             {
-                Assert.Equal("Story Assets", window.ProjectTitle);
+                Assert.Equal("Story Assets", window.Title);
                 Assert.Empty(window.TabTitles);
                 Assert.Empty(window.CharacterKeys);
                 Assert.Null(window.CharacterDetail);
@@ -49,7 +49,7 @@ public sealed class MainWindowTests
                 window.OpenProject(bench.Work);
 
                 Assert.Contains("프로젝트가 아니다", window.StatusText);
-                Assert.Equal("지어낸 작품", window.ProjectTitle);
+                Assert.Equal("Story Assets — 지어낸 작품", window.Title);
                 Assert.Equal(new[] { "mina", "sora" }, window.CharacterKeys.ToArray());
             }
             finally
@@ -73,8 +73,8 @@ public sealed class MainWindowTests
 
             try
             {
-                Assert.Equal("지어낸 작품", window.ProjectTitle);
-                Assert.Equal(new[] { "인물 2", "이미지 4", "오디오 1", "점검 5" }, window.TabTitles.ToArray());
+                Assert.Equal("Story Assets — 지어낸 작품", window.Title);
+                Assert.Equal(new[] { "인물 2", "그림 4", "오디오 1", "점검 5" }, window.TabTitles.ToArray());
                 Assert.Contains("인물 2", window.StatusText);
 
                 // 첫 인물이 골라져 있다.
@@ -207,7 +207,7 @@ public sealed class MainWindowTests
 
             try
             {
-                Assert.Equal(new[] { "인물 1", "이미지 0", "오디오 0", "점검" }, window.TabTitles.ToArray());
+                Assert.Equal(new[] { "인물 1", "그림 0", "오디오 0", "점검" }, window.TabTitles.ToArray());
                 Assert.Equal("오류 0 · 경고 0 · 정보 0", window.CheckSummary);
                 Assert.Empty(window.FindingViews);
             }

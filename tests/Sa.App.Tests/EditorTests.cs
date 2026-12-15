@@ -10,7 +10,7 @@ using Sa.Core.Tests;
 
 namespace Sa.App.Tests;
 
-public sealed class StudioTests
+public sealed class EditorTests
 {
     private static void Run(Action<MainWindow, string> test, int expressions = 6)
     {

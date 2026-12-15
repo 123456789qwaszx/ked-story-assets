@@ -18,9 +18,9 @@ public sealed partial class MainWindow
         var figure = new Border { Cursor = new Cursor(StandardCursorType.SizeAll) };
         var vertical = new Border { Width = 1, Background = Brushes.White, Opacity = 0.42 };
         var horizontal = new Border { Height = 1, Background = Brushes.White, Opacity = 0.42 };
-        var scaleGrip = new Border { Name = "ScaleGrip", Width = 16, Height = 16, Background = StudioStyle.Brush("#F4DC37"), CornerRadius = new CornerRadius(3),
+        var scaleGrip = new Border { Name = "ScaleGrip", Width = 16, Height = 16, Background = SilverStyle.Brush("#F4DC37"), CornerRadius = new CornerRadius(3),
             BorderBrush = Surface, BorderThickness = new Thickness(2), Cursor = new Cursor(StandardCursorType.SizeNorthSouth) };
-        var marker = new Border { Name = "EmojiGrip", Width = 18, Height = 18, Background = StudioStyle.Brush("#EE8834"), CornerRadius = new CornerRadius(9),
+        var marker = new Border { Name = "EmojiGrip", Width = 18, Height = 18, Background = SilverStyle.Brush("#EE8834"), CornerRadius = new CornerRadius(9),
             BorderBrush = Surface, BorderThickness = new Thickness(2), Cursor = new Cursor(StandardCursorType.SizeAll) };
         ToolTip.SetTip(scaleGrip, "위아래로 드래그해 배율 조절");
         ToolTip.SetTip(marker, "드래그해 이모지 기준점 설정");

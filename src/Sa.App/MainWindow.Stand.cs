@@ -138,11 +138,8 @@ public sealed partial class MainWindow
         besideBox.SelectionChanged += (_, _) => QueueStand();
         button.IsEnabled &= !_live;
 
-        var studio = ActionButton("Studio에서 확인", async () => await OpenStudio());
-        studio.Classes.Add("primary");
-        studio.IsEnabled = character.ExpressionCount > 0;
-        studio.Height = 40;
-        studio.HorizontalAlignment = HorizontalAlignment.Stretch;
+        button.Classes.Add("primary");
+        button.Height = 36;
         var scene = new Border { ClipToBounds = true, Height = 64 };
         void Scene()
         {
@@ -159,10 +156,10 @@ public sealed partial class MainWindow
         {
             Spacing = 7, Children =
             {
-                Caption("장면 확인", 14), scene,
+                Caption("무대 미리보기", 14), scene,
                 Columns("76,*", FieldLabel("배경"), backgroundBox),
                 Columns("76,*", FieldLabel("비교 인물"), besideBox),
-                studio, Columns("Auto,*", live, button)
+                Columns("Auto,*", live, button)
             }
         };
     }

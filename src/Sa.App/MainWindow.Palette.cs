@@ -47,19 +47,19 @@ public sealed partial class MainWindow
             if (outfits.SelectedItem is string key) OpenIntake(IntakeTarget.Outfit(character, key), files);
         });
         var options = ActionButton("썸네일 ▾");
-        options.Flyout = new Flyout { Content = new StackPanel { Spacing = StudioStyle.Gap,
+        options.Flyout = new Flyout { Content = new StackPanel { Spacing = SilverStyle.Gap,
             Children = { Columns("*,Auto", Caption("크기"), size), crop } } };
         add.ClearValue(BackgroundProperty);
         var total = Caption("표정", 14);
         foreach (var button in new[] { star, grid, options, add })
         {
             button.Padding = new Thickness(8, 4);
-            button.FontSize = StudioStyle.Detail;
+            button.FontSize = SilverStyle.Detail;
         }
         star.Width = 34;
         star.FontSize = 16;
         search.MaxWidth = 210;
-        search.PlaceholderForeground = StudioStyle.Muted;
+        search.PlaceholderForeground = SilverStyle.Muted;
         var tools = Columns("Auto,Auto,Auto,*,Auto,Auto,Auto", total, search, star, new Border(), grid, options, add);
         tools.ColumnSpacing = 6;
         tools.SizeChanged += (_, e) =>
@@ -70,7 +70,7 @@ public sealed partial class MainWindow
         var content = new ContentControl();
         var palette = Below(tools, content);
         palette.Name = "FacePalette";
-        palette.Margin = new Thickness(10, StudioStyle.Gap, 10, 0);
+        palette.Margin = new Thickness(10, SilverStyle.Gap, 10, 0);
         var pages = new Dictionary<string, (Control Page, Panel Tiles, TextBlock Empty, ScrollViewer Scroll)>();
         var all = new Dictionary<(string Outfit, string Code), (Button Button, TextBox Box, TextBlock Caption, Panel Tile, Expression Face)>();
         double maxHeight = 500;
@@ -99,7 +99,7 @@ public sealed partial class MainWindow
             foreach (var face in outfit.Expressions)
             {
                 string code = face.Code;
-                var label = Caption(code, StudioStyle.Detail);
+                var label = Caption(code, SilverStyle.Detail);
                 label.HorizontalAlignment = HorizontalAlignment.Center;
                 var box = NameEditor(code);
                 var button = ActionButton(code, () =>
@@ -148,10 +148,10 @@ public sealed partial class MainWindow
                 var label = item.Caption.Text = Label(current, code);
                 ToolTip.SetTip(item.Button, label + " · 두 번 클릭해 이름 편집");
                 bool selected = code == faces.SelectedItem as string;
-                StudioStyle.Select(item.Button, selected);
-                item.Button.Background = selected ? StudioStyle.Text : StudioStyle.Panel;
-                item.Caption.Foreground = selected ? Brushes.White : StudioStyle.Text;
-                item.Button.BorderBrush = selected ? StudioStyle.Brush("#F4DC37") : Brushes.Transparent;
+                SilverStyle.Select(item.Button, selected);
+                item.Button.Background = selected ? SilverStyle.Text : SilverStyle.Panel;
+                item.Caption.Foreground = selected ? Brushes.White : SilverStyle.Text;
+                item.Button.BorderBrush = selected ? SilverStyle.Brush("#F4DC37") : Brushes.Transparent;
                 bool visible = item.Box.IsVisible || ((!starred || _favorites.Contains(Fav(current, code)))
                     && label.Contains(search.Text?.Trim() ?? "", StringComparison.OrdinalIgnoreCase));
                 item.Tile.IsVisible = visible;
@@ -161,7 +161,7 @@ public sealed partial class MainWindow
             page.Empty.IsVisible = count == 0;
             page.Scroll.IsVisible = count != 0;
             star.Content = starred ? "★" : "☆";
-            star.Foreground = starred ? StudioStyle.Light : StudioStyle.Text;
+            star.Foreground = starred ? SilverStyle.Light : SilverStyle.Text;
             total.Text = $"표정  {count}";
             visibleFaces = count;
             Fit();

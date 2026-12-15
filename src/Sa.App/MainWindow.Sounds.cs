@@ -61,14 +61,14 @@ public sealed partial class MainWindow
             changing = false;
             SelectRow(false);
         }
-        _highlightSound = () =>
+        _highlightSound = reveal =>
         {
-            if (SoundKey != null && !list.Items.OfType<SoundEntry>().Any(e => e.File.Key == SoundKey))
+            if (reveal && SoundKey != null && !list.Items.OfType<SoundEntry>().Any(e => e.File.Key == SoundKey))
             {
                 query.Text = "";
                 group.SelectedIndex = 0;
             }
-            SelectRow(true);
+            SelectRow(reveal);
         };
         list.SelectionChanged += (_, _) =>
         {
@@ -87,7 +87,17 @@ public sealed partial class MainWindow
             "WAV 파일을 끌어 놓거나 가져오기를 선택하세요.",
             PlaceButton("소리", AssetsPath(AssetProject.AudioFolder)));
         guide.Margin = new Thickness(0);
-        var head = Tools(PickButton("WAV 가져오기", sounds: true, Take), guide);
+        var import = PickButton("WAV 가져오기", sounds: true, Take);
+        var files = ActionButton("음악·효과음", () => SelectTab(2));
+        var voices = ActionButton("보이스", () => SelectTab(2, secondary: true));
+        files.Name = "AudioFiles";
+        voices.Name = "AudioVoices";
+        files.Content = Silver.SilverUi.Line(Silver.SilverUi.Icon("Music",16), Caption("음악·효과음"));
+        voices.Content = Silver.SilverUi.Line(Silver.SilverUi.Icon("Record",16), Caption("보이스"));
+        files.Height = voices.Height = 36;
+        var head = Columns("Auto,Auto,*,Auto", files, voices, guide, import);
+        head.Margin = new Thickness(0,0,0,8);
+        guide.VerticalAlignment = VerticalAlignment.Center;
 
         void Add(string label, IReadOnlyList<Sound> sounds, bool includeEmpty = true)
         {
@@ -132,8 +142,26 @@ public sealed partial class MainWindow
         }
         _refreshSounds = () => { usage = AssetUsage.Of(_match); Refresh(); };
         Refresh();
-        if (_tabIndex == 2) SelectSound(SoundKey);
-        return DropZone("소리", Below(head, Columns("4*,5*", Pane(Below(filters, list)), Pane(Scroll(_soundDetail)))), Take);
+        var browser = Columns("4*,5*", Pane(Below(filters, list)), Pane(Scroll(_soundDetail)));
+        var page = new ContentControl();
+        _showAudioPage = () =>
+        {
+            SilverStyle.Select(files, !_voiceOpen, tab: true);
+            SilverStyle.Select(voices, _voiceOpen, tab: true);
+            _refreshVoices = null;
+            if (_voiceOpen)
+            {
+                if (_audio?.Playing == true) Listen(p => p.Toggle());
+                page.Content = new Border { Padding = new Thickness(12), Child = VoiceLibrary(library) };
+            }
+            else
+            {
+                page.Content = browser;
+                if (_tabIndex == 2) SelectSound(SoundKey, reveal: false);
+            }
+        };
+        _showAudioPage();
+        return DropZone("소리", Below(head, page), Take);
     }
 
     // 소리 한 줄 — 이름(· 쓰는 이야기) · 길이 · 형식.

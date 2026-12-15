@@ -207,6 +207,7 @@ public sealed partial class MainWindow
         }
 
         _selectedCharacter = plan.Name;
+        _castOpen = false;
         _tabIndex = 0;
         string where = AssetProject.Relative(_library.Project, Path.Combine(plan.Folder, AssetProject.CharacterFileName));
         string made = file?.Outcome == CharacterWriteOutcome.Written ? $"높이 맞춤 완료 ({where})" : file?.Describe(where) ?? string.Empty;

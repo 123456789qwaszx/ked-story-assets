@@ -30,15 +30,15 @@ internal sealed class ImageViewer : DockPanel
     private bool _fit = true;
     private bool _crop;
     private readonly StackPanel _tools = new() { Orientation = Orientation.Horizontal };
-    private readonly Button _pin = new() { Content = "기준 지정", FontSize = StudioStyle.Detail };
-    private readonly Button _more = new() { Content = "보기 ▾", FontSize = StudioStyle.Detail };
+    private readonly Button _pin = new() { Content = "기준 지정", FontSize = SilverStyle.Detail };
+    private readonly Button _more = new() { Content = "보기 ▾", FontSize = SilverStyle.Detail };
     private static readonly IBrush Checker = new DrawingBrush
     {
         Drawing = new DrawingGroup { Children =
         {
-            new GeometryDrawing { Brush = StudioStyle.Brush("#292D34"), Geometry = new RectangleGeometry(new Rect(0,0,24,24)) },
-            new GeometryDrawing { Brush = StudioStyle.Brush("#333840"), Geometry = new RectangleGeometry(new Rect(0,0,12,12)) },
-            new GeometryDrawing { Brush = StudioStyle.Brush("#333840"), Geometry = new RectangleGeometry(new Rect(12,12,12,12)) }
+            new GeometryDrawing { Brush = SilverStyle.Brush("#292D34"), Geometry = new RectangleGeometry(new Rect(0,0,24,24)) },
+            new GeometryDrawing { Brush = SilverStyle.Brush("#333840"), Geometry = new RectangleGeometry(new Rect(0,0,12,12)) },
+            new GeometryDrawing { Brush = SilverStyle.Brush("#333840"), Geometry = new RectangleGeometry(new Rect(12,12,12,12)) }
         }},
         DestinationRect = new RelativeRect(0, 0, 24, 24, RelativeUnit.Absolute), TileMode = TileMode.Tile
     };
@@ -47,7 +47,7 @@ internal sealed class ImageViewer : DockPanel
     {
         Button Tool(string label, Action run)
         {
-            Button button = new() { Content = label, Padding = new Thickness(7, 3), FontSize = StudioStyle.Detail };
+            Button button = new() { Content = label, Padding = new Thickness(7, 3), FontSize = SilverStyle.Detail };
             button.Click += (_, _) => run();
             return button;
         }
@@ -60,7 +60,7 @@ internal sealed class ImageViewer : DockPanel
             1 => Brushes.Black, 2 => Brushes.White, _ => Checker
         };
         var tools = _tools;
-        tools.Background = StudioStyle.Brush("#2C3137");
+        tools.Background = SilverStyle.Brush("#2C3137");
         _message.Foreground = Brushes.White;
         var minus = Tool("−", () => Zoom(_scale / 1.2, new Rect(_view.Bounds.Size).Center));
         var plus = Tool("＋", () => Zoom(_scale * 1.2, new Rect(_view.Bounds.Size).Center));
@@ -84,7 +84,7 @@ internal sealed class ImageViewer : DockPanel
             backdrop.SelectionChanged += (_, _) => background.SelectedIndex = backdrop.SelectedIndex;
             _more.Flyout = new Flyout { Content = new StackPanel { Spacing = 6, Children =
             {
-                StudioStyle.Horizontal(4, Tool("맞춤", () => Fit(false)), Tool("1:1", () => Zoom(1, new Rect(_view.Bounds.Size).Center)),
+                SilverStyle.Horizontal(4, Tool("맞춤", () => Fit(false)), Tool("1:1", () => Zoom(1, new Rect(_view.Bounds.Size).Center)),
                     Tool("얼굴 확대", () => Fit(true))), background, Tool("기준 교체", Pin)
             }} };
             SizeChanged += (_, _) => ArrangeComparison();
@@ -106,7 +106,7 @@ internal sealed class ImageViewer : DockPanel
             c.Margin = new Thickness(5, 5, 0, 5);
             if (c is Button b)
             {
-                b.Background = StudioStyle.Brush("#3B4249");
+                b.Background = SilverStyle.Brush("#3B4249");
                 b.Foreground = Brushes.White;
                 b.Classes.Add("rail");
             }
