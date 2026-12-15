@@ -64,8 +64,7 @@ public sealed partial class MainWindow
             ToolTip.SetTip(target, canOverride ? "인물 기본값 / 현재 의상 전환" : "인물 기본값에 적용");
             var offset = own ? edit.OffsetFor(outfit) : new Point2(edit.OffsetX, edit.OffsetY);
             double scale = own ? edit.ScaleFor(outfit) : edit.Scale;
-            emoji = own && edit.OutfitEmoji.TryGetValue(outfit, out var ep) ? ep :
-                edit.Emoji ?? new Point2(0, Math.Round(selected.Height * scale * 0.75));
+            emoji = edit.EmojiFor(own ? outfit : null);
             value.Text = $"{scale:0.##%}   X {offset.X:0.#}   Y {offset.Y:0.#}";
             ToolTip.SetTip(value, value.Text);
             bool overridden = !own && (edit.AnchorOf(key) != null || edit.OutfitEmoji.ContainsKey(key));

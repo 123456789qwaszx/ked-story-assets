@@ -38,6 +38,9 @@ public sealed partial class MainWindow
     {
         _undo = ActionButton("실행 취소", () => TraverseHistory(false));
         _redo = ActionButton("다시 실행", () => TraverseHistory(true));
+        StudioStyle.WithIcon(StudioStyle.Quiet(_undo), StudioStyle.Undo);
+        StudioStyle.WithIcon(StudioStyle.Quiet(_redo), StudioStyle.Redo);
+        _undo.FontSize = _redo.FontSize = StudioStyle.Detail;
         ToolTip.SetTip(_undo, "인물 설정 실행 취소 (Ctrl+Z)");
         ToolTip.SetTip(_redo, "다시 실행 (Ctrl+Y)");
         _saveLabel = Hint("");
@@ -51,6 +54,13 @@ public sealed partial class MainWindow
     {
         if (_undo == null || _redo == null || _saveLabel == null || _edit == null) return;
         _saveLabel.Text = label;
+        _saveLabel.Foreground = label switch
+        {
+            "저장 실패" => WrongBrush,
+            "저장 대기" => LookBrush,
+            _ => StudioStyle.Muted
+        };
+        ToolTip.SetTip(_saveLabel, CharacterDetail?.Sheet.FileLine);
         _histories.TryGetValue(_edit.Key, out var history);
         _undo.IsEnabled = _editPending || history?.Done.Count > 0;
         _redo.IsEnabled = !_editPending && history?.Redo.Count > 0;

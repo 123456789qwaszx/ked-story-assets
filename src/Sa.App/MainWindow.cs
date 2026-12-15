@@ -23,11 +23,10 @@ public sealed partial class MainWindow : Window
     private static readonly IBrush WrongBrush = new SolidColorBrush(Color.Parse("#FFE8766A"));
     private static readonly IBrush LookBrush = new SolidColorBrush(Color.Parse("#FFE0A030"));
     private static readonly IBrush CardBrush = new SolidColorBrush(Color.Parse("#14FFFFFF"));
-    private static readonly IBrush LineBrush = new SolidColorBrush(Color.Parse("#33888888"));
+    private static readonly IBrush LineBrush = StudioStyle.Line;
 
-    private readonly TextBlock _projectName = new() { FontSize = 17, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center };
-    private readonly TextBlock _projectPath = new() { FontSize = 11, Opacity = 0.6, Margin = new Thickness(10, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
-    private readonly TextBlock _status = new() { FontSize = 11, Opacity = 0.8, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBlock _projectName = new() { FontSize = StudioStyle.Title, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBlock _status = new() { FontSize = StudioStyle.Detail, Foreground = StudioStyle.Muted, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
     private readonly Button _open = new() { Content = "프로젝트 열기…" };
     private readonly Button _reload = new() { Content = "새로 고침", Margin = new Thickness(0, 0, 8, 0) };
     private readonly Button _explore = new() { Content = "탐색기에서 보기", Margin = new Thickness(0, 0, 8, 0) };
@@ -71,7 +70,7 @@ public sealed partial class MainWindow : Window
         _scripts = scripts;
         _outside = outside ?? new DesktopOutside(new StScriptQuery());
         Title = "Story Assets";
-        Background = new SolidColorBrush(Color.Parse("#151920"));
+        Background = StudioStyle.Shell;
         Width = 1180;
         Height = 760;
         MinWidth = 760;
@@ -277,7 +276,7 @@ public sealed partial class MainWindow : Window
         if (_library is null)
         {
             _projectName.Text = "Story Assets";
-            _projectPath.Text = string.Empty;
+            ToolTip.SetTip(_projectName, null);
             _tabs = null;
             _body.Content = BuildWelcome();
             UpdateWorkspace();
@@ -285,8 +284,7 @@ public sealed partial class MainWindow : Window
         }
 
         _projectName.Text = _library.Name;
-        _projectPath.Text = _library.Project;
-        ToolTip.SetTip(_projectPath, _library.Project);
+        ToolTip.SetTip(_projectName, _library.Project);
 
         TabControl tabs = new() { Margin = new Thickness(8, 0, 8, 0) };
         tabs.Items.Add(new TabItem { Header = $"인물 {_library.Characters.Count}", Content = BuildCharactersTab(_library) });
@@ -313,16 +311,20 @@ public sealed partial class MainWindow : Window
 
     private Control BuildShell()
     {
-        DockPanel header = new() { Margin = new Thickness(14, 7, 14, 3) };
+        DockPanel header = new() { Margin = new Thickness(20, 5, 14, 5) };
+        foreach (var action in new[] { _open, _reload, _explore }) StudioStyle.Quiet(action);
+        StudioStyle.WithIcon(_explore, StudioStyle.Folder);
+        StudioStyle.WithIcon(_reload, StudioStyle.Reload);
         DockPanel.SetDock(_open, Dock.Right);
         DockPanel.SetDock(_reload, Dock.Right);
         DockPanel.SetDock(_explore, Dock.Right);
         header.Children.Add(_open);
         header.Children.Add(_reload);
         header.Children.Add(_explore);
-        _projectName.MaxWidth = 220;
+        _projectName.HorizontalAlignment = HorizontalAlignment.Left;
         _projectName.TextTrimming = TextTrimming.CharacterEllipsis;
-        header.Children.Add(Columns("Auto,*", _projectName, _projectPath));
+        var logo = StudioStyle.Icon("M1 4 L8 1 L15 4 L8 7 Z M1 8 L8 11 L15 8 M1 12 L8 15 L15 12", 19, StudioStyle.Accent);
+        header.Children.Add(Columns("Auto,*", logo, _projectName));
 
         Border statusBar = new()
         {
@@ -333,9 +335,10 @@ public sealed partial class MainWindow : Window
         };
 
         DockPanel shell = new();
-        DockPanel.SetDock(header, Dock.Top);
+        var title = new Border { Child = header, BorderBrush = LineBrush, BorderThickness = new Thickness(0, 0, 0, 1) };
+        DockPanel.SetDock(title, Dock.Top);
         DockPanel.SetDock(statusBar, Dock.Bottom);
-        shell.Children.Add(header);
+        shell.Children.Add(title);
         shell.Children.Add(statusBar);
         shell.Children.Add(new Grid { Children = { _body, _paneTools } });
 
@@ -453,7 +456,7 @@ public sealed partial class MainWindow : Window
     }
 
     // 흐린 글 한 줄 — 빈 자리의 안내와 덧붙이는 말에 쓴다.
-    private static TextBlock Hint(string text) => new() { Text = text, FontSize = 12, Opacity = 0.7, TextWrapping = TextWrapping.Wrap };
+    private static TextBlock Hint(string text) => new() { Text = text, FontSize = StudioStyle.Detail, Foreground = StudioStyle.Muted, TextWrapping = TextWrapping.Wrap };
 
     private static Border Card(Control child) => new()
     {

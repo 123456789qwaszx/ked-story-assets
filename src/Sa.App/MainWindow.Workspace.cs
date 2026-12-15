@@ -9,23 +9,30 @@ namespace Sa.App;
 
 public sealed partial class MainWindow
 {
-    private static readonly IBrush Surface = new SolidColorBrush(Color.Parse("#20252E"));
-    private static readonly IBrush Active = new SolidColorBrush(Color.Parse("#254868"));
-    private static readonly IBrush AccentText = new SolidColorBrush(Color.Parse("#9DD5FF"));
+    private static readonly IBrush Surface = StudioStyle.Panel;
+    private static readonly IBrush Active = StudioStyle.Selection;
+    private static readonly IBrush AccentText = StudioStyle.Light;
 
     private static Button ActionButton(string title, Action? action = null)
     {
-        Button button = new() { Content = title, FontSize = 12, Padding = new Thickness(10, 5),
+        Button button = new() { Content = title, FontSize = StudioStyle.Body, Padding = new Thickness(10, 4),
             VerticalAlignment = VerticalAlignment.Center, HorizontalContentAlignment = HorizontalAlignment.Center };
         if (action != null) button.Click += (_, _) => action();
         return button;
     }
 
-    private static TextBlock Caption(string text, double size = 13) => new()
+    private static TextBlock Caption(string text, double size = StudioStyle.Body) => new()
     {
         Text = text, FontSize = size, FontWeight = FontWeight.SemiBold,
         VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis
     };
+
+    private static TextBlock FieldLabel(string text)
+    {
+        var label = Hint(text);
+        label.VerticalAlignment = VerticalAlignment.Center;
+        return label;
+    }
 
     private static ScrollViewer Scroll(Control child) => new()
     {
@@ -34,7 +41,7 @@ public sealed partial class MainWindow
 
     private static Grid Columns(string sizes, params Control[] controls)
     {
-        Grid grid = new() { ColumnDefinitions = new ColumnDefinitions(sizes), ColumnSpacing = 8 };
+        Grid grid = new() { ColumnDefinitions = new ColumnDefinitions(sizes), ColumnSpacing = StudioStyle.Gap };
         for (int i = 0; i < controls.Length; i++)
         {
             Grid.SetColumn(controls[i], i);
@@ -51,7 +58,7 @@ public sealed partial class MainWindow
 
     private static Border Pane(Control child) => new()
     {
-        Background = Surface, Padding = new Thickness(10), Child = child, CornerRadius = new CornerRadius(6)
+        Background = Surface, Padding = new Thickness(StudioStyle.Inset), Child = child, CornerRadius = new CornerRadius(5)
     };
 
     private static WrapPanel Tools(params Control[] items)
@@ -81,10 +88,12 @@ public sealed partial class MainWindow
     {
         foreach (var button in new[] { _leftPane, _rightPane, _focusPane })
         {
-            button.FontSize = 12;
+            StudioStyle.Quiet(button);
+            button.FontSize = StudioStyle.Detail;
             button.Padding = new Thickness(10, 4);
             _paneTools.Children.Add(button);
         }
+        StudioStyle.WithIcon(_focusPane, StudioStyle.Focus);
         _leftPane.Click += (_, _) => TogglePane(0);
         _rightPane.Click += (_, _) => TogglePane(1);
         _focusPane.Click += (_, _) => TogglePane(2);
@@ -132,7 +141,7 @@ public sealed partial class MainWindow
     private Grid Workspace(Control left, Control center, Control right, int tab = 0)
     {
         var state = _layouts[tab];
-        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("186,8,*,8,334"), Margin = new Thickness(6, 4, 6, 8) };
+        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("186,8,*,8,334"), Margin = new Thickness(0, 4, 0, 8) };
         Border first = null!, last = null!;
         first = Grip(true);
         last = Grip(false);
@@ -189,9 +198,8 @@ public sealed partial class MainWindow
             _leftPane.Content = tab == 0 ? "인물 목록" : "폴더";
             _rightPane.Content = "속성";
             _focusPane.Content = state.Focus ? "패널 복원" : "집중 보기";
-            _leftPane.Background = showLeft ? Active : CardBrush;
-            _rightPane.Background = showRight ? Active : CardBrush;
-            _focusPane.Background = state.Focus ? Active : CardBrush;
+            StudioStyle.Option(_leftPane, showLeft);
+            StudioStyle.Option(_rightPane, showRight);
         }
         state.Arrange = Arrange;
         grid.SizeChanged += (_, _) => Arrange();

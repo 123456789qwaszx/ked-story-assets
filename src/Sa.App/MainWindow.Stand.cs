@@ -88,10 +88,10 @@ public sealed partial class MainWindow
         ComboBox expressionBox = new() { MinWidth = 70 };
 
         List<string> backgrounds = [NoBackground, .. library.Backgrounds.Select(picture => picture.Key)];
-        ComboBox backgroundBox = new() { Width = 181, ItemsSource = backgrounds };
+        ComboBox backgroundBox = new() { HorizontalAlignment = HorizontalAlignment.Stretch, ItemsSource = backgrounds };
 
         List<string> besides = [Alone, .. library.Characters.Select(other => other.Key).Where(key => key != character.Key)];
-        ComboBox besideBox = new() { Width = 181, ItemsSource = besides };
+        ComboBox besideBox = new() { HorizontalAlignment = HorizontalAlignment.Stretch, ItemsSource = besides };
 
         // 다른 의상에 같은 번호가 있으면 고른 표정을 유지한다.
         void ShowExpressions()
@@ -120,7 +120,7 @@ public sealed partial class MainWindow
         _standBackground = backgroundBox.SelectedItem as string is { } b && b != NoBackground ? b : null;
         _standBeside = besideBox.SelectedItem as string is { } s && s != Alone ? s : null;
 
-        Button button = new() { Content = "Player에서 확인", HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Center, Background = Active, IsEnabled = character.Outfits.Count > 0 };
+        Button button = new() { Content = "Player에서 확인", HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Center, Classes = { "primary" }, IsEnabled = character.Outfits.Count > 0 };
         ToolTip.SetTip(button,
             "켜 둔 플레이어의 무대에 이 인물을 세운다 — 꺼져 있으면 켠다(플레이어 0.4부터). 세워 둔 동안 위의 값을 고치면 플레이어가 다시 세운다. " +
             "세워 보기는 플레이어의 이어하기 저장을 덮지 않는다");
@@ -142,9 +142,9 @@ public sealed partial class MainWindow
         {
             Spacing = 7, Children =
             {
-                Caption("무대 미리보기"),
-                Columns("*,181", Hint("배경"), backgroundBox),
-                Columns("*,181", Hint("비교 인물"), besideBox),
+                Caption("무대 미리보기", 14),
+                Columns("76,*", FieldLabel("배경"), backgroundBox),
+                Columns("76,*", FieldLabel("비교 인물"), besideBox),
                 Columns("Auto,*", live, button)
             }
         };

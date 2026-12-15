@@ -55,11 +55,11 @@ public sealed partial class MainWindow
         _refreshReference = null;
         ListBox list = new() { Background = Brushes.Transparent, Padding = new Thickness(0) };
         _characterList = list;
-        TextBox search = new() { Text = _characterQuery, PlaceholderText = "인물 검색", FontSize = 12 };
+        TextBox search = new() { Text = _characterQuery, PlaceholderText = "인물 검색", FontSize = StudioStyle.Body };
         _characterSearch = search;
         foreach (Character character in library.Characters)
         {
-            list.Items.Add(new ListBoxItem { Tag = character.Key, Padding = new Thickness(3, 6),
+            list.Items.Add(new ListBoxItem { Tag = character.Key, Classes = { "portrait" }, Padding = new Thickness(5, 6),
                 Content = BuildCharacterRow(library, character) });
         }
 
@@ -88,11 +88,17 @@ public sealed partial class MainWindow
             _characterDetail.Content = Hint("새 인물을 추가해 의상과 표정을 등록하세요.");
         }
         Filter();
-        var add = ActionButton("＋ 새 인물", () => StartNewCharacter());
-        add.HorizontalAlignment = HorizontalAlignment.Stretch;
-        add.Background = Active;
-        StackPanel top = new() { Spacing = 7, Children = { add, search } };
-        var folder = PlaceButton("인물", AssetsPath(AssetProject.PortraitsFolder));
+        var add = ActionButton("＋ 추가", () => StartNewCharacter());
+        ToolTip.SetTip(add, "새 인물 추가");
+        add.Padding = new Thickness(6, 3);
+        add.FontSize = StudioStyle.Detail;
+        var title = Caption("인물", StudioStyle.Heading);
+        var top = new StackPanel { Spacing = StudioStyle.Gap, Margin = new Thickness(0, 0, 0, 8),
+            Children = { Columns("*,Auto", title, add), search } };
+        var folder = StudioStyle.Quiet(PlaceButton("인물", AssetsPath(AssetProject.PortraitsFolder)));
+        StudioStyle.WithIcon(folder, StudioStyle.Folder);
+        folder.FontSize = StudioStyle.Detail;
+        folder.Padding = new Thickness(2, 4);
         DockPanel.SetDock(folder, Dock.Bottom);
         var left = new DockPanel { Children = { folder, Below(top, list) } };
         return Workspace(Pane(left), _characterDetail, Pane(_inspector));
@@ -105,7 +111,7 @@ public sealed partial class MainWindow
         ToolTip.SetTip(name, character.Key);
         if (sheet.FileSeverity is { } severity)
             name.Foreground = severity == Severity.Wrong ? WrongBrush : LookBrush;
-        var row = new StackPanel { VerticalAlignment = VerticalAlignment.Center,
+        var row = new StackPanel { Spacing = 3, VerticalAlignment = VerticalAlignment.Center,
             Children = { name, Hint($"의상 {character.Outfits.Count} · 표정 {character.ExpressionCount}") } };
         if (character.Outfits.SelectMany(o => o.Expressions).FirstOrDefault() is not { } first) return row;
         Image image = Thumbnails.Create(first.File, 32, 44);
@@ -138,8 +144,6 @@ public sealed partial class MainWindow
         Control editor = BuildEditor(character, sheet, out Control? outfitRows);
         Control stand = BuildStand(character);
         ComboBox outfits = _standOutfit!, faces = _standExpression!;
-        outfits.MaxWidth = 100;
-        faces.MaxWidth = 90;
         if (_portraits.TryGetValue(character.Key, out var saved) && Items(outfits).Contains(saved.Outfit))
         {
             outfits.SelectedItem = saved.Outfit;
@@ -169,10 +173,22 @@ public sealed partial class MainWindow
         var add = PickButton("새 의상의 표정", false, TakeNew);
         void TakeNew(IReadOnlyList<string> files) => OpenIntake(IntakeTarget.Outfit(character, next), files, character);
         add.Content = "＋ 의상";
+        add.ClearValue(BackgroundProperty);
+        ToolTip.SetTip(add, "새 의상 추가 · PNG 끌어 놓기");
         var addZone = DropZone("새 옷", add, TakeNew);
         addZone.Padding = new Thickness(0);
-        var header = Columns("Auto,Auto,Auto,*,Auto", mode, Columns("Auto,Auto", Caption("의상"), outfits),
-            Columns("Auto,Auto", Caption("표정"), faces), new Border(), addZone);
+        var subject = Caption(character.Key, StudioStyle.Heading);
+        ToolTip.SetTip(subject, character.Key);
+        var header = Columns("*,Auto,Auto,Auto,Auto", subject, mode, Columns("Auto,Auto", FieldLabel("의상"), outfits),
+            Columns("Auto,Auto", FieldLabel("표정"), faces), addZone);
+        header.SizeChanged += (_, e) =>
+        {
+            bool compact = e.NewSize.Width < 510;
+            subject.IsVisible = !compact;
+            header.ColumnSpacing = compact ? StudioStyle.Unit : StudioStyle.Gap;
+            outfits.MaxWidth = compact ? 72 : 100;
+            faces.MaxWidth = compact ? 72 : 90;
+        };
         header.Margin = new Thickness(0, 0, 0, 5);
         var palette = FacePalette(character, outfits, faces);
         foreach (var (code, boxes) in _nameBoxes)
@@ -193,23 +209,23 @@ public sealed partial class MainWindow
         if (outfitRows != null) outfitPanel.Children.Add(outfitRows);
         else outfitPanel.Children.Add(Hint("의상이 하나입니다. 인물 기본값을 사용합니다."));
         var removeOutfit = new ContentControl();
-        outfitPanel.Children.Add(removeOutfit);
 
-        var caption = Caption(character.Key, 15);
+
+        var caption = Caption(character.Key, StudioStyle.Heading);
         var basic = ActionButton("인물", () => SetScope(0));
         var costume = ActionButton("의상", () => SetScope(1));
         var portrait = ActionButton("표정", () => SetScope(2));
         Button[] switches = [basic, costume, portrait];
         foreach (var item in switches) item.HorizontalAlignment = HorizontalAlignment.Stretch;
-        var inspectorHead = new StackPanel { Spacing = 7, Margin = new Thickness(0, 0, 0, 9),
+        var inspectorHead = new StackPanel { Spacing = 6, Margin = new Thickness(0, 0, 0, 8),
             Children = { caption, Columns("*,*,*", switches), HistoryBar() } };
-        var controls = new StackPanel { Spacing = 10, Margin = new Thickness(0, 0, 8, 0),
-            Children = { editor, outfitPanel, expression, Card(stand) } };
+        var controls = new StackPanel { Spacing = StudioStyle.Inset, Margin = new Thickness(0, 0, 6, 0),
+            Children = { editor, outfitPanel, expression, new Border { BorderBrush = LineBrush, BorderThickness = new Thickness(0,1,0,0), Padding = new Thickness(0,12,0,0), Child = stand } } };
         if (character.Outfits.Count > 1) controls.Children.Add(Coverage(character));
         var removeCharacter = RemoveButton("인물 삭제…", "인물", character.Key, AssetRemoval.ForCharacter(character));
         controls.Children.Add(Caption("대본 사용처"));
         controls.Children.Add(usage);
-        controls.Children.Add(Tools(PlaceButton("고른 인물", character.Folder), removeCharacter));
+        controls.Children.Add(Tools(StudioStyle.Quiet(PlaceButton("고른 인물", character.Folder)), removeCharacter, removeOutfit));
         var scroll = Scroll(controls);
         _inspector.Content = Below(inspectorHead, scroll);
 
@@ -217,7 +233,7 @@ public sealed partial class MainWindow
         {
             _scope = index;
             for (int i = 0; i < switches.Length; i++)
-                switches[i].Background = i == index ? Active : CardBrush;
+                StudioStyle.Select(switches[i], i == index, tab: true);
             string? outfit = outfits.SelectedItem as string;
             string? code = faces.SelectedItem as string;
             caption.Text = index switch
@@ -228,7 +244,7 @@ public sealed partial class MainWindow
             };
             ToolTip.SetTip(caption, caption.Text);
             editor.IsVisible = removeCharacter.IsVisible = index == 0;
-            outfitPanel.IsVisible = index == 1;
+            removeOutfit.IsVisible = outfitPanel.IsVisible = index == 1;
             expression.IsVisible = index == 2;
             foreach (var pair in _outfitPanels) pair.Value.IsVisible = pair.Key == outfit;
             scroll.Offset = default;
@@ -241,6 +257,8 @@ public sealed partial class MainWindow
             if (_standOutfit != outfits || _changingOutfit) return;
             Outfit? outfit = character.Outfits.FirstOrDefault(o => o.Key == outfits.SelectedItem as string);
             Expression? face = outfit?.Expressions.FirstOrDefault(e => e.Code == faces.SelectedItem as string);
+            _edit!.FaceHeight = face?.Height ?? 0;
+            SyncEmojiFields();
             _refreshPalette?.Invoke();
             viewer.ShowImage(face?.File, face?.Width ?? 0, face?.Height ?? 0, $"{outfit?.Key}/{face?.Code}");
             costume.IsEnabled = outfit != null;

@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -18,7 +19,7 @@ internal sealed class ImageViewer : DockPanel
     private string? _file;
     private string _label = "";
     private readonly StackPanel _comparison = new() { IsVisible = false, Orientation = Orientation.Horizontal };
-    private readonly Slider _mix = new() { Minimum = 0, Maximum = 100, Width = 88, Height = 30 };
+    private readonly Slider _mix = new() { Classes = { "compact" }, Minimum = 0, Maximum = 100, Width = 88, Height = 32 };
     private readonly TextBlock _names = new() { VerticalAlignment = VerticalAlignment.Center, FontSize = 12 };
     private string _pinned = "";
     private int _width, _height;
@@ -27,13 +28,16 @@ internal sealed class ImageViewer : DockPanel
     private Point? _last;
     private bool _fit = true;
     private bool _crop;
+    private readonly StackPanel _tools = new() { Orientation = Orientation.Horizontal };
+    private readonly Button _pin = new() { Content = "기준 지정", FontSize = StudioStyle.Detail };
+    private readonly Button _more = new() { Content = "보기 ▾", FontSize = StudioStyle.Detail };
     private static readonly IBrush Checker = new DrawingBrush
     {
         Drawing = new DrawingGroup { Children =
         {
-            new GeometryDrawing { Brush = Brushes.DimGray, Geometry = new RectangleGeometry(new Rect(0,0,24,24)) },
-            new GeometryDrawing { Brush = Brushes.Gray, Geometry = new RectangleGeometry(new Rect(0,0,12,12)) },
-            new GeometryDrawing { Brush = Brushes.Gray, Geometry = new RectangleGeometry(new Rect(12,12,12,12)) }
+            new GeometryDrawing { Brush = StudioStyle.Brush("#292D34"), Geometry = new RectangleGeometry(new Rect(0,0,24,24)) },
+            new GeometryDrawing { Brush = StudioStyle.Brush("#333840"), Geometry = new RectangleGeometry(new Rect(0,0,12,12)) },
+            new GeometryDrawing { Brush = StudioStyle.Brush("#333840"), Geometry = new RectangleGeometry(new Rect(12,12,12,12)) }
         }},
         DestinationRect = new RelativeRect(0, 0, 24, 24, RelativeUnit.Absolute), TileMode = TileMode.Tile
     };
@@ -42,7 +46,7 @@ internal sealed class ImageViewer : DockPanel
     {
         Button Tool(string label, Action run)
         {
-            Button button = new() { Content = label, Padding = new Thickness(8, 4), FontSize = 12 };
+            Button button = new() { Content = label, Padding = new Thickness(7, 3), FontSize = StudioStyle.Detail };
             button.Click += (_, _) => run();
             return button;
         }
@@ -54,16 +58,29 @@ internal sealed class ImageViewer : DockPanel
         {
             1 => Brushes.Black, 2 => Brushes.White, _ => Checker
         };
-        StackPanel tools = new() { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 3) };
+        var tools = _tools;
+        tools.Margin = new Thickness(0,0,0,3);
         tools.Children.Add(Tool("맞춤", () => Fit(false)));
         tools.Children.Add(Tool("1:1", () => Zoom(1, new Rect(_view.Bounds.Size).Center)));
-        if (portrait) tools.Children.Add(Tool("얼굴", () => Fit(true)));
+        if (portrait) tools.Children.Add(Tool("얼굴 확대", () => Fit(true)));
         tools.Children.Add(backdrop);
         _zoom.MaxWidth = 50;
+        _zoom.Foreground = StudioStyle.Muted;
         tools.Children.Add(_zoom);
         if (portrait)
         {
-            tools.Children.Add(Tool("기준 지정", Pin));
+            _pin.Click += (_, _) => Pin();
+            tools.Children.Add(_pin);
+            ToolTip.SetTip(_pin, "현재 표정을 A로 고정한 뒤 다른 표정과 비교합니다.");
+            var background = new ComboBox { ItemsSource = backdrop.ItemsSource, SelectedIndex = 0 };
+            background.SelectionChanged += (_, _) => backdrop.SelectedIndex = background.SelectedIndex;
+            backdrop.SelectionChanged += (_, _) => background.SelectedIndex = backdrop.SelectedIndex;
+            _more.Flyout = new Flyout { Content = new StackPanel { Spacing = 6, Children =
+            {
+                StudioStyle.Horizontal(4, Tool("맞춤", () => Fit(false)), Tool("1:1", () => Zoom(1, new Rect(_view.Bounds.Size).Center)),
+                    Tool("얼굴 확대", () => Fit(true))), background, Tool("기준 교체", Pin)
+            }} };
+            SizeChanged += (_, _) => ArrangeComparison();
             _mix.ValueChanged += (_, _) => Blend();
             _names.MaxWidth = 112;
             _names.TextTrimming = TextTrimming.CharacterEllipsis;
@@ -73,6 +90,7 @@ internal sealed class ImageViewer : DockPanel
             _comparison.Children.Add(Tool("B", () => _mix.Value = 100));
             _comparison.Children.Add(Tool("겹치기", () => _mix.Value = 50));
             _comparison.Children.Add(Tool("해제", ClearPin));
+            _comparison.Children.Add(_more);
             foreach (Control c in _comparison.Children) c.Margin = new Thickness(0, 0, 5, 3);
             SetDock(_comparison, Dock.Top);
         }
@@ -107,12 +125,23 @@ internal sealed class ImageViewer : DockPanel
         _view.DoubleTapped += (_, _) => Fit(false);
     }
 
+    private void ArrangeComparison()
+    {
+        bool compact = Bounds.Width < 650 || Bounds.Height < 320;
+        _tools.IsVisible = !compact || !_comparison.IsVisible;
+        _more.IsVisible = compact;
+        _mix.Width = Bounds.Width < 460 ? 52 : 88;
+        _names.MaxWidth = Bounds.Width < 460 ? 110 : 134;
+        _pin.Content = _comparison.IsVisible ? "기준 교체" : "기준 지정";
+    }
+
     private void ClearPin()
     {
         if (_reference != null) _view.Children.Remove(_reference);
         _reference = null;
         _refWidth = _refHeight = 0;
         _comparison.IsVisible = false;
+        ArrangeComparison();
         if (_image != null) _image.Opacity = 1;
         if (_fit) Fit(_crop);
     }
@@ -128,6 +157,7 @@ internal sealed class ImageViewer : DockPanel
         _reference.Stretch = Stretch.Fill;
         _view.Children.Insert(0, _reference);
         _comparison.IsVisible = true;
+        ArrangeComparison();
         _mix.Value = 50;
         Blend();
         Place();

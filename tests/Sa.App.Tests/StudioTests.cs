@@ -12,12 +12,12 @@ namespace Sa.App.Tests;
 
 public sealed class StudioTests
 {
-    private static void Run(Action<MainWindow, string> test)
+    private static void Run(Action<MainWindow, string> test, int expressions = 6)
     {
         using Bench bench = new();
         string project = FakeProject.Make(bench.Work);
         foreach (var outfit in new[] { "a", "b" })
-            for (int i = 1; i <= (outfit == "a" ? 6 : 3); i++)
+            for (int i = 1; i <= (outfit == "a" ? expressions : 3); i++)
                 FakeProject.AddExpression(project, "maru", outfit, $"{i:00}", 166, 184);
         FakeProject.AddExpression(project, "sera", "a", "01");
         FakeProject.AddTunedCharacterFile(project, "maru");
@@ -53,6 +53,45 @@ public sealed class StudioTests
         Find<Button>(w).First(b => Equals(b.Content, text)).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Layout(w);
     }
+
+    [Fact]
+    public void 인물과_의상은_같은_행과_열에서_배율과_위치를_편집한다() => Run((w, _) =>
+    {
+        Point[] Positions() => Find<NumericUpDown>(w)
+            .Where(b => b.Tag is string field && !field.Contains("이모지"))
+            .Select(b => b.TranslatePoint(default, w)!.Value).ToArray();
+        Layout(w);
+        var positions = Positions();
+        Assert.Equal(3, positions.Length);
+        Assert.All(positions, p => Assert.Equal(positions[0].X, p.X));
+        w.ChooseStand("b");
+        Layout(w);
+        Assert.Equal(positions, Positions());
+    });
+
+    [Fact]
+    public void 격자는_표정이_많으면_스크롤하고_검색하면_캔버스에_공간을_돌려준다() => Run((w, _) =>
+    {
+        double Height() => Find<ImageViewer>(w).Single().GetVisualDescendants().OfType<Canvas>().First().Bounds.Height;
+        w.ChooseStand("b", "03");
+        Layout(w);
+        double row = Height();
+        Click(w, "격자");
+        Assert.InRange(Height(), row - 8, row + 8);
+        w.ChooseStand("a");
+        Layout(w);
+        var full = Height();
+        Assert.True(full > 120 && full < row - 40);
+        var search = Find<TextBox>(w).Single(t => t.PlaceholderText == "표정 번호 · 이름");
+        search.Text = "03";
+        Layout(w);
+        Assert.InRange(Height(), row - 8, row + 8);
+        search.Text = "없음";
+        Layout(w);
+        Assert.True(Height() > row);
+        Assert.Contains(Find<TextBlock>(w), t => t.Text == "일치하는 표정이 없습니다.");
+        Assert.Equal("03", w.Stand!.Expression);
+    }, expressions: 30);
 
     [Fact]
     public void 작은_창에서도_비교와_속성_편집_공간이_남는다() => Run((w, _) =>
@@ -217,5 +256,39 @@ public sealed class StudioTests
         w.PressFit();
         Layout(w);
         RenderShots.Save(w, "11-Placement");
+    });
+
+    [Fact]
+    public void 높이_맞춤_뒤_기준점을_켜도_표시와_저장값이_같다() => Run((w, project) =>
+    {
+        Find<ComboBox>(w).Single(c => c.Name == "ViewMode").SelectedIndex = 1;
+        Layout(w);
+        var stage = Find<Canvas>(w).Single(c => c.Name == "PlacementStage");
+        var grip = Find<Border>(w).Single(c => c.Name == "EmojiGrip");
+        double Y() => 1080 - (Canvas.GetTop(grip) + grip.Height / 2) * 1920 / stage.Width;
+        w.PressFit();
+        Layout(w);
+        Assert.Equal(810, Y(), 3);
+        w.SetEditorToggle("이모지", true);
+        Layout(w);
+        Assert.Equal(810, Y(), 3);
+        w.FlushCharacterEdit();
+        var file = Path.Combine(project, "assets", "portraits", "maru", "character.json");
+        Assert.Equal(new Point2(0, 810), CharacterFile.Read(file).Values.Emoji);
+        w.SetEditorNumber("이모지 x", 51);
+        w.SetEditorNumber("배율", 0.75);
+        w.ChooseStand("b");
+        w.SetEditorToggle("옷 b 이모지", true);
+        w.FlushCharacterEdit();
+        Assert.Equal(new Point2(51, 810), CharacterFile.Read(file).Values.OutfitEmoji["b"]);
+        w.SetEditorToggle("옷 b 이모지", false);
+        w.SetEditorToggle("이모지", false);
+        w.SetEditorNumber("옷 b 배율", 2);
+        Assert.Equal(276, Y(), 3);
+        w.SetEditorToggle("옷 b 이모지", true);
+        w.FlushCharacterEdit();
+        var values = CharacterFile.Read(file).Values;
+        Assert.Null(values.Emoji);
+        Assert.Equal(new Point2(0, 276), values.OutfitEmoji["b"]);
     });
 }

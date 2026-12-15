@@ -25,6 +25,13 @@ public sealed partial class MainWindow
     private readonly Dictionary<string, CheckBox> _editorToggles = new(StringComparer.Ordinal);
     private readonly Dictionary<string, List<TextBox>> _nameBoxes = new(StringComparer.Ordinal);
     private CharacterEdit? _edit;
+    private readonly Dictionary<string, Action> _emojiUpdates = [];
+
+    private void SyncEmojiFields()
+    {
+        _emojiUpdates.GetValueOrDefault("")?.Invoke();
+        if (_standOutfit?.SelectedItem is string key) _emojiUpdates.GetValueOrDefault(key)?.Invoke();
+    }
     private bool _editPending;
     private TextBlock? _editorFileLine;
     private Button? _fitButton;
@@ -93,6 +100,7 @@ public sealed partial class MainWindow
 
     private void EditChanged()
     {
+        SyncEmojiFields();
         _updatePlacement?.Invoke();
         _editPending = true;
         ShowHistory("저장 대기");
@@ -183,6 +191,7 @@ public sealed partial class MainWindow
     {
         _editorBoxes.Clear();
         _editorToggles.Clear();
+        _emojiUpdates.Clear();
         _nameBoxes.Clear();
         _editPending = false;
         _editTimer.Stop();
@@ -190,23 +199,13 @@ public sealed partial class MainWindow
         CharacterEdit edit = new(character.Key, character.File.Values, editable: character.File.Problem is null);
         _edit = edit;
 
-        StackPanel rows = new() { Spacing = 8 };
-
-        rows.Children.Add(Row("배율",
-            NumberField("배율", edit.Scale, 0.01, 10, 0.01, CharacterFile.ScaleDigits, (0.1, 2.0), 3, value => { edit.Scale = value; SyncOutfitRows(edit); EditChanged(); })));
-
-        rows.Children.Add(Row("위치 X",
-            NumberField("자리 x", edit.OffsetX, -5000, 5000, 1, CharacterFile.PointDigits, (-1080, 1080), 0, value => { edit.OffsetX = value; SyncOutfitRows(edit); EditChanged(); })));
-
-        rows.Children.Add(Row("위치 Y",
-            NumberField("자리 y", edit.OffsetY, -5000, 5000, 1, CharacterFile.PointDigits, (-1080, 1080), 0, value => { edit.OffsetY = value; SyncOutfitRows(edit); EditChanged(); })));
-
-        rows.Children.Add(EmojiRow("이모지", "이모지 기준점", edit.Emoji, character, edit.Scale, point => { edit.Emoji = point; EditChanged(); }));
+        StackPanel rows = TransformRows(edit);
+        rows.Children.Add(EmojiRow("이모지", "이모지 기준점", edit.Emoji, edit, null, point => { edit.Emoji = point; EditChanged(); }));
 
         // 옷마다의 이모지 자리는 옷의 줄에 있다(N3 — 소유자 12-11 안 B). 여기에는 폴더가 없는 옷에 적힌 것만 — 걷을 수 있게.
         foreach (string outfit in edit.OutfitEmoji.Keys.Where(outfit => character.Outfits.All(o => o.Key != outfit)).Order(StringComparer.Ordinal).ToList())
         {
-            rows.Children.Add(OutfitEmojiRow(character, edit, outfit, $"의상 {outfit} 이모지"));
+            rows.Children.Add(OutfitEmojiRow(edit, outfit, $"의상 {outfit} 이모지"));
         }
 
         // 옷마다의 배율 · 서는 자리(N3).
@@ -235,23 +234,12 @@ public sealed partial class MainWindow
         };
         _fitButton = fitButton;
 
-        DockPanel head = new();
-        DockPanel.SetDock(fitButton, Dock.Right);
-        head.Children.Add(fitButton);
-        head.Children.Add(new TextBlock
-        {
-            Text = edit.Editable ? "인물 기본값" : "파일 오류",
-            FontSize = 13,
-            FontWeight = FontWeight.SemiBold,
-            Opacity = 0.85,
-            VerticalAlignment = VerticalAlignment.Center,
-        });
-
+        var head = Columns("*,Auto", Caption(edit.Editable ? "크기와 위치" : "파일 오류", 14), fitButton);
         _editorFileLine = Hint(string.Empty);
         ShowFileLine(sheet);
 
         rows.IsEnabled = edit.Editable;
-        return new StackPanel { Spacing = 10, Children = { head, rows, _editorFileLine } };
+        return new StackPanel { Spacing = StudioStyle.Gap, Children = { head, rows, _editorFileLine } };
     }
 
     private void ShowFileLine(CharacterSheet sheet)
@@ -262,6 +250,7 @@ public sealed partial class MainWindow
         }
 
         line.Text = sheet.FileLine;
+        line.IsVisible = sheet.FileSeverity != null;
         line.Opacity = sheet.FileSeverity is null ? 0.7 : 1;
 
         if (sheet.FileSeverity is { } severity)
@@ -296,11 +285,11 @@ public sealed partial class MainWindow
     }
 
     // 옷 하나의 이모지 자리 한 줄 — 옷의 줄 안(라벨 「이모지」)이거나, 폴더가 없는 옷이면 인물의 값 아래.
-    private Control OutfitEmojiRow(Character character, CharacterEdit edit, string outfit, string label, double labelWidth = RowLabelWidth)
+    private Control OutfitEmojiRow(CharacterEdit edit, string outfit, string label)
     {
         Point2? current = edit.OutfitEmoji.TryGetValue(outfit, out Point2 point) ? point : null;
 
-        return EmojiRow($"옷 {outfit} 이모지", label, current, character, edit.Scale, value =>
+        return EmojiRow($"옷 {outfit} 이모지", label, current, edit, outfit, value =>
         {
             if (value is { } p)
             {
@@ -312,43 +301,78 @@ public sealed partial class MainWindow
             }
 
             EditChanged();
-        }, labelWidth);
+        });
     }
 
-    // 이모지의 자리 한 줄 — 「따로 정한다」를 끄면 무대의 기본 자리(파일에서 칸을 걷는다).
-    private Control EmojiRow(string field, string label, Point2? current, Character character, double scale, Action<Point2?> changed, double labelWidth = RowLabelWidth)
+    // 기본 상태에서는 선택 중인 표정과 배율을 따른다. 개별 설정을 켜는 시점의 표시값을 저장한다.
+    private Control EmojiRow(string field, string label, Point2? current, CharacterEdit edit, string? outfit, Action<Point2?> changed)
     {
-        // 처음 켤 때의 자리 — 그린 그림 높이의 4분의 3(머리께). 손으로 맞출 출발점일 뿐이다.
-        double height = character.Outfits.SelectMany(outfit => outfit.Expressions).Select(expression => expression.Height).FirstOrDefault();
-        Point2 start = current ?? new Point2(0, Math.Round(height > 0 ? height * scale * 0.75 : 800));
-        Point2 point = start;
-
+        Point2 point = current ?? edit.EmojiFor(outfit);
+        bool syncing = false;
         CheckBox toggle = new() { Content = "개별 설정", IsChecked = current is not null, VerticalAlignment = VerticalAlignment.Center };
 
-        NumericUpDown x = NumberBox($"{field} x", point.X, -5000, 5000, 1, CharacterFile.PointDigits, value => { point = point with { X = value }; changed(point); });
-        NumericUpDown y = NumberBox($"{field} y", point.Y, -5000, 5000, 1, CharacterFile.PointDigits, value => { point = point with { Y = value }; changed(point); });
+        NumericUpDown x = NumberBox($"{field} x", point.X, -5000, 5000, 1, CharacterFile.PointDigits, value => { if (syncing) return; point = point with { X = value }; changed(point); });
+        NumericUpDown y = NumberBox($"{field} y", point.Y, -5000, 5000, 1, CharacterFile.PointDigits, value => { if (syncing) return; point = point with { Y = value }; changed(point); });
         x.IsEnabled = y.IsEnabled = current is not null;
 
+        void Refresh()
+        {
+            if (toggle.IsChecked == true) return;
+            point = edit.EmojiFor(outfit);
+            syncing = true;
+            try { x.Value = (decimal)point.X; y.Value = (decimal)point.Y; }
+            finally { syncing = false; }
+        }
+        _emojiUpdates[outfit ?? ""] = Refresh;
         toggle.IsCheckedChanged += (_, _) =>
         {
             bool on = toggle.IsChecked == true;
             x.IsEnabled = y.IsEnabled = on;
             changed(on ? point : null);
+            if (!on) Refresh();
         };
 
         _editorToggles[field] = toggle;
         ToolTip.SetTip(toggle, "끄면 기본 기준점을 사용합니다. 발 기준 픽셀 단위이며 위쪽이 +Y입니다.");
-        return new StackPanel { Spacing = 3, Children =
+        return new StackPanel { Spacing = 4, Margin = new Thickness(0,4,0,0), Children =
         {
-            Columns("*,Auto", Hint(label), toggle),
-            Columns("Auto,*,Auto,*", Caption("X", 11), x, Caption("Y", 11), y)
+            Columns("*,Auto", Caption(label, 14), toggle),
+            Columns("Auto,*,Auto,*", Caption("X"), x, Caption("Y"), y)
+        }};
+    }
+
+    // 두 범위에서 같은 행과 같은 입력 순서를 쓴다. 슬라이더 범위 밖의 정밀 입력도 허용한다.
+    private StackPanel TransformRows(CharacterEdit edit, string? outfit = null)
+    {
+        string prefix = outfit == null ? "" : $"옷 {outfit} ";
+        double scale = outfit == null ? edit.Scale : edit.ScaleFor(outfit);
+        var offset = outfit == null ? new Point2(edit.OffsetX, edit.OffsetY) : edit.OffsetFor(outfit);
+
+        void Apply(double? scale = null, double? x = null, double? y = null)
+        {
+            if (outfit != null) { OutfitEdited(edit, outfit, scale, x, y); return; }
+            edit.Scale = scale ?? edit.Scale;
+            edit.OffsetX = x ?? edit.OffsetX;
+            edit.OffsetY = y ?? edit.OffsetY;
+            SyncOutfitRows(edit);
+            EditChanged();
+        }
+
+        return new StackPanel { Spacing = StudioStyle.Unit, Children =
+        {
+            Row("배율", NumberField(prefix + "배율", scale, 0.01, 10, 0.01, CharacterFile.ScaleDigits,
+                (0.1, 2.0), 3, v => Apply(scale: v))),
+            Row("위치 X", NumberField(prefix + "자리 x", offset.X, -5000, 5000, 1, CharacterFile.PointDigits,
+                (-1080, 1080), 0, v => Apply(x: v))),
+            Row("위치 Y", NumberField(prefix + "자리 y", offset.Y, -5000, 5000, 1, CharacterFile.PointDigits,
+                (-1080, 1080), 0, v => Apply(y: v)))
         }};
     }
 
     // 수 칸 하나(· 슬라이더) — 슬라이더는 넓게 끌고, 칸은 정확히 넣는다. 둘은 서로 따라간다.
     private Control NumberField(string field, double value, double min, double max, double step, int digits, (double Min, double Max) slide, int slideDigits, Action<double> changed)
     {
-        Slider slider = new() { Minimum = slide.Min, Maximum = slide.Max, Value = Math.Clamp(value, slide.Min, slide.Max), MinWidth = 52, Height = 42, VerticalAlignment = VerticalAlignment.Center };
+        Slider slider = new() { Classes = { "compact" }, Minimum = slide.Min, Maximum = slide.Max, Value = Math.Clamp(value, slide.Min, slide.Max), MinWidth = 40, MinHeight = 30, Height = 32, VerticalAlignment = VerticalAlignment.Center };
         slider.AddHandler(PointerPressedEvent, (_, _) => BeginGesture(), RoutingStrategies.Tunnel);
         slider.AddHandler(PointerReleasedEvent, (_, _) => EndGesture(), RoutingStrategies.Tunnel);
         slider.AddHandler(PointerCaptureLostEvent, (_, _) => EndGesture(), RoutingStrategies.Bubble, handledEventsToo: true);
@@ -379,23 +403,27 @@ public sealed partial class MainWindow
             syncing = false;
         };
 
-        if (field != "배율") return Columns("100,*", box, slider);
+        if (!field.EndsWith("배율", StringComparison.Ordinal)) return Columns("92,*", box, slider);
         TextBlock percent = Caption($"{box.Value:0.##%}", 12);
         box.ValueChanged += (_, _) => percent.Text = $"{box.Value:0.##%}";
-        return Columns("82,*,60", box, slider, percent);
+        percent.Foreground = StudioStyle.Muted;
+        percent.HorizontalAlignment = HorizontalAlignment.Right;
+        return Columns("92,*,Auto", box, slider, percent);
     }
 
     private NumericUpDown NumberBox(string field, double value, double min, double max, double step, int digits, Action<double> changed)
     {
         NumericUpDown box = new()
         {
+            Tag = field,
             Value = (decimal)value,
             Minimum = (decimal)min,
             Maximum = (decimal)max,
             Increment = (decimal)step,
             FormatString = "0." + new string('#', digits),
-            FontSize = 12,
+            FontSize = StudioStyle.Body,
             ShowButtonSpinner = false,
+            TextAlignment = TextAlignment.Right,
             MinWidth = 48,
             HorizontalAlignment = HorizontalAlignment.Stretch,
             VerticalAlignment = VerticalAlignment.Center,
@@ -413,10 +441,8 @@ public sealed partial class MainWindow
         return box;
     }
 
-    private const double RowLabelWidth = 60;
-
     private static Control Row(string label, Control value)
-        => Columns("46,*", Caption(label, 12), value);
+        => Columns("46,*", Caption(label), value);
 
     // 고치는 중인 값 — 칸들이 바꾸고, 쓸 때 CharacterValues로.
     private sealed class CharacterEdit(string key, CharacterValues values, bool editable)
@@ -432,6 +458,14 @@ public sealed partial class MainWindow
         public double OffsetY { get; set; } = values.Offset.Y;
 
         public Point2? Emoji { get; set; } = values.Emoji;
+        public int FaceHeight { get; set; }
+
+        public Point2 EmojiFor(string? outfit)
+        {
+            if (outfit != null && OutfitEmoji.TryGetValue(outfit, out var own)) return own;
+            double scale = outfit == null ? Scale : ScaleFor(outfit);
+            return Emoji ?? new Point2(0, FaceHeight > 0 ? Math.Min(5000, Math.Round(FaceHeight * scale * 0.75)) : 800);
+        }
 
         public Dictionary<string, Point2> OutfitEmoji { get; } = new(values.OutfitEmoji, StringComparer.Ordinal);
 
