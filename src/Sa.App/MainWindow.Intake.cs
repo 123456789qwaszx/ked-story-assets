@@ -48,6 +48,7 @@ public sealed partial class AssetsView
 
     private RemovalTarget? _removal;
     private ScriptMatch? _removalMatch;
+    private string? _removalStamp;
     private int _removalGeneration;
 
     // 넣거나 뺀 뒤 알림 줄에 남길 글 — 다시 훑어도(뒤의 맞대기가 끝나도) 지우지 않는다. 사람이 다시 훑으면 걷힌다.
@@ -145,6 +146,7 @@ public sealed partial class AssetsView
         _newCharacter = null;
         _removal = null;
         _removalMatch = null;
+        _removalStamp = null;
         _removalGeneration++;
         IntakeSheet = null;
         NewCharacterSheet = null;
@@ -226,6 +228,13 @@ public sealed partial class AssetsView
         }
 
         FlushCharacterEdit();
+        if (_removalStamp != _stamp || _stamp.Contains("|?\n", StringComparison.Ordinal) ||
+            _stamp != AssetLibrary.StampOf(_library.Project) || (!File.Exists(target.Path) && !Directory.Exists(target.Path)))
+        {
+            CloseSheet();
+            Reload("파일이나 대본이 변경되어 휴지통으로 보내지 않았습니다. 대상과 사용처를 다시 확인하세요.");
+            return;
+        }
         string where = AssetProject.Relative(_library.Project, target.Path);
         string? why = AssetRemoval.Remove(target, _outside);
         CloseSheet();
@@ -541,6 +550,7 @@ public sealed partial class AssetsView
 
         CloseSheet();
         _removal = target;
+        _removalStamp = _stamp;
         int generation = ++_removalGeneration;
         string project = _library.Project;
         ShowRemoval();

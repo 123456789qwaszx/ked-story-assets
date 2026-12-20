@@ -251,6 +251,7 @@ public sealed partial class AssetsView : UserControl, IDisposable
         _refreshReference?.Invoke();
         _refreshPictures?.Invoke();
         _refreshSounds?.Invoke();
+        if (IsCompact) _browser?.UpdateCatalogs();
         _refreshVoices?.Invoke();
         _refreshFinder?.Invoke();
         if (_actionStatus == null && _status.Text?.StartsWith("인물 ") == true)
@@ -455,6 +456,7 @@ public sealed partial class AssetsView : UserControl, IDisposable
 
     private void SetStatus(string text)
     {
+        if (IsCompact) _browser?.Message(text);
         _status.Text = text;
         ToolTip.SetTip(_status, text);
     }

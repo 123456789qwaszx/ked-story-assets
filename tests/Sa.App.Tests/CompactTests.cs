@@ -38,6 +38,7 @@ public sealed class CompactTests
         FakeProject.AddPicture(project, AssetProject.BackgroundsFolder, "시장/밤");
         FakeProject.AddPicture(project, AssetProject.PopupsFolder, "밤");
         FakeProject.AddSound(project, "effects/bell");
+        FakeProject.AddSound(project, "effects/wind");
         var outside = new FakeOutside();
         HeadlessUi.Run(() =>
         {
@@ -132,5 +133,118 @@ public sealed class CompactTests
         Assert.Equal(2, w.Editor.SelectedTab);
         Assert.Equal("audio/effects/bell", w.Editor.SoundKey);
         Assert.NotNull(Visible<ListBox>(w, "CompactList").SelectedItem);
+    });
+    private sealed class Device : IAudioOutput
+    {
+        public bool Closed { get; private set; }
+        public void Dispose() => Closed = true;
+        public void Enqueue(short[] samples) { }
+        public bool TryFinish() => false;
+        public void Pause(bool paused) { }
+    }
+
+    [Fact]
+    public void 저장_대기와_확인창을_지키고_점검_후에도_되돌린다() => Browse((w, project, outside) =>
+    {
+        var editor = w.Editor;
+        string file = Path.Combine(project, "assets/portraits/lily/character.json");
+        FakeProject.AddTunedCharacterFile(project, "lily");
+        editor.Reload();
+        HeadlessUi.Pump(editor.Matching);
+        editor.SetEditorNumber("배율", 0.7);
+        w.ChangeMode(true);
+        Assert.False(editor.IsCompact);
+        Assert.Equal(0.5, CharacterFile.Read(file).Values.Scale);
+        var frame = new DispatcherFrame();
+        using var timeout = DispatcherTimer.RunOnce(() => frame.Continue = false, TimeSpan.FromMilliseconds(600));
+        Dispatcher.UIThread.PushFrame(frame);
+        Assert.Equal(0.7, CharacterFile.Read(file).Values.Scale);
+        editor.ChooseStand(expression: "02", background: "시장/밤");
+        Click(w, "CompactMode");
+        Click(w, "CompactCheck");
+        Assert.Equal(3, editor.SelectedTab);
+        Click(w, "CompactMode");
+        Click(w, "WideMode");
+        Assert.Equal(0, editor.SelectedTab);
+        Assert.Equal("02", editor.Stand!.Expression);
+        Assert.Equal("시장/밤", editor.Stand.Background);
+        editor.TraverseHistory(false);
+        Assert.Equal(0.5, CharacterFile.Read(file).Values.Scale);
+        editor.StartNewCharacter();
+        w.ChangeMode(true);
+        Assert.False(editor.IsCompact);
+        editor.CloseSheet();
+        Click(w, "CompactMode");
+        Assert.Empty(outside.Started);
+    });
+
+    [Fact]
+    public void 오디오는_직접_재생하고_숨기거나_떠날_때_해제한다()
+    {
+        List<Device> devices = [];
+        Browse((w, _, _) =>
+        {
+            w.Editor.OpenAudio = _ => { var d = new Device(); devices.Add(d); return d; };
+            Click(w, "CompactMode");
+            Click(w, "CompactSection3");
+            Assert.Empty(devices);
+            Click(w, "CompactPlay");
+            Assert.False(Assert.Single(devices).Closed);
+            RenderShots.Save(w, "A02-audio");
+            Click(w, "CompactStop");
+            Assert.True(devices[0].Closed);
+            Click(w, "CompactPlay");
+            var list = Visible<ListBox>(w, "CompactList");
+            list.SelectedIndex = list.ItemCount - 1;
+            Update(w);
+            Assert.Equal("audio/effects/wind", w.Editor.SoundKey);
+            Assert.True(devices[1].Closed);
+            Click(w, "CompactPlay");
+            Click(w, "CompactFold");
+            Assert.True(devices[2].Closed);
+            Click(w, "CompactFold");
+            Click(w, "CompactPlay");
+            Click(w, "CompactSection0");
+            Assert.True(devices[3].Closed);
+            Click(w, "CompactSection3");
+            Click(w, "CompactPlay");
+            Click(w, "WideMode");
+            Assert.True(devices[4].Closed);
+            Click(w, "CompactMode");
+            Click(w, "CompactPlay");
+            Assert.False(devices[5].Closed);
+        });
+        Assert.True(devices[5].Closed);
+    }
+
+    [Fact]
+    public void 출력_장치_오류를_좁은_창에_표시한다() => Browse((w, _, _) =>
+    {
+        w.Editor.OpenAudio = _ => throw new IOException("장치 없음");
+        Click(w, "CompactMode");
+        Click(w, "CompactSection3");
+        Click(w, "CompactPlay");
+        Assert.Equal("장치 없음", Visible<TextBlock>(w, "CompactMessage").Text);
+        Assert.Equal("재생", Visible<Button>(w, "CompactPlay").Content);
+    });
+
+    [Fact]
+    public void 긴_목록에서_분류별_스크롤_위치를_복원한다() => Browse((w, project, _) =>
+    {
+        for (int i = 0; i < 42; i++)
+            FakeProject.AddPicture(project, AssetProject.PopupsFolder, $"긴이름으로만든그림파일테스트화면_{i:D2}");
+        w.Editor.Reload();
+        HeadlessUi.Pump(w.Editor.Matching);
+        Click(w, "CompactMode");
+        Click(w, "CompactSection1");
+        var scroll = Visible<ListBox>(w, "CompactList").FindDescendantOfType<ScrollViewer>()!;
+        scroll.Offset = new(0, 175);
+        Update(w);
+        double offset = scroll.Offset.Y;
+        Assert.True(offset > 0);
+        Click(w, "CompactSection0");
+        Click(w, "CompactSection1");
+        Assert.Equal(offset, scroll.Offset.Y, 1);
+        RenderShots.Save(w, "A02-long");
     });
 }

@@ -9,7 +9,10 @@ using Avalonia.Controls.Templates;
 namespace Sa.App;
 
 /// <summary>소리 화면의 한 묶음("배경 음악 1")과 그 소리의 이름들 · 이름마다 쓰는 이야기의 글(맞대지 못했으면 빈 글) — 시험이 본다.</summary>
-internal sealed record SoundSectionView(string Title, IReadOnlyList<string> Keys, IReadOnlyList<string> Stories);
+internal sealed record SoundSectionView(string Title, IReadOnlyList<string> Keys, IReadOnlyList<string> Stories)
+{
+    internal string Label { get; init; } = "";
+}
 
 // 소리 탭 — 소리마다 이름(대본이 부르는 그 이름) · 길이 · 형식. 선택한 소리의 파형과 사용처를 보이고 미리 듣는다.
 // 폴더는 배경 음악 · 효과음 · 목소리를 가르지 않는다 — 어느 커맨드로 부르는지는 대본이 안다. 그래서 대본과 맞댔으면

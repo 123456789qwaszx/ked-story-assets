@@ -10,6 +10,7 @@ public sealed partial class AssetsView
 {
     private readonly DispatcherTimer _soundTimer = new() { Interval = TimeSpan.FromMilliseconds(25) };
     private AudioPreview? _audio;
+    internal Func<WavInfo, IAudioOutput> OpenAudio { get; set; } = format => new WaveOutput(format);
     private CancellationTokenSource? _scan;
     private Action? _updateTime, _refreshSounds;
     private double _volume = 0.7;
@@ -66,7 +67,7 @@ public sealed partial class AssetsView
             return;
         }
         var info = source.Info;
-        _audio = new AudioPreview(source, format => new WaveOutput(format)) { Volume = _volume, Loop = _loop };
+        _audio = new AudioPreview(source, OpenAudio) { Volume = _volume, Loop = _loop };
         var wave = new Waveform { Height = 148 };
         var message = Hint("파형을 읽고 있습니다…");
         var time = Caption("");
@@ -103,6 +104,7 @@ public sealed partial class AssetsView
             wave.Progress = _audio.Position / (double)info.Frames;
             wave.InvalidateVisual();
             time.Text = $"{Clock(_audio.Position / (double)info.SampleRate)}   /   {Clock(info.Seconds)}";
+            if (IsCompact) _browser?.UpdateAudio();
             play.Content = _audio.Playing ? "일시 정지" : "재생";
         };
         _updateTime();

@@ -281,6 +281,30 @@ public sealed class IntakeTests
     }
 
     [Fact]
+    public void 확인하는_사이에_파일이_바뀌면_휴지통으로_보내지_않는다()
+    {
+        using Bench bench = new();
+        string project = Project(bench.Work);
+        string step = FakeProject.AddSound(project, "step");
+        FakeBin bin = new(bench.Work);
+        HeadlessUi.Run(() =>
+        {
+            var window = Open(project, new FakeOutside { Bin = bin }, FakeScripts.Uses());
+            try
+            {
+                window.Editor.RemoveItem("소리", "audio/step");
+                HeadlessUi.Pump(window.Editor.Asking);
+                File.WriteAllBytes(step, FakeWav.Make(frames: 8000));
+                window.Editor.ConfirmRemoval();
+                Assert.True(File.Exists(step));
+                Assert.Empty(bin.Trashed);
+                Assert.Contains("다시 확인", window.Editor.StatusText);
+            }
+            finally { window.Close(); }
+        });
+    }
+
+    [Fact]
     public void 맞대지_못해도_뺄_수_있고_휴지통에_보내지_못하면_그대로_둔다()
     {
         using Bench bench = new();

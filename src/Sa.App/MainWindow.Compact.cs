@@ -25,6 +25,8 @@ public sealed partial class AssetsView
     internal void EnableCompactMode()
     {
         _compactButton.IsVisible = true;
+        // 숫자 입력이 포커스를 잃고 자동 보정되기 전에 전환 여부를 판단한다.
+        _compactButton.Focusable = false;
         _compactButton.Click += (_, _) => ModeRequested?.Invoke(true);
     }
 
@@ -34,14 +36,31 @@ public sealed partial class AssetsView
         if (value == IsCompact) return true;
         if (value)
         {
+            if (_editPending || _dragging)
+            {
+                SetStatus("인물 설정 저장이 끝나면 다시 눌러 주세요.");
+                return false;
+            }
+            foreach (var box in _editorBoxes.Values.Where(b => b.IsEffectivelyVisible && b.IsKeyboardFocusWithin))
+            {
+                if (decimal.TryParse(box.Text, out var number) && box.Value == number) continue;
+                SetStatus("입력 중인 숫자를 먼저 확인하세요.");
+                return false;
+            }
             SetLive(false);
             _browser ??= new CompactBrowser(this);
             _compactHost.Content = _browser.Root;
         }
+        ReleaseSound();
         _shell.IsVisible = !value;
         _compactHost.IsVisible = value;
         if (value) _browser!.Enter(_library);
-        else _browser!.Leave();
+        else
+        {
+            _browser!.Leave();
+            _compactHost.Content = null;
+            if (SelectedTab == 2 && !_voiceOpen) SelectSound(SoundKey, reveal: false);
+        }
         return true;
     }
 
@@ -77,6 +96,9 @@ public sealed partial class AssetsView
         private readonly TextBlock _count = Caption("", 12);
         private readonly ContentControl _preview = new() { Name = "CompactPreview" };
         private readonly Button _fold;
+        private readonly TextBlock _message = Caption("", 12);
+        private Button? _play;
+        private TextBlock? _soundInfo;
         private List<Entry> _entries = [];
         private Section _section;
         private Place Here => _places[(int)_section];
@@ -104,10 +126,17 @@ public sealed partial class AssetsView
             }
             var wide = ActionButton("넓게 보기", () => view.ModeRequested?.Invoke(false));
             wide.Name = "WideMode";
-            var find = ActionButton("검색", view.ShowFinder);
+            ToolTip.SetTip(wide, "선택한 항목 편집 · 가져오기 · 교체 · 출처 · 휴지통");
+            var check = ActionButton("점검", () =>
+            {
+                view.ModeRequested?.Invoke(false);
+                if (!view.IsCompact) view.SelectTab(3);
+            });
+            check.Name = "CompactCheck";
+            var find = ActionButton("전체", view.ShowFinder);
             ToolTip.SetTip(find, "통합 검색 (Ctrl+K)");
             var head = new StackPanel { Spacing = 7, Children =
-                { Columns("*,Auto", Caption("Story Assets", 15), wide), tabs, Columns("*,Auto", _search, find) } };
+                { Columns("*,Auto,Auto", Caption("Story Assets", 15), check, wide), tabs, Columns("*,Auto", _search, find) } };
             _search.TextChanging += (_, _) =>
             {
                 if (_changing) return;
@@ -152,8 +181,11 @@ public sealed partial class AssetsView
                 _collapsed = !_collapsed;
                 _fold.Content = _collapsed ? "미리보기" : "접기";
                 _preview.IsVisible = !_collapsed;
+                Preview((_list.SelectedItem as Row)?.Item);
             };
-            var bottom = new StackPanel { Children = { Columns("*,Auto", _count, _fold), _preview } };
+            _message.Name = "CompactMessage";
+            _message.IsVisible = false;
+            var bottom = new StackPanel { Children = { Columns("*,Auto", _count, _fold), _preview, _message } };
             DockPanel.SetDock(head, Dock.Top);
             DockPanel.SetDock(bottom, Dock.Bottom);
             Root = new DockPanel { Margin = new Thickness(8), LastChildFill = true, Children = { head, bottom, _list } };
@@ -307,7 +339,15 @@ public sealed partial class AssetsView
 
         private void Preview(Entry? entry)
         {
-            if (entry == null) { _preview.Content = null; return; }
+            _play = null;
+            _soundInfo = null;
+            Message("");
+            if (entry == null || _collapsed)
+            {
+                _view.ReleaseSound();
+                _preview.Content = null;
+                return;
+            }
             var pane = new StackPanel { Margin = new Thickness(2, 6), Spacing = 3 };
             if (entry.Section != Section.Sound)
             {
@@ -319,8 +359,44 @@ public sealed partial class AssetsView
             var name = Caption(path);
             ToolTip.SetTip(name, path);
             pane.Children.Add(name);
-            pane.Children.Add(Hint(entry.Info));
+            if (entry.Section == Section.Sound)
+            {
+                if (_view._audio == null) _view.SelectSound(_view.SoundKey, reveal: false);
+                _play = ActionButton("재생", () => { Message(""); _view.Listen(p => p.Toggle()); });
+                _play.Name = "CompactPlay";
+                var stop = ActionButton("정지", () => _view.Listen(p => p.Stop()));
+                stop.Name = "CompactStop";
+                _play.IsEnabled = stop.IsEnabled = _view._audio != null;
+                if (!_play.IsEnabled) Message("오디오를 읽을 수 없습니다. 파일을 확인하세요.");
+                _soundInfo = Caption("", 12);
+                pane.Children.Add(_soundInfo);
+                pane.Children.Add(Columns("*,*", _play, stop));
+                UpdateAudio();
+                UpdateCatalogs();
+            }
+            else pane.Children.Add(Hint(entry.Info));
             _preview.Content = pane;
+        }
+
+        public void Message(string text)
+        {
+            _message.Text = text;
+            ToolTip.SetTip(_message, text);
+            _message.IsVisible = text.Length > 0;
+        }
+
+        public void UpdateAudio()
+        {
+            if (_play != null) _play.Content = _view._audio?.Playing == true ? "일시 정지" : "재생";
+        }
+
+        public void UpdateCatalogs()
+        {
+            if (_soundInfo == null || _list.SelectedItem is not Row { Item: { } entry }) return;
+            var groups = _view.SoundSections.Where(s => s.Keys.Contains(_view.SoundKey))
+                .Select(s => s.Label);
+            _soundInfo.Text = entry.Info + (_view._matching ? "" : " · " + string.Join(" / ", groups));
+            ToolTip.SetTip(_soundInfo, _soundInfo.Text);
         }
     }
 }
