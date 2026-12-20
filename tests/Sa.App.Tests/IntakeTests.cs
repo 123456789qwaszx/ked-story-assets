@@ -32,6 +32,63 @@ public sealed class IntakeTests
         return file;
     }
 
+    [Fact]
+    public void WorkspaceKeepsSharedKeysCreditsAndSelectionAcrossReplacement()
+    {
+        using Bench bench = new();
+        string project = Project(bench.Work);
+        string credits = Path.Combine(project,"ked-sources.json");
+        string source = System.Text.Json.JsonSerializer.Serialize(new
+        {
+            format = "ked-sources/1",
+            credits = new[] { "assets/backgrounds/field.png", "assets/portraits/mina" }
+                .Select(target => new { target, id = new string('a',64),
+                    source = new { title = "예제",creator = "작가",terms = "출처 표시" } })
+        });
+        File.WriteAllText(credits,source);
+        FakeBin bin = new(bench.Work);
+        HeadlessUi.Run(() =>
+        {
+            var w = Open(project,new FakeOutside { Bin = bin });
+            try
+            {
+                var session = Ked.Workspace.WorkspaceWire.NewId();
+                w.ChangeMode(true);
+                w.ConnectWorkspace(session,project);
+                var wire = new Ked.Workspace.WorkspaceWire(session,"assets",project);
+                void Focus()
+                {
+                    var task = wire.Send(wire.Create("focus"));
+                    HeadlessUi.Pump(task);
+                    Assert.Equal("completed",task.GetAwaiter().GetResult()?.Result);
+                }
+                Focus();
+                Assert.True(w.Editor.OpenAsset("assets/backgrounds/field.png"));
+                w.ChangeMode(false);
+                w.Editor.DropFiles("그림 배경",[Source(bench.Work,"Field.png",FakePng.Make(400,250))]);
+                w.Editor.SetIntakeReplace(0,true);
+                w.Editor.ConfirmIntake();
+                HeadlessUi.Pump(w.Editor.Matching);
+                var field = AssetLibrary.Read(project).Backgrounds.Single(b => b.Key == "field");
+                Assert.Equal(400,field.Width);
+                Assert.Contains("출처 표시",AssetOrigin.Describe(project,field.File));
+                Assert.True(w.Editor.OpenAsset("assets/portraits/mina/a/02.png"));
+                w.Editor.DropFiles("옷 a",[Source(bench.Work,"02.png",FakePng.Make(270,540))]);
+                w.Editor.SetIntakeReplace(0,true);
+                w.Editor.ConfirmIntake();
+                HeadlessUi.Pump(w.Editor.Matching);
+                w.ChangeMode(true);
+                Focus();
+                Assert.Equal("02",w.Editor.Stand!.Expression);
+                Assert.Equal(2,bin.Trashed.Count);
+                Assert.Contains("작가",AssetOrigin.Describe(project,bin.Trashed.Last()));
+                Assert.Equal(source,File.ReadAllText(credits));
+                RenderShots.Save(w,"W09-expressions");
+            }
+            finally { w.Close(); }
+        });
+    }
+
     private static MainWindow Open(string project, FakeOutside outside, FakeScripts? scripts = null)
     {
         MainWindow window = new(project, scripts ?? FakeScripts.None, outside);

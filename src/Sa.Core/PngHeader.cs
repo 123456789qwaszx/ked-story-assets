@@ -8,6 +8,16 @@ namespace Sa.Core;
 /// </summary>
 public static class PngHeader
 {
+    internal static bool HasEnd(string file)
+    {
+        using var input = File.OpenRead(file);
+        if (input.Length < 57) return false;
+        input.Seek(-12, SeekOrigin.End);
+        Span<byte> end = stackalloc byte[12];
+        input.ReadExactly(end);
+        return end.SequenceEqual((ReadOnlySpan<byte>)[0,0,0,0,73,69,78,68,174,66,96,130]);
+    }
+
     private static ReadOnlySpan<byte> Signature => [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
 
     private static ReadOnlySpan<byte> HeaderChunk => "IHDR"u8;

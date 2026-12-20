@@ -190,6 +190,10 @@ public sealed class CompactTests
             Assert.Empty(devices);
             Click(w, "CompactPlay");
             Assert.False(Assert.Single(devices).Closed);
+            w.Editor.StopWorkspacePreview();
+            Assert.True(devices[0].Closed);
+            devices.Clear();
+            Click(w, "CompactPlay");
             RenderShots.Save(w, "A02-audio");
             Click(w, "CompactStop");
             Assert.True(devices[0].Closed);

@@ -466,6 +466,13 @@ public sealed partial class AssetsView
                     break;
             }
 
+            if (item.Replace && item.Existing is { } old && _library != null)
+            {
+                string origin = AssetOrigin.Describe(_library.Project,old);
+                state.Children.Add(new TextBlock { Text = origin + "\n교체 파일의 이용 조건과 공유 사용처를 확인하세요.",
+                    FontSize = 11, TextWrapping = TextWrapping.Wrap });
+            }
+
             if (item.Note is { } note)
             {
                 state.Children.Add(new TextBlock { Text = note, FontSize = 11, Opacity = 0.65, TextWrapping = TextWrapping.Wrap });

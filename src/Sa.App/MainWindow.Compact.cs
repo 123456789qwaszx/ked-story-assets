@@ -385,7 +385,8 @@ public sealed partial class AssetsView
             }
             string path = $"{entry.Folder}/{Path.GetFileName(entry.File)}";
             var name = Caption(path);
-            ToolTip.SetTip(name, path);
+            var origin = AssetOrigin.Describe(_view._library!.Project,entry.File);
+            ToolTip.SetTip(name, path + "\n" + origin + "\n도구 미리보기 · 게임 반영은 다시 재생해서 확인하세요.");
             pane.Children.Add(name);
             if (_showUses)
             {

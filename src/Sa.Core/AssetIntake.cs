@@ -107,6 +107,8 @@ public sealed record IntakeItem(
     bool Replace = false, int Width = 0, int Height = 0)
 {
     /// <summary>넣는가 — 넣을 것이거나, 같은 이름이 있는데 바꿔 넣기로 골랐다.</summary>
+    internal string? PreviousHash { get; init; }
+    internal string? SourceHash { get; init; }
     public bool WillPlace => State == IntakeState.Add || (State == IntakeState.Exists && Replace);
 
     /// <summary>원본의 파일 이름.</summary>
@@ -430,7 +432,10 @@ public static class AssetIntake
 
             if (item.State != IntakeState.Blocked && target.Existing.TryGetValue(item.Name, out string? existing))
             {
-                item = item with { State = IntakeState.Exists, Existing = existing, Why = "파일 이름 중복", Replace = replaces.Contains(i) };
+                bool replace = replaces.Contains(i);
+                item = item with { State = IntakeState.Exists, Existing = existing, Destination = existing,
+                    Why = "파일 이름 중복", Replace = replace, PreviousHash = replace ? Digest(existing) : null,
+                    SourceHash = replace ? Digest(source) : null };
             }
 
             items.Add(item);
@@ -529,6 +534,17 @@ public static class AssetIntake
         return file.StartsWith(Path.TrimEndingDirectorySeparator(folder) + Path.DirectorySeparatorChar, StringComparison.Ordinal) ? file : null;
     }
 
+    private static string? Digest(string file)
+    {
+        try
+        {
+            if (File.GetAttributes(file).HasFlag(FileAttributes.ReparsePoint)) return null;
+            using var input = File.OpenRead(file);
+            return Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(input));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return null; }
+    }
+
     // 한 파일을 넣는다 — 바꿔 넣기면 옛 파일을 휴지통으로 먼저. 못 하면 까닭.
     private static string? Place(IntakeItem item, IOutside outside)
     {
@@ -540,11 +556,37 @@ public static class AssetIntake
         {
             Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
             File.Copy(item.Source, temporary, overwrite: false);
-            if (item.State == IntakeState.Exists && item.Existing is { } old && File.Exists(old)
-                && outside.Trash(old) is { } why)
-                return $"옛 파일을 휴지통으로 보내지 못해 넣지 않았다 — {why}";
-
-            File.Move(temporary, destination, overwrite: false);
+            if (item.State == IntakeState.Exists && item.Existing is { } old)
+            {
+                if (item.PreviousHash == null || item.SourceHash == null || item.SourceHash != Digest(temporary))
+                    return "원본이 잠겼거나 달라졌습니다. 교체를 다시 확인하세요.";
+                if (item.Width > 0 && !PngHeader.HasEnd(temporary))
+                    return "PNG가 끝까지 기록되지 않았습니다. 기존 파일을 유지합니다.";
+                string backup = temporary + ".old.tmp";
+                File.Copy(old,backup,false);
+                try
+                {
+                    if (Digest(backup) != item.PreviousHash || Digest(old) != item.PreviousHash)
+                        return "기존 파일이 바뀌었습니다. 교체를 다시 확인하세요.";
+                    if (outside.Trash(old) is { } why)
+                        return $"옛 파일을 휴지통으로 보내지 못해 넣지 않았다 — {why}";
+                    File.Move(temporary,destination,false);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    if (!File.Exists(old)) File.Move(backup,old,false);
+                    throw;
+                }
+                finally
+                {
+                    if (File.Exists(old))
+                    {
+                        try { File.Delete(backup); }
+                        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+                    }
+                }
+            }
+            else File.Move(temporary, destination, overwrite: false);
             return null;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)

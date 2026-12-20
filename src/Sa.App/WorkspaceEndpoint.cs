@@ -11,6 +11,7 @@ public partial class MainWindow
         if (session == null || string.IsNullOrWhiteSpace(path)) return;
         var wire = new WorkspaceWire(session, "assets", path);
         var stop = new CancellationTokenSource();
+        Deactivated += (_, _) => Editor.StopWorkspacePreview();
         Closed += (_, _) => stop.Cancel();
         _ = wire.Serve(["hello", "focus"], async call =>
             await Dispatcher.UIThread.InvokeAsync(() =>
@@ -29,5 +30,6 @@ public partial class MainWindow
 
 public sealed partial class AssetsView
 {
+    internal void StopWorkspacePreview() => Listen(player => player.Stop());
     internal string? WorkspaceProject => _library?.Project;
 }
