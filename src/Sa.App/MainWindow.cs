@@ -212,7 +212,8 @@ public sealed partial class AssetsView : UserControl, IDisposable
             _actionStatus is { } action ? action
             : _library.Problems.Count > 0 ? string.Join(" · ", _library.Problems)
             : !_library.HasAssetsFolder ? $"이 프로젝트에는 {AssetProject.AssetsFolder}/ 폴더가 없다 — 재료를 넣으면 여기에 보인다"
-            : $"인물 {_library.Characters.Count} · 그림 {_library.PictureCount} · 오디오 {_library.Sounds.Count} · 오류 및 경고 {IssueCount} · 정보 {_findings.Count - IssueCount}");
+            : $"인물 {_library.Characters.Count} · 그림 {_library.PictureCount} · 오디오 {_library.Sounds.Count} · 오류 및 경고 {IssueCount} · 정보 {_findings.Count - IssueCount}",
+            showCompact: _actionStatus != null || _library.Problems.Count > 0 || !_library.HasAssetsFolder);
     }
 
     // 뒤에서 st에게 묻는다. 그 사이에 다시 걸면 앞의 답은 버린다(차례 번호).
@@ -245,17 +246,19 @@ public sealed partial class AssetsView : UserControl, IDisposable
         FlushCharacterEdit();
         if (generation != _matchGeneration) return;
         _matching = false;
+        if (match.Matched && !CurrentSnapshot())
+            match = ScriptMatch.Failed("조회 중 파일이 변경되었습니다. 새로 고침을 눌러 주세요.");
         _match = match;
         _findings = AssetChecks.Run(_library, _match);
         RefreshCheckTab();
         _refreshReference?.Invoke();
         _refreshPictures?.Invoke();
         _refreshSounds?.Invoke();
-        if (IsCompact) _browser?.UpdateCatalogs();
+        if (IsCompact) _browser?.MatchFinished();
         _refreshVoices?.Invoke();
         _refreshFinder?.Invoke();
         if (_actionStatus == null && _status.Text?.StartsWith("인물 ") == true)
-            SetStatus($"인물 {_library.Characters.Count} · 그림 {_library.PictureCount} · 오디오 {_library.Sounds.Count} · 오류 및 경고 {IssueCount} · 정보 {_findings.Count - IssueCount}");
+            SetStatus($"인물 {_library.Characters.Count} · 그림 {_library.PictureCount} · 오디오 {_library.Sounds.Count} · 오류 및 경고 {IssueCount} · 정보 {_findings.Count - IssueCount}", showCompact: false);
     }
 
     // 머리와 몸을 지금의 모습으로 다시 짓는다 — 고른 탭과 고른 인물은 지킨다.
@@ -454,9 +457,9 @@ public sealed partial class AssetsView : UserControl, IDisposable
         return _match.Describe() + problems;
     }
 
-    private void SetStatus(string text)
+    private void SetStatus(string text, bool showCompact = true)
     {
-        if (IsCompact) _browser?.Message(text);
+        if (IsCompact && showCompact) _browser?.Message(text);
         _status.Text = text;
         ToolTip.SetTip(_status, text);
     }

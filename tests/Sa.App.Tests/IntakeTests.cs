@@ -305,7 +305,7 @@ public sealed class IntakeTests
     }
 
     [Fact]
-    public void 맞대지_못해도_뺄_수_있고_휴지통에_보내지_못하면_그대로_둔다()
+    public void 조회한_뒤에도_휴지통에_보내지_못하면_그대로_둔다()
     {
         using Bench bench = new();
         string project = Project(bench.Work);
@@ -313,14 +313,14 @@ public sealed class IntakeTests
 
         HeadlessUi.Run(() =>
         {
-            MainWindow window = Open(project, new FakeOutside());   // 휴지통이 없는 바깥
+            MainWindow window = Open(project, new FakeOutside(), FakeScripts.Uses());   // 휴지통이 없는 바깥
 
             try
             {
                 window.Editor.RemoveItem("소리", "audio/step");
                 HeadlessUi.Pump(window.Editor.Asking);
 
-                Assert.Equal("대본이 부르는지 모른다 — st의 자리가 없다 — 런처에서 Story Tools를 받는다", window.Editor.RemovalSheet!.Line);
+                Assert.Equal("대본이 부르지 않는다", window.Editor.RemovalSheet!.Line);
                 Assert.Equal("휴지통으로", window.Editor.RemovalSheet.ConfirmText);
 
                 window.Editor.ConfirmRemoval();

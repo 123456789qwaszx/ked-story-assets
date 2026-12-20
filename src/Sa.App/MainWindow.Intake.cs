@@ -222,14 +222,13 @@ public sealed partial class AssetsView
     /// <summary>「휴지통으로」(「그래도 휴지통으로」) — 시험이 쓴다. 대본에게 묻는 중이면 누를 수 없다.</summary>
     internal void ConfirmRemoval()
     {
-        if (_library is null || _removal is not { } target || _removalMatch is null)
+        if (_library is null || _removal is not { } target || !CanRemove)
         {
             return;
         }
 
         FlushCharacterEdit();
-        if (_removalStamp != _stamp || _stamp.Contains("|?\n", StringComparison.Ordinal) ||
-            _stamp != AssetLibrary.StampOf(_library.Project) || (!File.Exists(target.Path) && !Directory.Exists(target.Path)))
+        if (_removalStamp != _stamp || !CurrentSnapshot() || (!File.Exists(target.Path) && !Directory.Exists(target.Path)))
         {
             CloseSheet();
             Reload("파일이나 대본이 변경되어 휴지통으로 보내지 않았습니다. 대상과 사용처를 다시 확인하세요.");
@@ -579,6 +578,8 @@ public sealed partial class AssetsView
         ShowRemoval();
     }
 
+    private bool CanRemove => _removalMatch is { Matched: true, Problems.Count: 0 };
+
     private void ShowRemoval()
     {
         if (_library is null || _removal is not { } target)
@@ -589,7 +590,9 @@ public sealed partial class AssetsView
         bool asking = _removalMatch is null;
         IReadOnlyList<ScriptUse> uses = asking ? [] : AssetRemoval.UsesOf(target, _removalMatch!);
         string line = asking ? "대본 검사 중…" : AssetRemoval.Describe(uses, _removalMatch!);
-        string confirm = uses.Count > 0 ? "그래도 휴지통으로" : "휴지통으로";
+        if (!asking && !CanRemove)
+            line = "사용처 미확인 · " + (_removalMatch!.Why ?? "일부 대본을 검사하지 못했습니다.");
+        string confirm = !CanRemove ? "확인 대기" : uses.Count > 0 ? "그래도 휴지통으로" : "휴지통으로";
         string place = AssetProject.Relative(_library.Project, target.Path);
         RemovalSheet = new RemovalSheetView($"휴지통으로 — {target.Title}", place, line, [.. uses.Select(AssetRemoval.Where)], confirm, asking);
 
@@ -619,12 +622,13 @@ public sealed partial class AssetsView
         }
         else if (!asking)
         {
-            body.Children.Add(Hint("삭제한 파일은 휴지통에서 복원할 수 있습니다."));
+            body.Children.Add(Hint(CanRemove ? "삭제한 파일은 휴지통에서 복원할 수 있습니다." :
+                "점검에서 대본 검사 문제를 해결한 뒤 다시 시도하세요."));
         }
 
         Button cancel = new() { Content = "취소" };
         cancel.Click += (_, _) => CloseSheet();
-        Button trash = new() { Content = confirm, IsEnabled = !asking };
+        Button trash = new() { Content = confirm, IsEnabled = CanRemove };
 
         if (uses.Count > 0)
         {

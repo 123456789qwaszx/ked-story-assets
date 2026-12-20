@@ -61,7 +61,7 @@ public static class StAssetsOutput
     public const string Format = "st-assets/1";
 
     /// <summary><c>st</c>의 종료 코드와 출력으로 맞댄 결과를 짓는다. 던지지 않는다.</summary>
-    public static ScriptMatch Read(int exitCode, string stdout, string stderr)
+    public static ScriptMatch Read(int exitCode, string stdout, string stderr, string? expectedProject = null)
     {
         // 2는 쓰는 법이 틀렸다는 뜻이다 — 이 툴이 넘기는 인자는 정해져 있으니, 옛 st가 assets를 모르는 것이다.
         if (exitCode == 2)
@@ -102,6 +102,15 @@ public static class StAssetsOutput
             return ScriptMatch.Failed("st의 출력을 읽지 못했다 — uses가 없다");
         }
 
+        if (expectedProject != null)
+        {
+            if (root["ok"] is not JsonValue result || !result.TryGetValue(out bool accepted) || !accepted
+                || root["problems"] is not JsonArray)
+                return ScriptMatch.Failed("st의 검사 결과가 불완전합니다.");
+            if (Text(root["project"]) is not { } project || !SameProject(project, expectedProject))
+                return ScriptMatch.Failed("st가 요청한 프로젝트와 다른 결과를 보냈습니다.");
+        }
+
         List<ScriptUse> read = [];
 
         foreach (JsonObject use in uses.OfType<JsonObject>())
@@ -122,7 +131,25 @@ public static class StAssetsOutput
             .Select(problem => new ScriptProblem(Text(problem["file"]) ?? "?", Text(problem["why"]) ?? string.Empty))
             .ToList();
 
+        if (expectedProject != null && (uses.Count != read.Count || problems.Count != root["problems"]!.AsArray().Count))
+            return ScriptMatch.Failed("st의 사용처 일부를 읽을 수 없습니다.");
+
         return ScriptMatch.Of(read, problems);
+    }
+
+    private static bool SameProject(string actual, string expected)
+    {
+        try
+        {
+            return Path.IsPathFullyQualified(actual) && string.Equals(
+                Path.TrimEndingDirectorySeparator(Path.GetFullPath(actual)),
+                Path.TrimEndingDirectorySeparator(Path.GetFullPath(expected)),
+                OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
+        }
+        catch (Exception e) when (e is ArgumentException or IOException or NotSupportedException)
+        {
+            return false;
+        }
     }
 
     private static string? Text(JsonNode? node) => node is JsonValue value && value.TryGetValue(out string? text) ? text : null;

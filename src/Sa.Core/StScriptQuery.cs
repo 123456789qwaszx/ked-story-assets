@@ -107,7 +107,7 @@ public sealed class StScriptQuery : IScriptQuery
             }
 
             process.WaitForExit();   // 출력을 다 받을 때까지
-            return StAssetsOutput.Read(process.ExitCode, stdout.GetAwaiter().GetResult(), stderr.GetAwaiter().GetResult());
+            return StAssetsOutput.Read(process.ExitCode, stdout.GetAwaiter().GetResult(), stderr.GetAwaiter().GetResult(), project);
         }
         catch (Exception exception) when (exception is InvalidOperationException or System.ComponentModel.Win32Exception or IOException)
         {

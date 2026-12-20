@@ -260,7 +260,7 @@ public sealed partial class AssetsView
             if (IsCompact)
             {
                 if (hit.Kind == "보이스") ModeRequested?.Invoke(false);
-                else _browser!.Enter(lib);
+                else _browser!.Enter(lib, fromSearch: true);
             }
         }
         _refreshFinder = Refresh;

@@ -77,7 +77,7 @@ public sealed partial class AssetsView
     private sealed class CompactBrowser
     {
         private enum Section { Background, Picture, Character, Sound }
-        private sealed record Entry(Section Section, string Folder, string File, string Label, string Info);
+        private sealed record Entry(Section Section, string Folder, string File, string Label, string Info, RemovalTarget Target);
         private sealed record Row(string Path, int Depth, Entry? Item);
         private sealed class Place
         {
@@ -96,6 +96,8 @@ public sealed partial class AssetsView
         private readonly TextBlock _count = Caption("", 12);
         private readonly ContentControl _preview = new() { Name = "CompactPreview" };
         private readonly Button _fold;
+        private readonly Button _uses;
+        private bool _showUses;
         private readonly TextBlock _message = Caption("", 12);
         private Button? _play;
         private TextBlock? _soundInfo;
@@ -167,25 +169,45 @@ public sealed partial class AssetsView
             };
             _list.SelectionChanged += (_, _) =>
             {
-                if (_changing || _list.SelectedItem is not Row { Item: { } entry }) return;
+                if (_changing) return;
+                if (_list.SelectedItem is not Row { Item: { } entry })
+                {
+                    Preview(null);
+                    return;
+                }
                 if (_view.OpenAsset(entry.File))
                 {
                     Here.File = entry.File;
                     Preview(entry);
                 }
+                else
+                {
+                    string message = _view.StatusText;
+                    Preview(null);
+                    Message(message);
+                }
             };
+            _uses = ActionButton("사용처", () =>
+            {
+                _showUses = !_showUses;
+                Preview((_list.SelectedItem as Row)?.Item);
+            });
+            _uses.Name = "CompactUses";
             _fold = ActionButton("접기");
             _fold.Name = "CompactFold";
             _fold.Click += (_, _) =>
             {
+                _showUses = false;
                 _collapsed = !_collapsed;
                 _fold.Content = _collapsed ? "미리보기" : "접기";
                 _preview.IsVisible = !_collapsed;
                 Preview((_list.SelectedItem as Row)?.Item);
             };
             _message.Name = "CompactMessage";
+            _message.TextWrapping = TextWrapping.Wrap;
+            _message.MaxLines = 2;
             _message.IsVisible = false;
-            var bottom = new StackPanel { Children = { Columns("*,Auto", _count, _fold), _preview, _message } };
+            var bottom = new StackPanel { Children = { Columns("*,Auto,Auto", _count, _uses, _fold), _preview, _message } };
             DockPanel.SetDock(head, Dock.Top);
             DockPanel.SetDock(bottom, Dock.Bottom);
             Root = new DockPanel { Margin = new Thickness(8), LastChildFill = true, Children = { head, bottom, _list } };
@@ -197,7 +219,7 @@ public sealed partial class AssetsView
             _list.Margin = new Thickness(0, 7, 0, 5);
         }
 
-        public void Enter(AssetLibrary library)
+        public void Enter(AssetLibrary library, bool fromSearch = false)
         {
             _entries = Entries(library).ToList();
             string? file = _view.ActiveFile(library);
@@ -205,7 +227,7 @@ public sealed partial class AssetsView
             if (entry != null)
             {
                 _section = entry.Section;
-                if (Here.File != file)
+                if (fromSearch || Here.File != file)
                 {
                     Here.File = file;
                     Here.Query = "";
@@ -218,6 +240,7 @@ public sealed partial class AssetsView
 
         public void Leave()
         {
+            _showUses = false;
             RememberOffset();
             _revision++;
         }
@@ -250,23 +273,26 @@ public sealed partial class AssetsView
 
         private static IEnumerable<Entry> Entries(AssetLibrary library)
         {
-            foreach (var (category, pictures) in new[] { ("배경", library.Backgrounds), ("컷인 판", library.CutInPanels),
-                         ("팝업", library.Popups), ("이모지", library.Emojis) })
+            foreach (var (category, pictures, kind) in new[] { ("배경", library.Backgrounds, (UseKind?)UseKind.Background),
+                         ("컷인 판", library.CutInPanels, UseKind.CutInPanel), ("팝업", library.Popups, UseKind.Popup),
+                         ("이모지", library.Emojis, null) })
             foreach (var picture in pictures)
                 yield return new(category == "배경" ? Section.Background : Section.Picture,
                     category + FolderOf("/" + picture.Key), picture.File, Path.GetFileName(picture.File),
-                    $"{picture.Width} × {picture.Height}");
+                    $"{picture.Width} × {picture.Height}", AssetRemoval.ForPicture(library, category, kind, picture));
             foreach (var character in library.Characters)
             foreach (var outfit in character.Outfits)
             foreach (var face in outfit.Expressions)
             {
                 string name = character.File.Values.ExpressionNames.GetValueOrDefault(face.Code, "");
                 yield return new(Section.Character, $"{character.Key}/{outfit.Key}", face.File,
-                    $"{face.Code}  {name}".TrimEnd(), $"{face.Width} × {face.Height}");
+                    $"{face.Code}  {name}".TrimEnd(), $"{face.Width} × {face.Height}",
+                    AssetRemoval.ForExpression(character, outfit, face));
             }
             foreach (var sound in library.Sounds)
                 yield return new(Section.Sound, FolderOf(sound.Key), sound.File,
-                    Path.GetFileName(sound.File), $"{sound.Info.LengthText} · {sound.Info.SampleRate} Hz");
+                    Path.GetFileName(sound.File), $"{sound.Info.LengthText} · {sound.Info.SampleRate} Hz",
+                    AssetRemoval.ForSound(sound));
         }
 
         private void Refresh(bool reveal = false)
@@ -342,6 +368,8 @@ public sealed partial class AssetsView
             _play = null;
             _soundInfo = null;
             Message("");
+            _uses.IsVisible = entry != null && !_collapsed;
+            _uses.Content = _showUses ? "미리보기" : "사용처";
             if (entry == null || _collapsed)
             {
                 _view.ReleaseSound();
@@ -349,7 +377,7 @@ public sealed partial class AssetsView
                 return;
             }
             var pane = new StackPanel { Margin = new Thickness(2, 6), Spacing = 3 };
-            if (entry.Section != Section.Sound)
+            if (!_showUses && entry.Section != Section.Sound)
             {
                 var image = Thumbnails.Create(entry.File, 224, 108, 480);
                 image.MaxHeight = Root.Bounds.Height < 510 ? 56 : 108;
@@ -359,7 +387,12 @@ public sealed partial class AssetsView
             var name = Caption(path);
             ToolTip.SetTip(name, path);
             pane.Children.Add(name);
-            if (entry.Section == Section.Sound)
+            if (_showUses)
+            {
+                _view.ReleaseSound();
+                pane.Children.Add(_view.ReferenceList(entry.Target, compact: true));
+            }
+            else if (entry.Section == Section.Sound)
             {
                 if (_view._audio == null) _view.SelectSound(_view.SoundKey, reveal: false);
                 _play = ActionButton("재생", () => { Message(""); _view.Listen(p => p.Toggle()); });
@@ -390,12 +423,19 @@ public sealed partial class AssetsView
             if (_play != null) _play.Content = _view._audio?.Playing == true ? "일시 정지" : "재생";
         }
 
-        public void UpdateCatalogs()
+        public void MatchFinished()
+        {
+            if (_showUses) Preview((_list.SelectedItem as Row)?.Item);
+            else UpdateCatalogs();
+        }
+
+        private void UpdateCatalogs()
         {
             if (_soundInfo == null || _list.SelectedItem is not Row { Item: { } entry }) return;
             var groups = _view.SoundSections.Where(s => s.Keys.Contains(_view.SoundKey))
                 .Select(s => s.Label);
-            _soundInfo.Text = entry.Info + (_view._matching ? "" : " · " + string.Join(" / ", groups));
+            _soundInfo.Text = entry.Info + (!_view._matching && _view._match is { Matched: true, Problems.Count: 0 }
+                ? " · " + string.Join(" / ", groups) : "");
             ToolTip.SetTip(_soundInfo, _soundInfo.Text);
         }
     }

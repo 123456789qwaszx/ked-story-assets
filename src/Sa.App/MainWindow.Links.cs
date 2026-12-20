@@ -17,7 +17,7 @@ public sealed partial class AssetsView
             return false;
         }
         bool Same(string path) => string.Equals(file, path, OperatingSystem.IsWindows()
-            ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
+            ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal) && File.Exists(path);
 
         foreach (var c in library.Characters)
         foreach (var o in c.Outfits)
@@ -48,13 +48,25 @@ public sealed partial class AssetsView
         return false;
     }
 
-    private Control ReferenceList(RemovalTarget target)
+    private bool CurrentSnapshot() => _library is { } library && !_stamp.Contains("|?\n", StringComparison.Ordinal)
+        && _stamp == AssetLibrary.StampOf(library.Project);
+
+    private Control ReferenceList(RemovalTarget target, bool compact = false)
     {
-        if (_matching) return Hint("대본 검사 중…");
-        if (_match is not { Matched: true } match) return Hint("대본 미검사");
+        if (_matching) return Hint("사용처 미확인 · 대본 검사 중…");
+        if (_match is not { Matched: true } match)
+        {
+            var info = Hint("사용처 미확인 · 점검에서 사유 확인");
+            ToolTip.SetTip(info, _match?.Why);
+            if (!compact) return info;
+            var retry = ActionButton("새로 고침", () => Reload());
+            retry.Name = "RetryUsage";
+            return Columns("*,Auto", info, retry);
+        }
+        int generation = _matchGeneration;
         var uses = AssetRemoval.UsesOf(target, match);
         string note = match.Problems.Count > 0 ? "일부 대본 미검사 · " : "";
-        if (uses.Count == 0) return Hint(note + "사용처 없음");
+        if (uses.Count == 0) return Hint(match.Problems.Count > 0 ? "사용처 미확인 · 일부 대본 미검사" : "사용처 없음");
         var rows = new StackPanel { Spacing = 4 };
         var next = new Button { Content = "더 보기" };
         int shown = 0;
@@ -64,17 +76,28 @@ public sealed partial class AssetsView
             rows.Children.Remove(next);
             foreach (var use in uses.Skip(shown).Take(30))
             {
-                var link = ActionButton($"{use.Story ?? AssetUsage.NoStory} · {use.Line ?? "줄 미지정"} · {use.Command}",
-                    () => { if (use.Story != null) OpenStory(use.Story, use.Line); });
-#if K05_MODULE
-                // 단축키 표시로 해석하지 않고 이야기와 줄 ID의 밑줄을 그대로 보인다.
-                if (_openUsage != null && link.Content is string label)
+                bool located = !string.IsNullOrWhiteSpace(use.Story) && !string.IsNullOrWhiteSpace(use.Line);
+                string label = $"{use.Story ?? AssetUsage.NoStory} · {use.Line ?? "줄 미지정"} · {use.Command}";
+                var link = ActionButton(label, () =>
                 {
-                    link.Content = new TextBlock { Text = label };
+                    if (!located || _disposed) return;
+                    if (generation != _matchGeneration || _matching || _match != match || !CurrentSnapshot())
+                    {
+                        SetStatus("사용처 미확인 · 파일이 변경되었습니다. 새로 고침 후 다시 확인하세요.");
+                        return;
+                    }
+                    OpenStory(use.Story!, use.Line);
+                });
+                bool literal = compact;
+#if K05_MODULE
+                literal |= _openUsage != null;
+#endif
+                if (literal)
+                {
+                    link.Content = new TextBlock { Text = label, TextWrapping = Avalonia.Media.TextWrapping.Wrap };
                     Avalonia.Automation.AutomationProperties.SetName(link, label);
                 }
-#endif
-                link.IsEnabled = !string.IsNullOrEmpty(use.Story);
+                link.IsEnabled = located;
                 link.HorizontalAlignment = HorizontalAlignment.Stretch;
                 link.HorizontalContentAlignment = HorizontalAlignment.Left;
                 ToolTip.SetTip(link, use.Where);
@@ -85,7 +108,7 @@ public sealed partial class AssetsView
         }
         Append();
         var scroll = Scroll(rows);
-        scroll.MaxHeight = 155;
+        scroll.MaxHeight = compact ? 96 : 155;
         string action = "Story Tools에서 열기";
 #if K05_MODULE
         if (_openUsage != null) action = "연출에서 사용처 열기";

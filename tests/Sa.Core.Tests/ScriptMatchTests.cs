@@ -23,6 +23,21 @@ public sealed class ScriptMatchTests
         """;
 
     [Fact]
+    public void 요청한_프로젝트의_완전한_결과만_빈_목록으로_받는다()
+    {
+        using Bench bench = new();
+        string project = FakeProject.Make(bench.Work);
+        string json = System.Text.Json.JsonSerializer.Serialize(new
+        {
+            format = StAssetsOutput.Format, ok = true, project, uses = Array.Empty<string>(), problems = Array.Empty<string>()
+        });
+        Assert.True(StAssetsOutput.Read(0, json, "", project).Matched);
+        Assert.False(StAssetsOutput.Read(0, json, "", Path.Combine(project, "other")).Matched);
+        Assert.False(StAssetsOutput.Read(0, json.Replace("[]", "[null]"), "", project).Matched);
+        Assert.False(StAssetsOutput.Read(0, json.Replace("problems", "unknown"), "", project).Matched);
+    }
+
+    [Fact]
     public void 출력을_읽는다()
     {
         ScriptMatch match = StAssetsOutput.Read(0, Output, string.Empty);

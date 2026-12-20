@@ -19,18 +19,25 @@ public partial class App : Application
         {
             // 열 것은 경로 하나다 — 프로젝트 폴더나 그 안의 아무 자리(런처가 넘긴다). 없으면 빈 창이 뜬다.
             MainWindow.RegisterLocation();
-            var args = desktop.Args ?? [];
-            bool compact = args is ["--compact", ..];
-            if (compact) args = args[1..];
-            var window = new MainWindow(args.FirstOrDefault());
-            if (args is [_, "--asset", var file]) window.Editor.OpenAsset(file);
-            if (args is [_, "--asset", var portrait, "--background", var background] &&
-                window.Editor.OpenAsset(portrait) && window.Editor.Stand?.Backgrounds.Contains(background) == true)
-                window.Editor.ChooseStand(background: background);
-            if (compact) window.ChangeMode(true);
-            desktop.MainWindow = window;
+            desktop.MainWindow = FromArgs(desktop.Args ?? []);
         }
 
         base.OnFrameworkInitializationCompleted();
+    }
+
+    internal static MainWindow FromArgs(string[] args)
+    {
+        bool compact = args is ["--compact", ..];
+        if (compact) args = args[1..];
+        var window = new MainWindow(args.FirstOrDefault());
+        bool found = true;
+        if (args is [_, "--asset", _] or [_, "--asset", _, "--background", _])
+        {
+            found = window.Editor.OpenAsset(args[2]);
+            if (found && args.Length == 5 && window.Editor.Stand?.Backgrounds.Contains(args[4]) == true)
+                window.Editor.ChooseStand(background: args[4]);
+        }
+        if (compact && found) window.ChangeMode(true);
+        return window;
     }
 }
