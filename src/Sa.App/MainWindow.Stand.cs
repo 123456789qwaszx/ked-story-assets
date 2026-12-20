@@ -25,6 +25,14 @@ internal sealed record StandView(
 // 배경과 곁에 세울 인물(A9 — 키를 견준다)은 다른 인물을 골라도 지킨다. 옷 · 표정은 인물마다 첫 것에서 시작한다.
 public sealed partial class AssetsView
 {
+    private Version? StandPlayerVersion()
+    {
+#if K05_MODULE
+        if (_playerPort != null) return _playerPort.Inspect().BuiltInVersion;
+#endif
+        return PlayerLink.InstalledVersion(_outside);
+    }
+
     private const string NoBackground = "(빈 배경)";
     private const string Alone = "(혼자)";
 
@@ -137,6 +145,9 @@ public sealed partial class AssetsView
         backgroundBox.SelectionChanged += (_, _) => { QueueStand(); _updatePlacement?.Invoke(); };
         besideBox.SelectionChanged += (_, _) => QueueStand();
         button.IsEnabled &= !_live;
+#if K05_MODULE
+        UpdateStandAccess();
+#endif
 
         button.Classes.Add("primary");
         button.Height = 36;
@@ -186,7 +197,7 @@ public sealed partial class AssetsView
         _deadline = Environment.TickCount64 + 20000;
         if (_connected)
         {
-            if (PlayerLink.InstalledVersion(_outside) is { } version && version < PlayerLink.StandSince)
+            if (StandPlayerVersion() is { } version && version < PlayerLink.StandSince)
             {
                 SetStatus("실시간 연결에는 Player 0.4 이상이 필요합니다.");
                 SetLive(false);
@@ -265,6 +276,16 @@ public sealed partial class AssetsView
             _standBackground,
             _standBeside is { } beside ? new StandFigure(beside) : null);
 
+#if K05_MODULE
+        if (_playerPort != null)
+        {
+            var reply = _playerPort.Send(new Ked.Studio.Contract.Stand(character, request.Figure.Outfit,
+                request.Figure.Expression, request.Background, request.Beside?.Character, live ? _requestTime : null));
+            if (live && reply.Ok && !ReadRequestTime(library.Project, out _requestTime)) return false;
+            SetStatus(reply.Message);
+            return reply.Ok;
+        }
+#endif
         if (live)
         {
             string? problem = PlayerLink.SendLive(library.Project, request, _requestTime);

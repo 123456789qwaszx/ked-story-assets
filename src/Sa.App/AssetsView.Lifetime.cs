@@ -15,7 +15,11 @@ public sealed partial class AssetsView
     {
         if (!File.Exists(Path.Combine(project, AssetProject.FileName)))
             throw new DirectoryNotFoundException("작품 폴더를 다시 확인하세요.");
-        var view = new AssetsView(project, scripts ?? new StScriptQuery(), outside);
+        return BindProject(new AssetsView(project, scripts ?? new StScriptQuery(), outside));
+    }
+
+    private static AssetsView BindProject(AssetsView view)
+    {
         view._open.IsVisible = false;
         view.SizeChanged += (_, e) =>
         {

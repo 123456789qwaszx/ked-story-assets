@@ -47,7 +47,7 @@ public sealed partial class AssetsView
             return null;
         }
 
-        (string text, Severity? severity) = CharacterSheet.OutfitNotice(PlayerLink.InstalledVersion(_outside));
+        (string text, Severity? severity) = CharacterSheet.OutfitNotice(StandPlayerVersion());
         OutfitNoticeText = text;
 
         TextBlock notice = Hint(text);

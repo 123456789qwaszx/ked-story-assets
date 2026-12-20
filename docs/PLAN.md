@@ -559,3 +559,7 @@ Linux에서 독립판과 탭의 표정 이름 저장, 설정 보존, 가져오�
 ## K05-2 화면 패키지 실험
 
 독립판 빌드와 CLI는 그대로 둔다. 별도 화면 빌드만 `artifacts/k05/`의 Ked.Studio.Contract.dll 및 Module.targets를 사용한다. `dotnet build src/Sa.App -c Release -p:K05Module=true -p:Version=1.0.0 --artifacts-path artifacts/k05/out`을 실행해 KedStoryAssets.dll과 Sa.Core.dll을 공급한다. StudioModule은 같은 AssetsView에 현재 작품을 넘기고 확인된 리소스만 선택한다. 인물 설정 쓰기의 결과와 상대 경로를 호스트에 통보한다. 저장 실패 시 닫기를 거부하며 명시적 버리기는 대기 중인 타이머도 멈춘다. 일반판에는 이 계약의 런타임 의존성이 없다.
+
+## K06-1 Studio 인물 확인
+
+화면 계약 2의 PlayerPort로 인물·옷·표정·배경·비교 인물을 전달한다. 실시간 연결에서는 마지막 요청 파일의 시각도 보낸다. 호스트가 다른 요청이나 작품 전환을 확인하면 전송을 멈춘다. 도구를 직접 열면 기존 PlayerLink와 공용 등록 경로를 쓴다.
