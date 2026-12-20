@@ -4,7 +4,7 @@ using Sa.Core;
 namespace Sa.App;
 
 /// <summary>독립판만 만드는 바깥 창. 편집과 단축키는 탭과 같은 본문이 맡는다.</summary>
-public sealed class MainWindow : Window
+public sealed partial class MainWindow : Window
 {
     internal AssetsView Editor { get; }
 

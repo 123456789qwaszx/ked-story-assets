@@ -19,7 +19,15 @@ public partial class App : Application
         {
             // 열 것은 경로 하나다 — 프로젝트 폴더나 그 안의 아무 자리(런처가 넘긴다). 없으면 빈 창이 뜬다.
             MainWindow.RegisterLocation();
-            desktop.MainWindow = FromArgs(desktop.Args ?? []);
+            var session = Ked.Workspace.WorkspaceWire.Take();
+            var args = desktop.Args ?? [];
+            var window = FromArgs(args);
+            if (session != null && args is [var project])
+            {
+                window.ChangeMode(true);
+                window.ConnectWorkspace(session, project);
+            }
+            desktop.MainWindow = window;
         }
 
         base.OnFrameworkInitializationCompleted();
