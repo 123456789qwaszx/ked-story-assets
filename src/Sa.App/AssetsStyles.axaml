@@ -81,6 +81,11 @@
             <Setter Property="BorderBrush" Value="#202429"/>
             <Setter Property="BorderThickness" Value="3,0,0,0"/>
         </Style>
+        <Style Selector="ListBox#CompactList ListBoxItem">
+            <Setter Property="MinHeight" Value="28"/>
+            <Setter Property="Padding" Value="6,1"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+        </Style>
         <Style Selector="ListBoxItem.portrait">
             <Setter Property="CornerRadius" Value="0"/>
             <Setter Property="Margin" Value="0,0,0,1"/>

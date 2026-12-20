@@ -174,6 +174,7 @@ public sealed partial class AssetsView : UserControl, IDisposable
             _checkFilter = 0;
             _showUnused = false;
             _match = null;
+            _browser = null;
             _histories.Clear();
             LoadFavorites(project);
             _portraits.Clear();
@@ -260,6 +261,7 @@ public sealed partial class AssetsView : UserControl, IDisposable
     private void Rebuild()
     {
         HideFinder();
+        _compactButton.IsEnabled = _library != null;
         _reload.IsEnabled = _library is not null;
         _explore.IsEnabled = _library is not null;
 
@@ -305,6 +307,12 @@ public sealed partial class AssetsView : UserControl, IDisposable
         _tabs = tabs;
         _body.Content = tabs;
         UpdateWorkspace();
+        if (IsCompact)
+        {
+            _browser ??= new CompactBrowser(this);
+            _compactHost.Content = _browser.Root;
+            _browser.Enter(_library);
+        }
     }
 
     private Control BuildShell()
@@ -315,7 +323,7 @@ public sealed partial class AssetsView : UserControl, IDisposable
             Padding = new Thickness(14, 2),
             BorderThickness = new Thickness(0, 1, 0, 0),
             BorderBrush = LineBrush,
-            Child = Columns("*,Auto", _status, _paneTools),
+            Child = Columns("*,Auto,Auto", _status, _paneTools, _compactButton),
         };
 
         var shell = _shell;
@@ -327,7 +335,7 @@ public sealed partial class AssetsView : UserControl, IDisposable
         shell.Children.Add(_body);
 
         // 넣기 · 새 인물 · 빼기의 확인은 창 위에 덮는 한 장이다(MainWindow.Intake.cs).
-        return new Panel { Children = { shell, _finder, _sheet } };
+        return new Panel { Children = { shell, _compactHost, _finder, _sheet } };
     }
 
     private Button WelcomeButton()

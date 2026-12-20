@@ -23,8 +23,22 @@ public sealed class MainWindow : Window
         Editor = new AssetsView(startPath, scripts, outside);
         Title = Editor.Title;
         Editor.TitleChanged += title => Title = title;
+        Editor.EnableCompactMode();
+        Editor.ModeRequested += ChangeMode;
         Content = Editor;
         Closed += (_, _) => Editor.Dispose();
+    }
+
+    private double _wide = 1180, _compact = 320;
+
+    internal void ChangeMode(bool compact)
+    {
+        if (compact == Editor.IsCompact || !Editor.SetCompact(compact)) return;
+        if (WindowState != WindowState.Normal) WindowState = WindowState.Normal;
+        if (compact) _wide = Math.Max(760, Width);
+        else _compact = Math.Clamp(Width, 280, 759);
+        MinWidth = compact ? 280 : 760;
+        Width = compact ? _compact : _wide;
     }
 
     internal static void RegisterLocation()

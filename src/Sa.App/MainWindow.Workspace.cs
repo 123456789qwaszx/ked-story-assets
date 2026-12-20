@@ -109,7 +109,7 @@ public sealed partial class AssetsView
 
     private void OnPaneKey(object? sender, KeyEventArgs e)
     {
-        if (_sheet.IsVisible || _finder.IsVisible || InCastLibrary || SelectedTab is not (0 or 1)) return;
+        if (IsCompact || _sheet.IsVisible || _finder.IsVisible || InCastLibrary || SelectedTab is not (0 or 1)) return;
         if (SelectedTab == 1) _pictureKeys?.Invoke(e);
         if (e.Handled) return;
         if (e.Key == Key.F11 || (e.Key == Key.Escape && _layouts[SelectedTab].Focus))

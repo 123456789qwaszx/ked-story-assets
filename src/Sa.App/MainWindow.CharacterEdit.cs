@@ -87,7 +87,7 @@ public sealed partial class AssetsView
 
         AddHandler(KeyDownEvent, (_, e) =>
         {
-            if (SelectedTab != 0 || InCastLibrary || _finder.IsVisible || _sheet.IsVisible || !e.KeyModifiers.HasFlag(KeyModifiers.Control)) return;
+            if (IsCompact || SelectedTab != 0 || InCastLibrary || _finder.IsVisible || _sheet.IsVisible || !e.KeyModifiers.HasFlag(KeyModifiers.Control)) return;
             if (e.Key is not (Key.Z or Key.Y)) return;
             if (e.Source is TextBox) return;
             TraverseHistory(e.Key == Key.Y || e.KeyModifiers.HasFlag(KeyModifiers.Shift));

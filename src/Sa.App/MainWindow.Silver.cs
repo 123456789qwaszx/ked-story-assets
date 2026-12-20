@@ -232,6 +232,7 @@ public sealed partial class AssetsView
     {
         _finder.IsVisible = false;
         _finder.Child = null;
+        _compactHost.IsEnabled = true;
         _shell.IsEnabled = true;
         _refreshFinder = null;
     }
@@ -256,12 +257,17 @@ public sealed partial class AssetsView
             if (results.SelectedItem is not Hit hit) return;
             HideFinder();
             hit.Open();
+            if (IsCompact)
+            {
+                if (hit.Kind == "보이스") ModeRequested?.Invoke(false);
+                else _browser!.Enter(lib);
+            }
         }
         _refreshFinder = Refresh;
         query.TextChanging += (_, _) => Refresh();
         results.DoubleTapped += (_, _) => Go();
-        var pane = new Border { MaxHeight = 520, Width = 620, Background = SilverStyle.Panel,
-            Padding = new Thickness(16), Margin = new Thickness(20), Child = Below(new StackPanel { Spacing = 9,
+        var pane = new Border { MaxHeight = 520, MaxWidth = 620, Background = SilverStyle.Panel,
+            Padding = new Thickness(12), Margin = new Thickness(10), Child = Below(new StackPanel { Spacing = 9,
             Margin = new Thickness(0,0,0,9), Children = { Columns("*,Auto", query, ActionButton("닫기", HideFinder)), info } }, results) };
         pane.AddHandler(KeyDownEvent, (_, e) =>
         {
@@ -274,6 +280,7 @@ public sealed partial class AssetsView
             }
         }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         _finder.Child = pane;
+        _compactHost.IsEnabled = false;
         _shell.IsEnabled = false;
         _finder.IsVisible = true;
         Refresh();
