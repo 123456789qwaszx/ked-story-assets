@@ -215,6 +215,7 @@ public sealed partial class AssetsView
     // 이야기 폴더(stories/<이야기>)를 Story Tools에 넘긴다 — 그 연출 층이 열린다. 줄 ID로 연출 위치를 고른다.
     private void OpenStory(string story, string? line)
     {
+        if (_disposed) return;
         if (string.IsNullOrWhiteSpace(story) || story is "." or ".." || story.IndexOfAny(['/', '\\', ':', '\0']) >= 0)
         {
             SetStatus("이야기 이름을 확인하세요.");
@@ -228,6 +229,13 @@ public sealed partial class AssetsView
             return;
         }
 
+#if K05_MODULE
+        if (_openUsage != null)
+        {
+            if (_openUsage(story, line) is { } reason) SetStatus(reason);
+            return;
+        }
+#endif
         string lineNote = line is null ? string.Empty : $" — 줄 {line}";
         SetStatus(_outside.OpenStoryTools(folder, line) is { } problem ? problem : $"Story Tools로 전송 · {story}{lineNote}");
     }

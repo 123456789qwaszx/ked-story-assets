@@ -89,6 +89,12 @@ public sealed partial class AssetsView
         _disposed = true;
         Disconnect();
         FlushCharacterEdit();
+#if K05_MODULE
+        // 닫기 가능 여부를 확인한 뒤 다른 탭에서 취소될 수 있다. 실제 폐기할 때만 연결을 끊는다.
+        ReportWrite = null;
+        _openUsage = null;
+        _playerPort = null;
+#endif
         _matchGeneration++;
         _removalGeneration++;
     }

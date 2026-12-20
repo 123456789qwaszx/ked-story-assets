@@ -66,6 +66,14 @@ public sealed partial class AssetsView
             {
                 var link = ActionButton($"{use.Story ?? AssetUsage.NoStory} · {use.Line ?? "줄 미지정"} · {use.Command}",
                     () => { if (use.Story != null) OpenStory(use.Story, use.Line); });
+#if K05_MODULE
+                // 단축키 표시로 해석하지 않고 이야기와 줄 ID의 밑줄을 그대로 보인다.
+                if (_openUsage != null && link.Content is string label)
+                {
+                    link.Content = new TextBlock { Text = label };
+                    Avalonia.Automation.AutomationProperties.SetName(link, label);
+                }
+#endif
                 link.IsEnabled = !string.IsNullOrEmpty(use.Story);
                 link.HorizontalAlignment = HorizontalAlignment.Stretch;
                 link.HorizontalContentAlignment = HorizontalAlignment.Left;
@@ -78,6 +86,10 @@ public sealed partial class AssetsView
         Append();
         var scroll = Scroll(rows);
         scroll.MaxHeight = 155;
-        return Below(Hint($"{note}{uses.Count}곳 · Story Tools에서 열기"), scroll);
+        string action = "Story Tools에서 열기";
+#if K05_MODULE
+        if (_openUsage != null) action = "연출에서 사용처 열기";
+#endif
+        return Below(Hint($"{note}{uses.Count}곳 · {action}"), scroll);
     }
 }

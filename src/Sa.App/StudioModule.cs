@@ -23,9 +23,11 @@ public sealed class StudioModule : IModule<Control>
     }
 }
 
-public sealed partial class AssetsView : IView<Control>
+public sealed partial class AssetsView : IView<Control>, IUsageLinks
 {
     internal Action<string, CharacterWriteOutcome>? ReportWrite { get; set; }
+    private Func<string, string?, string?>? _openUsage;
+    void IUsageLinks.BindUsage(Func<string, string?, string?> open) => _openUsage = open;
     private bool _saveFailed;
     private PlayerPort? _playerPort;
 
@@ -84,7 +86,6 @@ public sealed partial class AssetsView : IView<Control>
             FlushCharacterEdit();
             if (_saveFailed) return false;
         }
-        ReportWrite = null;
         return true;
     }
 }
