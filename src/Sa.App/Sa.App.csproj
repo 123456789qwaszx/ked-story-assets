@@ -1,4 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="../../artifacts/k05/Module.targets" Condition="'$(K05Module)' == 'true'" />
   <!-- 그리기와 입력뿐이다. 읽기와 점검은 Sa.Core의 AssetLibrary · AssetChecks를 부른다. -->
   <PropertyGroup>
     <OutputType>WinExe</OutputType>

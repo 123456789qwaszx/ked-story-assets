@@ -4,7 +4,7 @@ using Sa.Core.Tests;
 namespace Sa.App.Tests;
 
 /// <summary>
-/// 넣기와 빼기의 화면(N2 — docs/PLAN.md §8.9) — 탭의 칸에 끌어 놓으면(시험은 <see cref="MainWindow.DropFiles"/>로 흉내 낸다) 넣기 전의 확인이 뜨고,
+/// 넣기와 빼기의 화면(N2 — docs/PLAN.md §8.9) — 탭의 칸에 끌어 놓으면(시험은 <see cref="AssetsView.DropFiles"/>로 흉내 낸다) 넣기 전의 확인이 뜨고,
 /// 「새 인물…」이 인물을 만들고, 오른쪽 클릭의 빼기가 대본에게 새로 물어 부르는 곳을 보인 뒤 휴지통으로 보낸다.
 /// 휴지통은 가짜(<see cref="FakeBin"/>), 대본은 가짜 <c>st</c>다. 프로젝트 · 그림 · 소리는 지어낸 것이다.
 /// </summary>
@@ -36,7 +36,7 @@ public sealed class IntakeTests
     {
         MainWindow window = new(project, scripts ?? FakeScripts.None, outside);
         window.Show();
-        HeadlessUi.Pump(window.Matching);
+        HeadlessUi.Pump(window.Editor.Matching);
         return window;
     }
 
@@ -55,11 +55,11 @@ public sealed class IntakeTests
 
             try
             {
-                window.SelectTab(1);
-                Assert.Contains("그림 배경", window.DropZones);
-                window.DropFiles("그림 배경", [good, jpg, same]);
+                window.Editor.SelectTab(1);
+                Assert.Contains("그림 배경", window.Editor.DropZones);
+                window.Editor.DropFiles("그림 배경", [good, jpg, same]);
 
-                IntakeSheetView sheet = window.IntakeSheet!;
+                IntakeSheetView sheet = window.Editor.IntakeSheet!;
                 Assert.Equal("배경 가져오기 · 3개 중 1개", sheet.Title);
                 Assert.Equal(
                     [("Field", IntakeState.Exists), ("market_night", IntakeState.Add), ("old_well", IntakeState.Blocked)],
@@ -68,14 +68,14 @@ public sealed class IntakeTests
                 RenderShots.Save(window, "intake-sheet");
 
                 // 이름은 그 자리에서 고친다.
-                window.SetIntakeName(1, "bazaar/night");
-                Assert.Equal("bazaar/night", window.IntakeSheet!.Rows[1].Name);
+                window.Editor.SetIntakeName(1, "bazaar/night");
+                Assert.Equal("bazaar/night", window.Editor.IntakeSheet!.Rows[1].Name);
 
-                window.ConfirmIntake();
+                window.Editor.ConfirmIntake();
 
-                Assert.Null(window.IntakeSheet);
-                Assert.Equal(["bazaar/night", "field", "town/gate"], window.PictureSections[0].Keys);
-                Assert.Equal("배경 1개 가져옴 · 1개 건너뜀 · 1개 실패 (old_well.jpg — PNG가 아니다 — 플레이어는 PNG만 읽는다)", window.StatusText);
+                Assert.Null(window.Editor.IntakeSheet);
+                Assert.Equal(["bazaar/night", "field", "town/gate"], window.Editor.PictureSections[0].Keys);
+                Assert.Equal("배경 1개 가져옴 · 1개 건너뜀 · 1개 실패 (old_well.jpg — PNG가 아니다 — 플레이어는 PNG만 읽는다)", window.Editor.StatusText);
                 Assert.True(File.Exists(good));
             }
             finally
@@ -99,12 +99,12 @@ public sealed class IntakeTests
 
             try
             {
-                window.DropFiles("그림 배경", [Source(bench.Work, "Field.png", FakePng.Make(384, 216))]);
-                Assert.Equal(0, window.IntakeSheet!.PlaceCount);
+                window.Editor.DropFiles("그림 배경", [Source(bench.Work, "Field.png", FakePng.Make(384, 216))]);
+                Assert.Equal(0, window.Editor.IntakeSheet!.PlaceCount);
 
-                window.SetIntakeReplace(0, true);
-                Assert.Equal(1, window.IntakeSheet!.PlaceCount);
-                window.ConfirmIntake();
+                window.Editor.SetIntakeReplace(0, true);
+                Assert.Equal(1, window.Editor.IntakeSheet!.PlaceCount);
+                window.Editor.ConfirmIntake();
 
                 Assert.Equal([old], bin.Trashed);
                 Assert.Equal(384, AssetLibrary.Read(project).Backgrounds.Single(p => p.Key == "field").Width);
@@ -128,12 +128,12 @@ public sealed class IntakeTests
 
             try
             {
-                window.SelectTab(2);
-                window.DropFiles("소리", [Source(bench.Work, "door.wav", FakeWav.Make()), Source(bench.Work, "theme.mp3", [1])]);
-                Assert.Equal("오디오 가져오기 · 2개 중 1개", window.IntakeSheet!.Title);
+                window.Editor.SelectTab(2);
+                window.Editor.DropFiles("소리", [Source(bench.Work, "door.wav", FakeWav.Make()), Source(bench.Work, "theme.mp3", [1])]);
+                Assert.Equal("오디오 가져오기 · 2개 중 1개", window.Editor.IntakeSheet!.Title);
 
-                window.ConfirmIntake();
-                Assert.Equal(["audio/door", "audio/step"], window.SoundSections[0].Keys);
+                window.Editor.ConfirmIntake();
+                Assert.Equal(["audio/door", "audio/step"], window.Editor.SoundSections[0].Keys);
             }
             finally
             {
@@ -154,23 +154,23 @@ public sealed class IntakeTests
 
             try
             {
-                Assert.Contains("옷 a", window.DropZones);
-                window.DropFiles("옷 a", [Source(bench.Work, "smile.png", FakePng.Make(166, 184))]);
-                Assert.Equal("mina의 의상 a 가져오기 · 1개 중 1개", window.IntakeSheet!.Title);
-                Assert.Equal("03", window.IntakeSheet.Rows[0].Name);
-                window.ConfirmIntake();
-                Assert.Equal(["01", "02", "03"], window.CharacterDetail!.Outfits[0].Codes);
+                Assert.Contains("옷 a", window.Editor.DropZones);
+                window.Editor.DropFiles("옷 a", [Source(bench.Work, "smile.png", FakePng.Make(166, 184))]);
+                Assert.Equal("mina의 의상 a 가져오기 · 1개 중 1개", window.Editor.IntakeSheet!.Title);
+                Assert.Equal("03", window.Editor.IntakeSheet.Rows[0].Name);
+                window.Editor.ConfirmIntake();
+                Assert.Equal(["01", "02", "03"], window.Editor.CharacterDetail!.Outfits[0].Codes);
 
                 // 새 옷 — 다음 알파벳을 권하고, 고칠 수 있다.
-                window.DropFiles("새 옷", [Source(bench.Work, "1.png", FakePng.Make(166, 184))]);
-                Assert.Equal("b", window.IntakeSheet!.OutfitName);
-                window.SetIntakeOutfit("Winter");
-                Assert.Equal("mina의 의상 winter 가져오기 · 1개 중 1개", window.IntakeSheet!.Title);
+                window.Editor.DropFiles("새 옷", [Source(bench.Work, "1.png", FakePng.Make(166, 184))]);
+                Assert.Equal("b", window.Editor.IntakeSheet!.OutfitName);
+                window.Editor.SetIntakeOutfit("Winter");
+                Assert.Equal("mina의 의상 winter 가져오기 · 1개 중 1개", window.Editor.IntakeSheet!.Title);
                 RenderShots.Save(window, "intake-new-outfit");
-                window.ConfirmIntake();
+                window.Editor.ConfirmIntake();
 
-                Assert.Equal("mina", window.CharacterDetail!.Key);
-                Assert.Equal(["옷 a · 표정 3", "옷 winter · 표정 1"], window.CharacterDetail.Outfits.Select(o => o.Title));
+                Assert.Equal("mina", window.Editor.CharacterDetail!.Key);
+                Assert.Equal(["옷 a · 표정 3", "옷 winter · 표정 1"], window.Editor.CharacterDetail.Outfits.Select(o => o.Title));
 
                 // 옷의 칸까지 보이게 창을 길게 해서 뽑는다.
                 window.Height = 1400;
@@ -196,29 +196,29 @@ public sealed class IntakeTests
 
             try
             {
-                window.StartNewCharacter();
-                Assert.False(window.NewCharacterSheet!.CanCreate);
-                Assert.Equal("인물의 이름을 적는다", window.NewCharacterSheet.Problem);
+                window.Editor.StartNewCharacter();
+                Assert.False(window.Editor.NewCharacterSheet!.CanCreate);
+                Assert.Equal("인물의 이름을 적는다", window.Editor.NewCharacterSheet.Problem);
 
-                window.SetNewCharacter("Kasha", "a");
-                Assert.Equal("넣을 표정 그림이 없다 — PNG를 끌어 놓거나 고른다", window.NewCharacterSheet!.Problem);
+                window.Editor.SetNewCharacter("Kasha", "a");
+                Assert.Equal("넣을 표정 그림이 없다 — PNG를 끌어 놓거나 고른다", window.Editor.NewCharacterSheet!.Problem);
 
-                window.DropFiles("새 인물", faces);
-                Assert.True(window.NewCharacterSheet!.CanCreate);
-                Assert.Equal(["01", "02"], window.NewCharacterSheet.Rows.Select(r => r.Name));
+                window.Editor.DropFiles("새 인물", faces);
+                Assert.True(window.Editor.NewCharacterSheet!.CanCreate);
+                Assert.Equal(["01", "02"], window.Editor.NewCharacterSheet.Rows.Select(r => r.Name));
                 RenderShots.Save(window, "intake-new-character");
 
                 // 같은 이름의 인물은 막는다.
-                window.SetNewCharacter("MINA", "a");
-                Assert.Equal("같은 이름의 인물이 있다 — mina", window.NewCharacterSheet!.Problem);
-                window.SetNewCharacter("kasha", "a");
+                window.Editor.SetNewCharacter("MINA", "a");
+                Assert.Equal("같은 이름의 인물이 있다 — mina", window.Editor.NewCharacterSheet!.Problem);
+                window.Editor.SetNewCharacter("kasha", "a");
 
-                window.ConfirmNewCharacter();
+                window.Editor.ConfirmNewCharacter();
 
-                Assert.Null(window.NewCharacterSheet);
-                Assert.Equal(["kasha", "mina"], window.CharacterKeys);
-                Assert.Equal("kasha", window.CharacterDetail!.Key);
-                Assert.StartsWith("인물 생성 · kasha · 표정 2개 가져옴 · 높이 맞춤 완료", window.StatusText);
+                Assert.Null(window.Editor.NewCharacterSheet);
+                Assert.Equal(["kasha", "mina"], window.Editor.CharacterKeys);
+                Assert.Equal("kasha", window.Editor.CharacterDetail!.Key);
+                Assert.StartsWith("인물 생성 · kasha · 표정 2개 가져옴 · 높이 맞춤 완료", window.Editor.StatusText);
                 Assert.Equal(0.585366, AssetLibrary.Read(project).Characters[0].File.Values.Scale);
             }
             finally
@@ -243,8 +243,8 @@ public sealed class IntakeTests
 
             try
             {
-                window.SelectTab(1);
-                Assert.Contains(("그림 배경", "field"), window.Removables);
+                window.Editor.SelectTab(1);
+                Assert.Contains(("그림 배경", "field"), window.Editor.Removables);
 
                 // 창을 연 뒤에 대본이 field를 부르게 됐다 — 쥐고 있던 결과가 아니라 새로 물어야 보인다.
                 scripts.Answer = ScriptMatch.Of(
@@ -254,12 +254,12 @@ public sealed class IntakeTests
                 ], []);
                 int asked = scripts.Asked;
 
-                window.RemoveItem("그림 배경", "field");
-                Assert.True(window.RemovalSheet!.Asking);
-                HeadlessUi.Pump(window.Asking);
+                window.Editor.RemoveItem("그림 배경", "field");
+                Assert.True(window.Editor.RemovalSheet!.Asking);
+                HeadlessUi.Pump(window.Editor.Asking);
 
                 Assert.Equal(asked + 1, scripts.Asked);
-                RemovalSheetView sheet = window.RemovalSheet!;
+                RemovalSheetView sheet = window.Editor.RemovalSheet!;
                 Assert.Equal("휴지통으로 — 배경 field", sheet.Title);
                 Assert.Equal("assets/backgrounds/field.png", sheet.Place);
                 Assert.Equal("대본이 아직 부른다 — 2곳", sheet.Line);
@@ -267,11 +267,11 @@ public sealed class IntakeTests
                 Assert.Equal("그래도 휴지통으로", sheet.ConfirmText);
                 RenderShots.Save(window, "removal-used");
 
-                window.ConfirmRemoval();
+                window.Editor.ConfirmRemoval();
 
                 Assert.Equal([field], bin.Trashed);
-                Assert.Equal(["town/gate"], window.PictureSections[0].Keys);
-                Assert.Equal("휴지통으로 보냈다 — assets/backgrounds/field.png", window.StatusText);
+                Assert.Equal(["town/gate"], window.Editor.PictureSections[0].Keys);
+                Assert.Equal("휴지통으로 보냈다 — assets/backgrounds/field.png", window.Editor.StatusText);
             }
             finally
             {
@@ -293,16 +293,16 @@ public sealed class IntakeTests
 
             try
             {
-                window.RemoveItem("소리", "audio/step");
-                HeadlessUi.Pump(window.Asking);
+                window.Editor.RemoveItem("소리", "audio/step");
+                HeadlessUi.Pump(window.Editor.Asking);
 
-                Assert.Equal("대본이 부르는지 모른다 — st의 자리가 없다 — 런처에서 Story Tools를 받는다", window.RemovalSheet!.Line);
-                Assert.Equal("휴지통으로", window.RemovalSheet.ConfirmText);
+                Assert.Equal("대본이 부르는지 모른다 — st의 자리가 없다 — 런처에서 Story Tools를 받는다", window.Editor.RemovalSheet!.Line);
+                Assert.Equal("휴지통으로", window.Editor.RemovalSheet.ConfirmText);
 
-                window.ConfirmRemoval();
+                window.Editor.ConfirmRemoval();
 
                 Assert.True(File.Exists(step));
-                Assert.Equal("휴지통으로 보내지 못해 그대로 두었다 — assets/audio/step.wav: 가짜 바깥에 휴지통이 없다", window.StatusText);
+                Assert.Equal("휴지통으로 보내지 못해 그대로 두었다 — assets/audio/step.wav: 가짜 바깥에 휴지통이 없다", window.Editor.StatusText);
             }
             finally
             {
@@ -326,27 +326,27 @@ public sealed class IntakeTests
 
             try
             {
-                Assert.Contains(("표정", "a/02"), window.Removables);
-                Assert.Contains(("옷", "b"), window.Removables);
-                Assert.Contains(("인물", "mina"), window.Removables);
+                Assert.Contains(("표정", "a/02"), window.Editor.Removables);
+                Assert.Contains(("옷", "b"), window.Editor.Removables);
+                Assert.Contains(("인물", "mina"), window.Editor.Removables);
 
-                window.RemoveItem("표정", "a/02");
-                HeadlessUi.Pump(window.Asking);
-                Assert.Equal("대본이 아직 부른다 — 1곳", window.RemovalSheet!.Line);
-                window.CloseSheet();
+                window.Editor.RemoveItem("표정", "a/02");
+                HeadlessUi.Pump(window.Editor.Asking);
+                Assert.Equal("대본이 아직 부른다 — 1곳", window.Editor.RemovalSheet!.Line);
+                window.Editor.CloseSheet();
 
-                window.RemoveItem("옷", "b");
-                HeadlessUi.Pump(window.Asking);
-                Assert.Equal("휴지통으로 — 옷 mina/b — 표정 1개", window.RemovalSheet!.Title);
-                window.ConfirmRemoval();
-                Assert.Equal(["옷 a · 표정 2"], window.CharacterDetail!.Outfits.Select(o => o.Title));
+                window.Editor.RemoveItem("옷", "b");
+                HeadlessUi.Pump(window.Editor.Asking);
+                Assert.Equal("휴지통으로 — 옷 mina/b — 표정 1개", window.Editor.RemovalSheet!.Title);
+                window.Editor.ConfirmRemoval();
+                Assert.Equal(["옷 a · 표정 2"], window.Editor.CharacterDetail!.Outfits.Select(o => o.Title));
 
-                window.RemoveItem("인물", "mina");
-                HeadlessUi.Pump(window.Asking);
-                Assert.Equal("대본이 아직 부른다 — 1곳", window.RemovalSheet!.Line);
-                window.ConfirmRemoval();
+                window.Editor.RemoveItem("인물", "mina");
+                HeadlessUi.Pump(window.Editor.Asking);
+                Assert.Equal("대본이 아직 부른다 — 1곳", window.Editor.RemovalSheet!.Line);
+                window.Editor.ConfirmRemoval();
 
-                Assert.Equal(["sora"], window.CharacterKeys);
+                Assert.Equal(["sora"], window.Editor.CharacterKeys);
                 Assert.Equal(2, bin.Trashed.Count);
                 Assert.False(Directory.Exists(Path.Combine(project, "assets", "portraits", "mina")));
             }

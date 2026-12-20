@@ -13,7 +13,7 @@ internal sealed record FindingView(string Severity, string Title, string Why, st
 // 점검 탭 — 걸린 것을 무게(잘못 · 살펴볼 것)와 함께 줄마다 적는다: 무엇이 · 왜 · 어디서 · 다음에 갈 곳.
 // 무엇이 걸리는지와 그 글, 어디로 갈 수 있는지는 Sa.Core의 AssetChecks가 정한다 — 화면은 있는 것만 단추로 세운다.
 // 점검은 읽기만 한다. 여기서 아무것도 고치지 않는다 — 단추는 탐색기 · 인물 화면 · Story Tools로 데려다줄 뿐이다.
-public sealed partial class MainWindow
+public sealed partial class AssetsView
 {
     /// <summary>「폴더에서 보기」 — 탐색기에서 그 파일을 고른 채(빠진 재료면 넣을 폴더를) 연다.</summary>
     internal const string RevealAction = "폴더에서 보기";

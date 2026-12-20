@@ -547,3 +547,15 @@ M2를 둘로 나눴다(C10). M2a는 이 저장소만 건드린다 — 플레이�
 - **견본이나 다른 작품의 그림 · 대본을 이 저장소에 넣지 않는다.** 시험은 지어낸 폴더와 지어낸 이름만 쓴다(`tests/Sa.Core.Tests/TestSupport.cs`).
 - 화면이 무엇을 보일지(글 · 무게)는 `Sa.Core`가 정한다(`CharacterSheet` · `Finding`). 화면은 그대로 그린다 — 화면 없이 시험한다.
 - 계획과 어긋나는 일이 필요하면 짓기 전에 소유자에게 묻는다. 단계가 끝나면 §8에 지은 것과 상태를, §7에 정한 것을 적는다.
+
+## K05-1 · 독립 창과 탭의 인물 편집
+
+`MainWindow*.cs`의 편집 본문을 `AssetsView`로 분리했다. `StandaloneWindow.cs`의 독립 창은 제목과 창 크기를 맡고, 독립판 앱만 실행 경로를 등록하고 CLI 인자를 해석한다. 스타일은 `AssetsStyles.axaml`에 두고 본문 범위에서 적용한다. 파일 형식·읽기·쓰기·외부 도구 호출은 그대로 둔다.
+
+`dotnet build KedStoryAssets.sln -c Release`로 독립 빌드한다. 실험용 소비자는 `src/Sa.App/bin/Release/net10.0/`의 `KedStoryAssets.dll`과 `Sa.Core.dll`만 받고 `AssetsView.ForProject`로 본문을 만든다. 한 창에 하나만 붙인다. 소유 창의 활성화·비활성화·닫기와 단축키 처리는 화면에 붙은 동안만 연결한다. 탭에서 빠지면 미리듣기와 실시간 연결을 끊고 편집 타이머의 기존 동작을 유지한다. 작품을 닫을 때 소비자가 `Dispose`를 호출한다. 재부착 시 파일 지문을 대조한다.
+
+Linux에서 독립판과 탭의 표정 이름 저장, 설정 보존, 가져오기 취소와 가짜 휴지통을 쓴 교체를 확인했다. Windows IME와 별도 배포 파일의 교체 검증은 남았다. 탭 실험은 소비자 쪽에서 꺼도 독립판을 실행할 수 있다.
+
+## K05-2 화면 패키지 실험
+
+독립판 빌드와 CLI는 그대로 둔다. 별도 화면 빌드만 `artifacts/k05/`의 Ked.Studio.Contract.dll 및 Module.targets를 사용한다. `dotnet build src/Sa.App -c Release -p:K05Module=true -p:Version=1.0.0 --artifacts-path artifacts/k05/out`을 실행해 KedStoryAssets.dll과 Sa.Core.dll을 공급한다. StudioModule은 같은 AssetsView에 현재 작품을 넘기고 확인된 리소스만 선택한다. 인물 설정 쓰기의 결과와 상대 경로를 호스트에 통보한다. 저장 실패 시 닫기를 거부하며 명시적 버리기는 대기 중인 타이머도 멈춘다. 일반판에는 이 계약의 런타임 의존성이 없다.

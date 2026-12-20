@@ -29,7 +29,7 @@ public sealed class NavigationTests
             w.Show();
             try
             {
-                HeadlessUi.Pump(w.Matching);
+                HeadlessUi.Pump(w.Editor.Matching);
                 Update(w);
                 test(w);
             }
@@ -64,21 +64,21 @@ public sealed class NavigationTests
         Assert.DoesNotContain(Visible<TextBlock>(w), t => t.Text == "지어낸 작품");
         Assert.Equal(new[] { "인물", "그림", "오디오", "점검" },
             Visible<Button>(w).Where(b => b.Name?.StartsWith("Section") == true).Select(b => AutomationProperties.GetName(b)));
-        w.ChooseStand(expression: "02");
+        w.Editor.ChooseStand(expression: "02");
         Click(w, "OpenCast");
         Query(w, "CastQuery").Text = "lil";
         Click(w, "Section1");
         Click(w, "Section0");
         Assert.Equal("lil", Query(w, "CastQuery").Text);
         Click(w, "ReturnToEditor");
-        Assert.Equal("02", w.Stand!.Expression);
+        Assert.Equal("02", w.Editor.Stand!.Expression);
         Click(w, "OpenCast");
         Assert.Equal("lil", Query(w, "CastQuery").Text);
         Query(w, "CastQuery").Focus();
         w.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
         Update(w);
         Assert.Contains(Visible<Button>(w), b => b.Name == "OpenCast");
-        Assert.Equal("02", w.Stand.Expression);
+        Assert.Equal("02", w.Editor.Stand.Expression);
     });
 
     [Fact]
@@ -86,7 +86,7 @@ public sealed class NavigationTests
     {
         Click(w, "Section2");
         Query(w, "AudioQuery").Text = "waves";
-        w.SelectSound("audio/waves");
+        w.Editor.SelectSound("audio/waves");
         Click(w, "AudioVoices");
         Query(w, "VoiceQuery").Text = "morning";
         Visible<CheckBox>(w).Single(c => c.Content as string == "누락만").IsChecked = true;
@@ -95,7 +95,7 @@ public sealed class NavigationTests
         Assert.Equal("morning", Query(w, "VoiceQuery").Text);
         Click(w, "AudioFiles");
         Assert.Equal("waves", Query(w, "AudioQuery").Text);
-        Assert.Equal("audio/waves", w.SoundKey);
+        Assert.Equal("audio/waves", w.Editor.SoundKey);
         Click(w, "AudioVoices");
         ScriptUse OnlyVoice() => Assert.IsType<ScriptUse>(Assert.Single(
             Visible<ListBox>(w).Single(c => c.Name == "VoiceList").Items.Cast<object>()));
@@ -112,8 +112,8 @@ public sealed class NavigationTests
         Visible<Button>(w).Single(b => b.Content as string == "오디오 열기")
             .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Update(w);
-        Assert.Equal("audio/spoken", w.SoundKey);
+        Assert.Equal("audio/spoken", w.Editor.SoundKey);
         Assert.Equal("", Query(w, "AudioQuery").Text);
-        HeadlessUi.Pump(w.Scanning);
+        HeadlessUi.Pump(w.Editor.Scanning);
     });
 }

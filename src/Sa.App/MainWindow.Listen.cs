@@ -6,7 +6,7 @@ using Sa.Core;
 
 namespace Sa.App;
 
-public sealed partial class MainWindow
+public sealed partial class AssetsView
 {
     private readonly DispatcherTimer _soundTimer = new() { Interval = TimeSpan.FromMilliseconds(25) };
     private AudioPreview? _audio;

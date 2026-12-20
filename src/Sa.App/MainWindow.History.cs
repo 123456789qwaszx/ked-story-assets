@@ -4,7 +4,7 @@ using Sa.Core;
 
 namespace Sa.App;
 
-public sealed partial class MainWindow
+public sealed partial class AssetsView
 {
     // 각 인물은 독립된 이력을 갖는다. 외부 편집을 발견하면 해당 인물의 이력만 폐기한다.
     private sealed record Change(string? Before, string? After);

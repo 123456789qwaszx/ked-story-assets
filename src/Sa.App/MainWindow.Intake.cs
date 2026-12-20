@@ -24,7 +24,7 @@ internal sealed record RemovalSheetView(string Title, string Place, string Line,
 // 「새 인물…」은 이름 · 첫 옷 · 표정 그림을 받아 인물 폴더와 인물 파일을 만든다. 빼기는 칸의 오른쪽 클릭 메뉴(옷 · 인물은 머리의 단추)에서 —
 // 빼기 직전에 대본에게 새로 묻고, 부르면 어디서 몇 곳인지 보인다. 지우지 않는다 — 언제나 휴지통이다.
 // 확인은 창 위에 덮는 한 장(_sheet)이다 — 창을 따로 띄우지 않는다. 셈은 모두 Sa.Core(AssetIntake · AssetRemoval)가 한다.
-public sealed partial class MainWindow
+public sealed partial class AssetsView
 {
     private static readonly IBrush DropBrush = new SolidColorBrush(Color.Parse("#FF3B8DE0"));
     private static readonly IBrush DropFill = new SolidColorBrush(Color.Parse("#223B8DE0"));
@@ -304,13 +304,15 @@ public sealed partial class MainWindow
 
     private async Task<IReadOnlyList<string>> PickFilesAsync(string title, bool sounds, bool multiple = true)
     {
-        IReadOnlyList<IStorageFile> files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        if (_owner is not { } owner) return [];
+        IReadOnlyList<IStorageFile> files = await owner.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
             Title = title,
             AllowMultiple = multiple,
             FileTypeFilter = [sounds ? new FilePickerFileType("WAV") { Patterns = ["*.wav"] } : new FilePickerFileType("PNG") { Patterns = ["*.png"] }],
         });
 
+        if (_owner != owner) return [];
         return [.. files.Select(file => file.TryGetLocalPath()).OfType<string>()];
     }
 

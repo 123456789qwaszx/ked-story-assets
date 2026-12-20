@@ -21,9 +21,9 @@ public sealed class ExplorerPlacesTests
             {
                 Assert.Equal(
                     new[] { ("프로젝트 열기…", true), ("새로 고침", false), ("탐색기에서 보기", false) },
-                    window.HeaderButtons.ToArray());
-                Assert.Null(window.PickerStart);
-                Assert.Empty(window.Places);
+                    window.Editor.HeaderButtons.ToArray());
+                Assert.Null(window.Editor.PickerStart);
+                Assert.Empty(window.Editor.Places);
             }
             finally
             {
@@ -47,8 +47,8 @@ public sealed class ExplorerPlacesTests
             {
                 Assert.Equal(
                     new[] { ("다른 프로젝트 열기…", true), ("새로 고침", true), ("탐색기에서 보기", true) },
-                    window.HeaderButtons.ToArray());
-                Assert.Equal(Path.GetDirectoryName(project), window.PickerStart);
+                    window.Editor.HeaderButtons.ToArray());
+                Assert.Equal(Path.GetDirectoryName(project), window.Editor.PickerStart);
 
                 RenderShots.Save(window, "header-buttons");
             }
@@ -73,10 +73,10 @@ public sealed class ExplorerPlacesTests
 
             try
             {
-                window.ExploreProject();
+                window.Editor.ExploreProject();
 
                 Assert.Equal(new FolderSpot(project, Select: false), Assert.Single(outside.Revealed));
-                Assert.Equal("탐색기에서 열었다 — 지어낸 작품", window.StatusText);
+                Assert.Equal("탐색기에서 열었다 — 지어낸 작품", window.Editor.StatusText);
             }
             finally
             {
@@ -99,7 +99,7 @@ public sealed class ExplorerPlacesTests
 
             try
             {
-                IReadOnlyDictionary<string, FolderSpot> places = window.Places;
+                IReadOnlyDictionary<string, FolderSpot> places = window.Editor.Places;
 
                 Assert.Equal(new FolderSpot(Path.Combine(assets, "portraits"), false), places["인물"]);
                 Assert.Equal(new FolderSpot(Path.Combine(assets, "portraits", "mina"), false), places["고른 인물"]);
@@ -110,14 +110,14 @@ public sealed class ExplorerPlacesTests
                 Assert.Equal(new FolderSpot(Path.Combine(assets, "audio"), false), places["소리"]);
 
                 // 고른 인물을 바꾸면 단추도 그 인물의 폴더로 간다.
-                window.SelectCharacter("sora");
-                Assert.Equal(new FolderSpot(Path.Combine(assets, "portraits", "sora"), false), window.Places["고른 인물"]);
+                window.Editor.SelectCharacter("sora");
+                Assert.Equal(new FolderSpot(Path.Combine(assets, "portraits", "sora"), false), window.Editor.Places["고른 인물"]);
 
-                window.SelectTab(1);
+                window.Editor.SelectTab(1);
                 RenderShots.Save(window, "pictures-guide");
-                window.SelectTab(2);
+                window.Editor.SelectTab(2);
                 RenderShots.Save(window, "sounds-guide");
-                window.SelectTab(0);
+                window.Editor.SelectTab(0);
                 RenderShots.Save(window, "characters-guide");
             }
             finally
@@ -141,15 +141,15 @@ public sealed class ExplorerPlacesTests
 
             try
             {
-                window.PressPlace("그림 팝업");
+                window.Editor.PressPlace("그림 팝업");
 
                 // 팝업 폴더는 아직 없다 — 넣을 자리를 연다(없으면 있는 위 폴더를 여는 것은 진짜 바깥의 일이다).
                 Assert.Equal(new FolderSpot(Path.Combine(project, "assets", "popups"), false), Assert.Single(outside.Revealed));
-                Assert.Equal("탐색기에서 열었다 — assets/popups", window.StatusText);
+                Assert.Equal("탐색기에서 열었다 — assets/popups", window.Editor.StatusText);
 
                 outside.Problem = "탐색기를 열지 못했다 — 지어낸 까닭";
-                window.PressPlace("소리");
-                Assert.Equal("탐색기를 열지 못했다 — 지어낸 까닭", window.StatusText);
+                window.Editor.PressPlace("소리");
+                Assert.Equal("탐색기를 열지 못했다 — 지어낸 까닭", window.Editor.StatusText);
             }
             finally
             {
@@ -171,9 +171,9 @@ public sealed class ExplorerPlacesTests
 
             try
             {
-                Assert.Empty(window.CharacterKeys);
-                Assert.Equal(new FolderSpot(Path.Combine(project, "assets", "portraits"), false), window.Places["인물"]);
-                Assert.False(window.Places.ContainsKey("고른 인물"));
+                Assert.Empty(window.Editor.CharacterKeys);
+                Assert.Equal(new FolderSpot(Path.Combine(project, "assets", "portraits"), false), window.Editor.Places["인물"]);
+                Assert.False(window.Editor.Places.ContainsKey("고른 인물"));
             }
             finally
             {

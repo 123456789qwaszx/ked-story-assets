@@ -44,7 +44,7 @@ public sealed class PreviewTests
             var outside = new FakeOutside();
             MainWindow window = new(project, scripts, outside);
             window.Show();
-            try { HeadlessUi.Pump(window.Matching); verify(window, project, outside); }
+            try { HeadlessUi.Pump(window.Editor.Matching); verify(window, project, outside); }
             finally { window.Close(); }
         });
     }
@@ -64,33 +64,33 @@ public sealed class PreviewTests
         {
             File.WriteAllText(path, "previous");
             File.SetLastWriteTimeUtc(path, DateTime.UtcNow.AddSeconds(-10));
-            window.SetLive(true);
-            window.ChooseStand("a", "02");
-            window.ChooseStand("b", "03", "dune_day", "sera");
-            window.PumpStand();
+            window.Editor.SetLive(true);
+            window.Editor.ChooseStand("a", "02");
+            window.Editor.ChooseStand("b", "03", "dune_day", "sera");
+            window.Editor.PumpStand();
 
             using var json = JsonDocument.Parse(File.ReadAllText(path));
             var figure = json.RootElement.GetProperty("stand");
             Assert.Equal("03", figure.GetProperty("expression").GetString());
             Assert.Equal("dune_day", figure.GetProperty("background").GetString());
-            window.SetEditorNumber("자리 y", 266);
-            window.FlushCharacterEdit();
-            window.PumpStand();
+            window.Editor.SetEditorNumber("자리 y", 266);
+            window.Editor.FlushCharacterEdit();
+            window.Editor.PumpStand();
             Assert.True(File.Exists(path));
             RenderShots.Save(window, "P07-Player");
-            window.ChooseStand("a", "02");
-            window.PumpStand();
+            window.Editor.ChooseStand("a", "02");
+            window.Editor.PumpStand();
             Assert.Contains("\"02\"", File.ReadAllText(path));
             File.WriteAllText(path, "external");
             File.SetLastWriteTimeUtc(path, DateTime.UtcNow.AddSeconds(-5));
-            window.ChooseStand("a", "01");
-            window.PumpStand();
+            window.Editor.ChooseStand("a", "01");
+            window.Editor.PumpStand();
             Assert.Equal("external", File.ReadAllText(path));
             File.Delete(path);
         }
-        window.PumpStand();
-        window.ChooseStand("a", "01");
-        window.PumpStand();
+        window.Editor.PumpStand();
+        window.Editor.ChooseStand("a", "01");
+        window.Editor.PumpStand();
         Assert.False(File.Exists(path));
         Assert.Empty(outside.Started);
     });
@@ -100,19 +100,19 @@ public sealed class PreviewTests
     {
         outside.Player = Path.Combine(project, "KedPlayer.exe");
         string path = Path.Combine(project, PlayerLink.RequestFileName);
-        window.SetLive(true);
-        window.ChooseStand("a", "06");
-        window.PumpStand();
+        window.Editor.SetLive(true);
+        window.Editor.ChooseStand("a", "06");
+        window.Editor.PumpStand();
         Assert.False(File.Exists(path));
         using (File.Open(Path.Combine(project, PlayerLink.LockFileName), FileMode.Create, FileAccess.Write, FileShare.None))
         {
-            window.PumpStand();
+            window.Editor.PumpStand();
             Assert.Contains("\"06\"", File.ReadAllText(path));
         }
-        window.PumpStand();
-        Assert.Contains("연결이 종료", window.StatusText);
-        window.ChooseStand("a", "03");
-        window.PumpStand();
+        window.Editor.PumpStand();
+        Assert.Contains("연결이 종료", window.Editor.StatusText);
+        window.Editor.ChooseStand("a", "03");
+        window.Editor.PumpStand();
         Assert.Single(outside.Started);
         Assert.Contains("\"06\"", File.ReadAllText(path));
     });
@@ -120,23 +120,23 @@ public sealed class PreviewTests
     [Fact]
     public void 도감과_줄을_양쪽으로_오간다() => Run((window, project, outside) =>
     {
-        bool Open(string name) => window.OpenAsset(Path.Combine(project, "assets", name));
+        bool Open(string name) => window.Editor.OpenAsset(Path.Combine(project, "assets", name));
         Assert.False(Open("../unknown.png"));
         Assert.True(Open("portraits/maru/b/03.png"));
         Dispatcher.UIThread.RunJobs();
-        Assert.Equal("03", window.Stand?.Expression);
+        Assert.Equal("03", window.Editor.Stand?.Expression);
         Click(window, "morning · m_003 · face");
         Assert.Equal("m_003", outside.LastLine);
         Assert.True(Open("backgrounds/dune_dusk.png"));
-        Assert.Equal(1, window.SelectedTab);
+        Assert.Equal(1, window.Editor.SelectedTab);
         Dispatcher.UIThread.RunJobs();
         Click(window, "morning · m_005 · bg_spawn");
         Assert.Equal("m_005", outside.LastLine);
         RenderShots.Save(window, "P08-References");
         Assert.True(Open(AssetProject.AudioFolder + "/harbor_theme.wav"));
-        Assert.Equal(2, window.SelectedTab);
-        Assert.Equal("audio/harbor_theme", window.SoundKey);
-        HeadlessUi.Pump(window.Scanning);
+        Assert.Equal(2, window.Editor.SelectedTab);
+        Assert.Equal("audio/harbor_theme", window.Editor.SoundKey);
+        HeadlessUi.Pump(window.Editor.Scanning);
         Click(window, "morning · m_008 · bgm");
         Assert.Equal("m_008", outside.LastLine);
         Assert.Equal(2048, window.GetVisualDescendants().OfType<Waveform>().Single().Peaks.Length);
@@ -154,8 +154,8 @@ public sealed class PreviewTests
         Assert.False(Cell("06").IsEnabled);
         Cell("03").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Dispatcher.UIThread.RunJobs();
-        Assert.Equal("b", window.Stand?.Outfit);
-        Assert.Equal("03", window.Stand?.Expression);
+        Assert.Equal("b", window.Editor.Stand?.Outfit);
+        Assert.Equal("03", window.Editor.Stand?.Expression);
         var viewer = window.GetVisualDescendants().OfType<ImageViewer>().Single();
         Image[] Layers() => viewer.GetVisualDescendants().OfType<Image>().ToArray();
         Click(window, "A");

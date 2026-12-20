@@ -22,25 +22,25 @@ public sealed class CharacterEditTests
 
             try
             {
-                window.SetEditorNumber("배율", 0.6);
+                window.Editor.SetEditorNumber("배율", 0.6);
 
                 // 잠깐 멈추기 전에는 쓰지 않는다.
-                Assert.True(window.HasPendingEdit);
+                Assert.True(window.Editor.HasPendingEdit);
                 Assert.Contains("\"scale\": 0.5,", File.ReadAllText(file));
 
-                window.FlushCharacterEdit();
+                window.Editor.FlushCharacterEdit();
 
-                Assert.False(window.HasPendingEdit);
+                Assert.False(window.Editor.HasPendingEdit);
                 Assert.Equal(0.6, CharacterFile.Read(file).Values.Scale);
                 Assert.Equal(new Point2(0, 200), CharacterFile.Read(file).Values.Offset);
-                Assert.Equal("저장했다 — assets/portraits/mina/character.json", window.StatusText);
-                Assert.Equal(0.6, window.CharacterEditor!.Values.Scale);
+                Assert.Equal("저장했다 — assets/portraits/mina/character.json", window.Editor.StatusText);
+                Assert.Equal(0.6, window.Editor.CharacterEditor!.Values.Scale);
 
                 // 다시 쓴 뒤에도 이어서 고친다(읽은 글이 새것으로 바뀌어 있다 — 바깥의 변경으로 보지 않는다).
-                window.SetEditorNumber("자리 y", 150);
-                window.FlushCharacterEdit();
+                window.Editor.SetEditorNumber("자리 y", 150);
+                window.Editor.FlushCharacterEdit();
                 Assert.Equal(new Point2(0, 150), CharacterFile.Read(file).Values.Offset);
-                Assert.Equal("저장했다 — assets/portraits/mina/character.json", window.StatusText);
+                Assert.Equal("저장했다 — assets/portraits/mina/character.json", window.Editor.StatusText);
             }
             finally
             {
@@ -62,19 +62,19 @@ public sealed class CharacterEditTests
 
             try
             {
-                window.SelectCharacter("sora");
-                string before = window.TabTitles[3];
-                Assert.Equal(Severity.Look, window.CharacterDetail!.Sheet.FileSeverity);
+                window.Editor.SelectCharacter("sora");
+                string before = window.Editor.TabTitles[3];
+                Assert.Equal(Severity.Look, window.Editor.CharacterDetail!.Sheet.FileSeverity);
 
-                window.SetEditorNumber("배율", 0.7);
-                window.FlushCharacterEdit();
+                window.Editor.SetEditorNumber("배율", 0.7);
+                window.Editor.FlushCharacterEdit();
 
                 Assert.True(File.Exists(file));
                 Assert.Equal(0.7, CharacterFile.Read(file).Values.Scale);
-                Assert.Null(window.CharacterDetail!.Sheet.FileSeverity);
-                Assert.Equal("assets/portraits/sora/character.json", window.CharacterDetail.Sheet.FileLine);
-                Assert.NotEqual(before, window.TabTitles[3]);
-                Assert.Equal("sora", window.CharacterEditor!.Key);
+                Assert.Null(window.Editor.CharacterDetail!.Sheet.FileSeverity);
+                Assert.Equal("assets/portraits/sora/character.json", window.Editor.CharacterDetail.Sheet.FileLine);
+                Assert.NotEqual(before, window.Editor.TabTitles[3]);
+                Assert.Equal("sora", window.Editor.CharacterEditor!.Key);
             }
             finally
             {
@@ -96,14 +96,14 @@ public sealed class CharacterEditTests
 
             try
             {
-                window.SelectCharacter("sora");
-                Assert.True(window.CharacterEditor!.CanFit);
+                window.Editor.SelectCharacter("sora");
+                Assert.True(window.Editor.CharacterEditor!.CanFit);
 
-                window.PressFit();
+                window.Editor.PressFit();
 
-                Assert.False(window.HasPendingEdit);
+                Assert.False(window.Editor.HasPendingEdit);
                 Assert.Equal("{\n  \"format\": \"ked-character/1\",\n  \"scale\": 0.585366,\n  \"offset\": [0, 223.9024]\n}\n", File.ReadAllText(file));
-                Assert.Equal("높이 맞춤 · 의상 a · 표정 01 (1845px) · 배율 0.585366 · 위치 Y 223.9024", window.StatusText);
+                Assert.Equal("높이 맞춤 · 의상 a · 표정 01 (1845px) · 배율 0.585366 · 위치 Y 223.9024", window.Editor.StatusText);
 
                 RenderShots.Save(window, "character-edit");
             }
@@ -128,21 +128,21 @@ public sealed class CharacterEditTests
             try
             {
                 // 옷이 둘이라 옷마다의 칸도 선다.
-                Assert.Contains("옷 b 이모지", window.CharacterEditor!.Fields);
+                Assert.Contains("옷 b 이모지", window.Editor.CharacterEditor!.Fields);
 
-                window.SetEditorToggle("이모지", true);
-                window.SetEditorNumber("이모지 y", 810);
-                window.SetEditorToggle("옷 b 이모지", true);
-                window.SetEditorNumber("옷 b 이모지 y", 760);
-                window.FlushCharacterEdit();
+                window.Editor.SetEditorToggle("이모지", true);
+                window.Editor.SetEditorNumber("이모지 y", 810);
+                window.Editor.SetEditorToggle("옷 b 이모지", true);
+                window.Editor.SetEditorNumber("옷 b 이모지 y", 760);
+                window.Editor.FlushCharacterEdit();
 
                 CharacterValues values = CharacterFile.Read(file).Values;
                 Assert.Equal(810, values.Emoji!.Value.Y);
                 Assert.Equal(760, values.OutfitEmoji["b"].Y);
 
-                window.SetEditorToggle("이모지", false);
-                window.SetEditorToggle("옷 b 이모지", false);
-                window.FlushCharacterEdit();
+                window.Editor.SetEditorToggle("이모지", false);
+                window.Editor.SetEditorToggle("옷 b 이모지", false);
+                window.Editor.FlushCharacterEdit();
 
                 string text = File.ReadAllText(file);
                 Assert.DoesNotContain("emoji", text);
@@ -169,17 +169,17 @@ public sealed class CharacterEditTests
             try
             {
                 // mina의 01은 옷 a와 옷 b에 다 있다 — 칸이 둘이다.
-                Assert.Equal(new[] { string.Empty, string.Empty }, window.ExpressionNameTexts("01").ToArray());
+                Assert.Equal(new[] { string.Empty, string.Empty }, window.Editor.ExpressionNameTexts("01").ToArray());
 
-                window.SetExpressionName("01", "웃음");
-                Assert.Equal(new[] { "웃음", "웃음" }, window.ExpressionNameTexts("01").ToArray());
+                window.Editor.SetExpressionName("01", "웃음");
+                Assert.Equal(new[] { "웃음", "웃음" }, window.Editor.ExpressionNameTexts("01").ToArray());
 
-                window.FlushCharacterEdit();
+                window.Editor.FlushCharacterEdit();
                 Assert.Equal("웃음", CharacterFile.Read(file).Values.ExpressionNames["01"]);
                 Assert.Contains("\"expressions\": {\n    \"01\": \"웃음\"\n  }", File.ReadAllText(file));
 
-                window.SetExpressionName("01", string.Empty);
-                window.FlushCharacterEdit();
+                window.Editor.SetExpressionName("01", string.Empty);
+                window.Editor.FlushCharacterEdit();
                 Assert.DoesNotContain("expressions", File.ReadAllText(file));
             }
             finally
@@ -206,14 +206,14 @@ public sealed class CharacterEditTests
 
             try
             {
-                window.SetEditorNumber("배율", 0.66);
-                Assert.True(window.HasPendingEdit);
+                window.Editor.SetEditorNumber("배율", 0.66);
+                Assert.True(window.Editor.HasPendingEdit);
 
                 scripts.Release();
-                HeadlessUi.Pump(window.Matching);
+                HeadlessUi.Pump(window.Editor.Matching);
 
                 Assert.Equal(0.66, CharacterFile.Read(file).Values.Scale);
-                Assert.Equal(0.66, window.CharacterEditor!.Values.Scale);
+                Assert.Equal(0.66, window.Editor.CharacterEditor!.Values.Scale);
             }
             finally
             {
@@ -235,12 +235,12 @@ public sealed class CharacterEditTests
 
             try
             {
-                window.SetEditorNumber("자리 x", 12);
-                window.SelectCharacter("sora");
+                window.Editor.SetEditorNumber("자리 x", 12);
+                window.Editor.SelectCharacter("sora");
 
-                Assert.False(window.HasPendingEdit);
+                Assert.False(window.Editor.HasPendingEdit);
                 Assert.Equal(new Point2(12, 200), CharacterFile.Read(file).Values.Offset);
-                Assert.Equal("sora", window.CharacterEditor!.Key);
+                Assert.Equal("sora", window.Editor.CharacterEditor!.Key);
             }
             finally
             {
@@ -263,13 +263,13 @@ public sealed class CharacterEditTests
 
             try
             {
-                string status = window.StatusText;
-                window.SetEditorNumber("배율", 0.9);
-                window.SetEditorNumber("배율", 0.5);
-                window.FlushCharacterEdit();
+                string status = window.Editor.StatusText;
+                window.Editor.SetEditorNumber("배율", 0.9);
+                window.Editor.SetEditorNumber("배율", 0.5);
+                window.Editor.FlushCharacterEdit();
 
                 Assert.Equal(before, File.ReadAllText(file));
-                Assert.Equal(status, window.StatusText);
+                Assert.Equal(status, window.Editor.StatusText);
             }
             finally
             {
@@ -291,14 +291,14 @@ public sealed class CharacterEditTests
 
             try
             {
-                window.SetEditorNumber("배율", 0.6);
+                window.Editor.SetEditorNumber("배율", 0.6);
                 File.WriteAllText(file, "{ \"format\": \"ked-character/1\", \"scale\": 0.8 }");
-                window.FlushCharacterEdit();
+                window.Editor.FlushCharacterEdit();
 
                 Assert.Equal("{ \"format\": \"ked-character/1\", \"scale\": 0.8 }", File.ReadAllText(file));
-                Assert.StartsWith("assets/portraits/mina/character.json이 읽은 뒤 바깥에서 바뀌어 쓰지 않았다", window.StatusText);
-                Assert.Equal(0.8, window.CharacterEditor!.Values.Scale);
-                Assert.False(window.HasPendingEdit);
+                Assert.StartsWith("assets/portraits/mina/character.json이 읽은 뒤 바깥에서 바뀌어 쓰지 않았다", window.Editor.StatusText);
+                Assert.Equal(0.8, window.Editor.CharacterEditor!.Values.Scale);
+                Assert.False(window.Editor.HasPendingEdit);
             }
             finally
             {
@@ -320,10 +320,10 @@ public sealed class CharacterEditTests
 
             try
             {
-                CharacterEditorView editor = window.CharacterEditor!;
+                CharacterEditorView editor = window.Editor.CharacterEditor!;
                 Assert.False(editor.Editable);
                 Assert.False(editor.CanFit);
-                Assert.Equal(Severity.Wrong, window.CharacterDetail!.Sheet.FileSeverity);
+                Assert.Equal(Severity.Wrong, window.Editor.CharacterDetail!.Sheet.FileSeverity);
             }
             finally
             {
@@ -345,7 +345,7 @@ public sealed class CharacterEditTests
 
             try
             {
-                CharacterEditorView editor = window.CharacterEditor!;
+                CharacterEditorView editor = window.Editor.CharacterEditor!;
                 Assert.Equal("zeno", editor.Key);
                 Assert.True(editor.Editable);
                 Assert.False(editor.CanFit);
@@ -363,7 +363,7 @@ public sealed class CharacterEditTests
     {
         MainWindow window = new(project, FakeScripts.None, new FakeOutside());
         window.Show();
-        HeadlessUi.Pump(window.Matching);
+        HeadlessUi.Pump(window.Editor.Matching);
         return window;
     }
 

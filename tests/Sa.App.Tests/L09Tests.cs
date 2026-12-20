@@ -25,7 +25,7 @@ public class L09Tests
             w.Show();
             try
             {
-                HeadlessUi.Pump(w.Matching);
+                HeadlessUi.Pump(w.Editor.Matching);
                 void Search(string key)
                 {
                     w.KeyPress(Key.K, RawInputModifiers.Control, PhysicalKey.K, null);
@@ -37,20 +37,20 @@ public class L09Tests
                     w.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
                     Dispatcher.UIThread.RunJobs();
                 }
-                w.SelectTab(0, secondary: true);
+                w.Editor.SelectTab(0, secondary: true);
                 Search("02");
-                Assert.Equal("lily", w.CharacterDetail!.Key);
-                Assert.Equal("02", w.Stand!.Expression);
+                Assert.Equal("lily", w.Editor.CharacterDetail!.Key);
+                Assert.Equal("02", w.Editor.Stand!.Expression);
                 Search("clear_sky");
-                Assert.Equal(1, w.SelectedTab);
-                Assert.EndsWith("clear_sky.png", w.CurrentPicture);
-                w.SelectTab(0);
-                Assert.Equal("02", w.Stand!.Expression);
-                w.SelectTab(0, secondary: true);
-                w.Reload();
-                HeadlessUi.Pump(w.Matching);
-                w.SelectTab(0);
-                Assert.Equal("02", w.Stand!.Expression);
+                Assert.Equal(1, w.Editor.SelectedTab);
+                Assert.EndsWith("clear_sky.png", w.Editor.CurrentPicture);
+                w.Editor.SelectTab(0);
+                Assert.Equal("02", w.Editor.Stand!.Expression);
+                w.Editor.SelectTab(0, secondary: true);
+                w.Editor.Reload();
+                HeadlessUi.Pump(w.Editor.Matching);
+                w.Editor.SelectTab(0);
+                Assert.Equal("02", w.Editor.Stand!.Expression);
                 Dispatcher.UIThread.RunJobs();
                 w.UpdateLayout();
                 Assert.Contains(w.GetVisualDescendants(), c => c is ImageViewer && c.IsEffectivelyVisible);
@@ -73,8 +73,8 @@ public class L09Tests
             w.Show();
             try
             {
-                w.SelectTab(2, secondary: true);
-                HeadlessUi.Pump(w.Matching);
+                w.Editor.SelectTab(2, secondary: true);
+                HeadlessUi.Pump(w.Editor.Matching);
                 Dispatcher.UIThread.RunJobs();
                 w.UpdateLayout();
                 IEnumerable<T> Visible<T>() where T : Control =>
@@ -93,9 +93,9 @@ public class L09Tests
                 Dispatcher.UIThread.RunJobs();
                 w.UpdateLayout();
                 Visible<Button>().First(b => b.Content as string == "오디오 열기").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                Assert.Equal(2, w.SelectedTab);
-                Assert.Equal("audio/spoken", w.SoundKey);
-                HeadlessUi.Pump(w.Scanning);
+                Assert.Equal(2, w.Editor.SelectedTab);
+                Assert.Equal("audio/spoken", w.Editor.SoundKey);
+                HeadlessUi.Pump(w.Editor.Scanning);
             }
             finally { w.Close(); }
         });
@@ -114,8 +114,8 @@ public class L09Tests
             w.Show();
             try
             {
-                HeadlessUi.Pump(w.Matching);
-                w.SelectTab(3);
+                HeadlessUi.Pump(w.Editor.Matching);
+                w.Editor.SelectTab(3);
                 void Update()
                 {
                     Dispatcher.UIThread.RunJobs();
@@ -124,15 +124,15 @@ public class L09Tests
                 Update();
                 IEnumerable<Button> Buttons(string name) => w.GetVisualDescendants().OfType<Button>()
                     .Where(b => b.IsEffectivelyVisible && b.Content as string == name);
-                Assert.Equal(40, Buttons(MainWindow.MissingAction).Count());
+                Assert.Equal(40, Buttons(AssetsView.MissingAction).Count());
                 Buttons("다음").Single().RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 Update();
                 var query = w.GetVisualDescendants().OfType<TextBox>().Single(b => b.Name == "CheckQuery");
                 query.Text = "night_072";
                 Update();
-                Buttons(MainWindow.MissingAction).Single().RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                Buttons(AssetsView.MissingAction).Single().RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 Update();
-                Assert.Equal(1, w.SelectedTab);
+                Assert.Equal(1, w.Editor.SelectedTab);
                 Assert.Contains(w.GetVisualDescendants().OfType<SelectableTextBlock>(), t => t.Text == "assets/backgrounds/night_072.png");
             }
             finally { w.Close(); }
@@ -146,35 +146,35 @@ public class L09Tests
         HeadlessUi.Run(() =>
         {
             var w = new MainWindow(path, FakeScripts.None, new FakeOutside()) { Width = 1600, Height = 900 };
-            Assert.True(w.OpenAsset(Path.Combine(path, "assets", "portraits", "반디", "기본", "02.png")));
-            w.ChooseStand(background: "해변 연습실");
+            Assert.True(w.Editor.OpenAsset(Path.Combine(path, "assets", "portraits", "반디", "기본", "02.png")));
+            w.Editor.ChooseStand(background: "해변 연습실");
             w.Show();
             try
             {
-                HeadlessUi.Pump(w.Matching);
-                Assert.Equal("02", w.Stand!.Expression);
-                Assert.Equal("해변 연습실", w.Stand.Background);
+                HeadlessUi.Pump(w.Editor.Matching);
+                Assert.Equal("02", w.Editor.Stand!.Expression);
+                Assert.Equal("해변 연습실", w.Editor.Stand.Background);
                 Dispatcher.UIThread.RunJobs();
                 RenderShots.Save(w, "Story-Assets-L10");
                 w.Width = 1180;
                 w.Height = 760;
-                w.SelectCharacter("앨리스");
+                w.Editor.SelectCharacter("앨리스");
                 RenderShots.Save(w, "Small");
-                w.ChooseStand(expression: "02");
+                w.Editor.ChooseStand(expression: "02");
                 Dispatcher.UIThread.RunJobs();
                 w.GetVisualDescendants().OfType<ComboBox>().Single(c => c.Name == "ViewMode").SelectedIndex = 1;
                 Dispatcher.UIThread.RunJobs();
                 RenderShots.Save(w, "Placement");
-                w.SelectTab(0, secondary: true);
+                w.Editor.SelectTab(0, secondary: true);
                 RenderShots.Save(w, "Cast");
-                w.SelectTab(1);
+                w.Editor.SelectTab(1);
                 RenderShots.Save(w, "Images");
-                w.SelectTab(2);
-                HeadlessUi.Pump(w.Scanning);
+                w.Editor.SelectTab(2);
+                HeadlessUi.Pump(w.Editor.Scanning);
                 RenderShots.Save(w, "Audio");
-                w.SelectTab(2, secondary: true);
+                w.Editor.SelectTab(2, secondary: true);
                 RenderShots.Save(w, "Voices");
-                w.SelectTab(3);
+                w.Editor.SelectTab(3);
                 RenderShots.Save(w, "Check");
             }
             finally { w.Close(); }

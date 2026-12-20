@@ -4,7 +4,7 @@ using Sa.Core;
 
 namespace Sa.App;
 
-public sealed partial class MainWindow
+public sealed partial class AssetsView
 {
     private sealed record Location(string Category, string Folder, string Query, int Filter, string? File);
 

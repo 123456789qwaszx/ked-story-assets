@@ -34,7 +34,7 @@ public sealed class EditorTests
         {
             MainWindow w = new(project, scripts, new FakeOutside());
             w.Show();
-            try { HeadlessUi.Pump(w.Matching); test(w, project); }
+            try { HeadlessUi.Pump(w.Editor.Matching); test(w, project); }
             finally { w.Close(); }
         });
     }
@@ -64,7 +64,7 @@ public sealed class EditorTests
         var positions = Positions();
         Assert.Equal(3, positions.Length);
         Assert.All(positions, p => Assert.Equal(positions[0].X, p.X));
-        w.ChooseStand("b");
+        w.Editor.ChooseStand("b");
         Layout(w);
         Assert.Equal(positions, Positions());
     });
@@ -73,12 +73,12 @@ public sealed class EditorTests
     public void 격자는_표정이_많으면_스크롤하고_검색하면_캔버스에_공간을_돌려준다() => Run((w, _) =>
     {
         double Height() => Find<ImageViewer>(w).Single().GetVisualDescendants().OfType<Canvas>().First().Bounds.Height;
-        w.ChooseStand("b", "03");
+        w.Editor.ChooseStand("b", "03");
         Layout(w);
         double row = Height();
         Click(w, "격자");
         Assert.InRange(Height(), row - 8, row + 8);
-        w.ChooseStand("a");
+        w.Editor.ChooseStand("a");
         Layout(w);
         var full = Height();
         Assert.True(full > 120 && full < row - 40);
@@ -90,7 +90,7 @@ public sealed class EditorTests
         Layout(w);
         Assert.True(Height() > row);
         Assert.Contains(Find<TextBlock>(w), t => t.Text == "일치하는 표정이 없습니다.");
-        Assert.Equal("03", w.Stand!.Expression);
+        Assert.Equal("03", w.Editor.Stand!.Expression);
     }, expressions: 30);
 
     [Fact]
@@ -104,7 +104,7 @@ public sealed class EditorTests
         w.Height = 540;
         Layout(w);
         Click(w, "기준 지정");
-        w.ChooseStand("a", "03");
+        w.Editor.ChooseStand("a", "03");
         Layout(w);
         Assert.True(Area().Width >= 480 && Area().Height >= 120, Area().ToString());
         RenderShots.Save(w, "02-Compare-780");
@@ -122,14 +122,14 @@ public sealed class EditorTests
     [Fact]
     public void 의상_전환과_표정_검색은_선택한_번호를_유지한다() => Run((w, _) =>
     {
-        w.ChooseStand("a", "03");
-        w.ChooseStand("b");
+        w.Editor.ChooseStand("a", "03");
+        w.Editor.ChooseStand("b");
         Layout(w);
-        Assert.Equal("03", w.Stand!.Expression);
+        Assert.Equal("03", w.Editor.Stand!.Expression);
         Assert.Contains(Find<TextBlock>(w), t => t.Text == "maru   /   의상 b");
         RenderShots.Save(w, "03-Outfit");
         Click(w, "표정");
-        w.SetExpressionName("03", "놀람");
+        w.Editor.SetExpressionName("03", "놀람");
         var search = Find<TextBox>(w).Single(t => t.PlaceholderText == "표정 번호 · 이름");
         search.Text = "놀람";
         Layout(w);
@@ -139,12 +139,12 @@ public sealed class EditorTests
         Click(w, "격자");
         search.Text = "";
         Layout(w);
-        w.FlushCharacterEdit();
+        w.Editor.FlushCharacterEdit();
         Layout(w);
         RenderShots.Save(w, "04-Expressions");
-        w.ChooseStand("a", "05");
-        w.ChooseStand("b");
-        Assert.Equal("01", w.Stand!.Expression);
+        w.Editor.ChooseStand("a", "05");
+        w.Editor.ChooseStand("b");
+        Assert.Equal("01", w.Editor.Stand!.Expression);
     });
 
     [Fact]
@@ -152,17 +152,17 @@ public sealed class EditorTests
     {
         foreach (string path in new[] { "backgrounds/river.png", "audio/steps.wav" })
         {
-            w.SelectTab(3);
+            w.Editor.SelectTab(3);
             Layout(w);
             bool audio = path.EndsWith(".wav");
             if (!audio) RenderShots.Save(w, "05-Check");
-            int i = w.FindingViews.ToList().FindIndex(f => f.Title.Contains(audio ? "steps" : "river"));
+            int i = w.Editor.FindingViews.ToList().FindIndex(f => f.Title.Contains(audio ? "steps" : "river"));
             Assert.True(i >= 0);
-            Assert.DoesNotContain(audio ? "오디오 보기" : "이미지 보기", w.FindingViews[i].Actions);
-            w.Act(i, MainWindow.MissingAction);
+            Assert.DoesNotContain(audio ? "오디오 보기" : "이미지 보기", w.Editor.FindingViews[i].Actions);
+            w.Editor.Act(i, AssetsView.MissingAction);
             Layout(w);
-            Assert.Equal(audio ? 2 : 1, w.SelectedTab);
-            Assert.Null(audio ? w.SoundKey : w.CurrentPicture);
+            Assert.Equal(audio ? 2 : 1, w.Editor.SelectedTab);
+            Assert.Null(audio ? w.Editor.SoundKey : w.Editor.CurrentPicture);
             Assert.Contains(Find<SelectableTextBlock>(w), t => t.Text == "assets/" + path);
             Assert.Contains(Find<Button>(w), b => Equals(b.Content, "누락 파일 가져오기…"));
             RenderShots.Save(w, audio ? "07-Missing-Audio" : "06-Missing-Image");
@@ -172,43 +172,43 @@ public sealed class EditorTests
     [Fact]
     public void 하위_폴더와_이력_필터_가져오기() => Run((w, project) =>
     {
-        w.SelectTab(1);
+        w.Editor.SelectTab(1);
         Layout(w);
         Click(w, "배경   8");
         RenderShots.Save(w, "08-Browser");
         Click(w, "market");
         string stall = Path.Combine(project, "assets", "backgrounds", "market", "stall.png");
-        Assert.Equal(stall, w.CurrentPicture);
+        Assert.Equal(stall, w.Editor.CurrentPicture);
         Click(w, "☆ 즐겨찾기");
         Click(w, "←");
-        Assert.EndsWith("dune_day.png", w.CurrentPicture);
+        Assert.EndsWith("dune_day.png", w.Editor.CurrentPicture);
         Click(w, "→");
-        Assert.Equal(stall, w.CurrentPicture);
+        Assert.Equal(stall, w.Editor.CurrentPicture);
         RenderShots.Save(w, "09-Folder");
         Click(w, "↑");
         var filter = Find<ComboBox>(w).Single(c => c.Name == "PictureFilter");
         filter.SelectedIndex = 1;
-        Assert.Equal(stall, w.CurrentPicture);
+        Assert.Equal(stall, w.Editor.CurrentPicture);
         filter.SelectedIndex = 4;
-        Assert.NotEqual(stall, w.CurrentPicture);
+        Assert.NotEqual(stall, w.Editor.CurrentPicture);
         filter.SelectedIndex = 3;
-        Assert.Equal(stall, w.CurrentPicture);
+        Assert.Equal(stall, w.Editor.CurrentPicture);
         w.KeyPress(Key.Space, RawInputModifiers.None, PhysicalKey.Space, null);
         Layout(w);
         Click(w, "← 목록");
-        w.DropFiles("그림 배경/market", [Path.Combine(project, "assets", "backgrounds", "tower.png")]);
-        Assert.Equal(1, w.IntakeSheet!.PlaceCount);
+        w.Editor.DropFiles("그림 배경/market", [Path.Combine(project, "assets", "backgrounds", "tower.png")]);
+        Assert.Equal(1, w.Editor.IntakeSheet!.PlaceCount);
         RenderShots.Save(w, "10-Import");
-        w.ConfirmIntake();
-        HeadlessUi.Pump(w.Matching);
-        Assert.Equal(Path.Combine(Path.GetDirectoryName(stall)!, "tower.png"), w.CurrentPicture);
-        Assert.True(File.Exists(w.CurrentPicture));
+        w.Editor.ConfirmIntake();
+        HeadlessUi.Pump(w.Editor.Matching);
+        Assert.Equal(Path.Combine(Path.GetDirectoryName(stall)!, "tower.png"), w.Editor.CurrentPicture);
+        Assert.True(File.Exists(w.Editor.CurrentPicture));
     });
 
     [Fact]
     public void 의상에서_배율과_이모지_조절점은_기본값을_유지한다() => Run((w, project) =>
     {
-        w.ChooseStand("b", background: "dune_dusk");
+        w.Editor.ChooseStand("b", background: "dune_dusk");
         Find<ComboBox>(w).Single(c => c.Name == "ViewMode").SelectedIndex = 1;
         Layout(w);
         void Drag(string name, Vector delta)
@@ -227,15 +227,15 @@ public sealed class EditorTests
         Assert.Null(values.Emoji);
         Assert.True(values.OutfitAnchors["b"].Scale > 0.5);
         Assert.True(values.OutfitEmoji["b"].X > 0);
-        w.TraverseHistory(false);
-        Assert.Empty(w.CharacterEditor!.Values.OutfitEmoji);
-        Assert.True(w.CharacterEditor.Values.OutfitAnchors["b"].Scale > 0.5);
+        w.Editor.TraverseHistory(false);
+        Assert.Empty(w.Editor.CharacterEditor!.Values.OutfitEmoji);
+        Assert.True(w.Editor.CharacterEditor.Values.OutfitAnchors["b"].Scale > 0.5);
     });
 
     [Fact]
     public void 배치_드래그는_좌표로_저장하고_한번에_취소한다() => Run((w, project) =>
     {
-        w.ChooseStand(background: "dune_day");
+        w.Editor.ChooseStand(background: "dune_day");
         Find<ComboBox>(w).Single(c => c.Items.Contains("배치 보기")).SelectedIndex = 1;
         Layout(w);
         var stage = Find<Canvas>(w).Single(c => c.Name == "PlacementStage");
@@ -246,14 +246,14 @@ public sealed class EditorTests
         w.MouseDown(from, MouseButton.Left);
         w.MouseMove(to);
         w.MouseUp(to, MouseButton.Left);
-        w.FlushCharacterEdit();
+        w.Editor.FlushCharacterEdit();
         string file = Path.Combine(project, "assets", "portraits", "maru", "character.json");
         var offset = CharacterFile.Read(file).Values.Offset;
         Assert.Equal(38 / pixel, offset.X, 2);
         Assert.Equal(200 + 24 / pixel, offset.Y, 2);
-        w.TraverseHistory(false);
+        w.Editor.TraverseHistory(false);
         Assert.Equal(new Point2(0, 200), CharacterFile.Read(file).Values.Offset);
-        w.PressFit();
+        w.Editor.PressFit();
         Layout(w);
         RenderShots.Save(w, "11-Placement");
     });
@@ -266,27 +266,27 @@ public sealed class EditorTests
         var stage = Find<Canvas>(w).Single(c => c.Name == "PlacementStage");
         var grip = Find<Border>(w).Single(c => c.Name == "EmojiGrip");
         double Y() => 1080 - (Canvas.GetTop(grip) + grip.Height / 2) * 1920 / stage.Width;
-        w.PressFit();
+        w.Editor.PressFit();
         Layout(w);
         Assert.Equal(810, Y(), 3);
-        w.SetEditorToggle("이모지", true);
+        w.Editor.SetEditorToggle("이모지", true);
         Layout(w);
         Assert.Equal(810, Y(), 3);
-        w.FlushCharacterEdit();
+        w.Editor.FlushCharacterEdit();
         var file = Path.Combine(project, "assets", "portraits", "maru", "character.json");
         Assert.Equal(new Point2(0, 810), CharacterFile.Read(file).Values.Emoji);
-        w.SetEditorNumber("이모지 x", 51);
-        w.SetEditorNumber("배율", 0.75);
-        w.ChooseStand("b");
-        w.SetEditorToggle("옷 b 이모지", true);
-        w.FlushCharacterEdit();
+        w.Editor.SetEditorNumber("이모지 x", 51);
+        w.Editor.SetEditorNumber("배율", 0.75);
+        w.Editor.ChooseStand("b");
+        w.Editor.SetEditorToggle("옷 b 이모지", true);
+        w.Editor.FlushCharacterEdit();
         Assert.Equal(new Point2(51, 810), CharacterFile.Read(file).Values.OutfitEmoji["b"]);
-        w.SetEditorToggle("옷 b 이모지", false);
-        w.SetEditorToggle("이모지", false);
-        w.SetEditorNumber("옷 b 배율", 2);
+        w.Editor.SetEditorToggle("옷 b 이모지", false);
+        w.Editor.SetEditorToggle("이모지", false);
+        w.Editor.SetEditorNumber("옷 b 배율", 2);
         Assert.Equal(276, Y(), 3);
-        w.SetEditorToggle("옷 b 이모지", true);
-        w.FlushCharacterEdit();
+        w.Editor.SetEditorToggle("옷 b 이모지", true);
+        w.Editor.FlushCharacterEdit();
         var values = CharacterFile.Read(file).Values;
         Assert.Null(values.Emoji);
         Assert.Equal(new Point2(0, 276), values.OutfitEmoji["b"]);

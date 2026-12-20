@@ -6,7 +6,7 @@ using Sa.Core;
 
 namespace Sa.App;
 
-public sealed partial class MainWindow
+public sealed partial class AssetsView
 {
     // 의상마다 의도적으로 다른 표정 구성을 허용한다. 점검 결과에는 합산하지 않는다.
     private Expander Coverage(Character character)

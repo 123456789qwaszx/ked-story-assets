@@ -16,7 +16,7 @@ internal sealed record SoundSectionView(string Title, IReadOnlyList<string> Keys
 // 부르는 커맨드로 묶는다(배경 음악 · 효과음 · 목소리 · 미사용 오디오 — 둘로 부르는 소리는 두 묶음에 다 선다).
 // 맞대지 못했으면 한 묶음이다. 탭 전체가 끌어 놓는 자리이고(쓰임을 묻지 않는다 — 폴더는 가르지 않는다), 머리에 「넣기…」와 그 폴더로 가는 단추(§8.4 F3 · N2).
 // 소리 줄을 오른쪽 클릭하면 「휴지통으로 보내기…」(N2).
-public sealed partial class MainWindow
+public sealed partial class AssetsView
 {
     /// <summary>소리 탭의 묶음들 — 시험이 본다.</summary>
     internal IReadOnlyList<SoundSectionView> SoundSections { get; private set; } = [];

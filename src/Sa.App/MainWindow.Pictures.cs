@@ -12,7 +12,7 @@ namespace Sa.App;
 /// <summary>그림 화면의 종류 하나("배경 5")와 그 그림의 이름들 · 이름마다 쓰는 이야기의 글(맞대지 못했거나 이모지면 빈 글) — 시험이 본다.</summary>
 internal sealed record PictureSectionView(string Title, IReadOnlyList<string> Keys, IReadOnlyList<string> Stories);
 
-public sealed partial class MainWindow
+public sealed partial class AssetsView
 {
     private sealed record PictureItem(string Category, Picture Picture, IntakeKind Intake, long Bytes);
     private BrowserState _pictures = new();
@@ -189,11 +189,11 @@ public sealed partial class MainWindow
             info.Children.Add(Hint(AssetProject.Relative(library.Project, p.File)));
             var copy = ActionButton("선택 키 복사", async () =>
             {
-                if (Clipboard == null) return;
+                if (_owner?.Clipboard is not { } clipboard) return;
                 var keys = filtered.Where(i => state.Selected.Contains(i.Picture.File)).Select(i => i.Picture.Key).ToArray();
                 try
                 {
-                    await Clipboard.SetTextAsync(string.Join(Environment.NewLine, keys));
+                    await clipboard.SetTextAsync(string.Join(Environment.NewLine, keys));
                     SetStatus($"키 {keys.Length}개를 복사했습니다.");
                 }
                 catch (Exception e) { SetStatus($"클립보드에 복사할 수 없습니다. {e.Message}"); }

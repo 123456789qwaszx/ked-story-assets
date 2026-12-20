@@ -9,7 +9,7 @@ using Sa.Core;
 namespace Sa.App;
 
 /// <summary>
-/// 툴의 창 하나(docs/PLAN.md §4) — 제목 표시줄(프로젝트 이름) · 머리(탐색기에서 보기 · 새로 고침 · 다른 프로젝트 열기) · 탭(인물 · 그림 · 소리 · 점검) · 알림 줄.
+/// 독립 창과 Studio의 공통 본문(docs/PLAN.md §4) — 제목 표시줄(프로젝트 이름) · 머리(탐색기에서 보기 · 새로 고침 · 다른 프로젝트 열기) · 탭(인물 · 그림 · 소리 · 점검) · 알림 줄.
 /// 단추의 이름은 하는 일이다(§8.4 F1) — 프로젝트를 고르는 것과 탐색기로 여는 것을 가른다. 재료는 탭의 칸에 끌어 놓거나 「넣기…」로 넣고,
 /// 오른쪽 클릭 메뉴로 휴지통에 뺀다(N2 — <c>MainWindow.Intake.cs</c>). 탭마다 그 폴더로 가는 길도 둔다(F3).
 ///
@@ -18,7 +18,7 @@ namespace Sa.App;
 /// 대본과 맞대는 일(<see cref="IScriptQuery"/> — <c>st</c>를 부른다)은 뒤에서 돈다 — 창을 막지 않고, 답이 오면 점검을 다시 짓는다.
 /// 탭마다의 모양은 맡은 일별 partial에 둔다 — <c>MainWindow.Characters.cs</c> · <c>MainWindow.Pictures.cs</c> · <c>MainWindow.Sounds.cs</c> · <c>MainWindow.Check.cs</c>.
 /// </summary>
-public sealed partial class MainWindow : Window
+public sealed partial class AssetsView : UserControl, IDisposable
 {
     private static readonly IBrush WrongBrush = new SolidColorBrush(Color.Parse("#FFB83B2C"));
     private static readonly IBrush LookBrush = new SolidColorBrush(Color.Parse("#FF925800"));
@@ -45,38 +45,22 @@ public sealed partial class MainWindow : Window
     private TabControl? _tabs;
     private int _tabIndex;
 
-    /// <summary>빈 창 — 디자이너와 시험이 쓴다.</summary>
-    public MainWindow()
-        : this(null)
-    {
-    }
-
-    /// <param name="startPath">열 것 — 프로젝트 폴더나 그 안의 아무 자리. 없으면 빈 창이다.</param>
-    public MainWindow(string? startPath)
-        : this(startPath, new StScriptQuery())
-    {
-    }
-
-    private MainWindow(string? startPath, StScriptQuery st)
-        : this(startPath, st, new DesktopOutside(st))
-    {
-    }
-
     /// <param name="startPath">열 것 — 프로젝트 폴더나 그 안의 아무 자리. 없으면 빈 창이다.</param>
     /// <param name="scripts">대본에 묻는 쪽 — 시험은 가짜를 준다(진짜 <c>st</c>를 부르지 않는다).</param>
     /// <param name="outside">탐색기 · Story Tools를 여는 쪽 — 시험은 가짜를 준다(프로세스를 켜지 않는다). 없으면 진짜.</param>
-    internal MainWindow(string? startPath, IScriptQuery scripts, IOutside? outside = null)
+    internal AssetsView(string? startPath, IScriptQuery scripts, IOutside? outside = null)
     {
         _scripts = scripts;
-        _outside = outside ?? new DesktopOutside(new StScriptQuery());
-        Title = "Story Assets";
+        _outside = outside ?? new DesktopOutside(scripts as StScriptQuery ?? new StScriptQuery());
+        var styles = new Uri("avares://KedStoryAssets/AssetsStyles.axaml");
+        Styles.Add(new Avalonia.Markup.Xaml.Styling.StyleInclude(styles) { Source = styles });
+        FontFamily = new FontFamily("avares://KedStoryAssets/Fonts#Pretendard");
+        FontSize = 13;
         Background = SilverStyle.Shell;
-        Width = 1180;
-        Height = 760;
-        MinWidth = 760;
-        MinHeight = 420;
-        WindowStartupLocation = WindowStartupLocation.CenterScreen;
-        Content = BuildShell();
+        Focusable = true;
+        var shell = BuildShell();
+        shell.SetValue(Avalonia.Controls.Documents.TextElement.ForegroundProperty, new SolidColorBrush(Color.Parse("#202429")));
+        Content = new ThemeVariantScope { RequestedThemeVariant = Avalonia.Styling.ThemeVariant.Light, Child = shell };
 
         _open.Click += async (_, _) => await PickFolderAsync();
         _reload.Click += (_, _) => Reload();
@@ -86,13 +70,10 @@ public sealed partial class MainWindow : Window
         ToolTip.SetTip(_reload, "파일과 대본을 다시 검사합니다. 창으로 돌아오면 변경 사항을 자동으로 확인합니다.");
         ToolTip.SetTip(_explore, $"이 프로젝트 폴더를 탐색기로 연다 — 재료는 그 안의 {AssetProject.AssetsFolder} 폴더에 넣는다");
 
-        // 창으로 돌아오면 폴더가 바뀌었는지 본다 — 탐색기나 다른 툴에서 재료를 넣었을 수 있다. 달라졌을 때만 다시 훑는다.
-        Activated += (_, _) => ReloadIfChanged();
         InitCharacterEditing();
         InitWorkspace();
         _liveTimer.Tick += (_, _) => PumpStand();
         _soundTimer.Tick += (_, _) => Listen(p => p.Tick());
-        Closed += (_, _) => { SetLive(false); ReleaseSound(); };
 
         Rebuild();
 
@@ -102,8 +83,9 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    // 코드로만 지은 창이다 — Window의 테마(바탕 · 글꼴)를 그대로 받는다.
-    protected override Type StyleKeyOverride => typeof(Window);
+    protected override Type StyleKeyOverride => typeof(UserControl);
+    internal string Title { get; private set; } = "Story Assets";
+    internal event Action<string>? TitleChanged;
 
     /// <summary>알림 줄의 글 — 시험이 본다.</summary>
     internal string StatusText => _status.Text ?? string.Empty;
@@ -290,6 +272,7 @@ public sealed partial class MainWindow : Window
         if (_library is null)
         {
             Title = "Story Assets";
+            TitleChanged?.Invoke(Title);
             _tabs = null;
             _body.Content = BuildWelcome();
             UpdateWorkspace();
@@ -297,6 +280,7 @@ public sealed partial class MainWindow : Window
         }
 
         Title = $"Story Assets — {_library.Name}";
+        TitleChanged?.Invoke(Title);
         ToolTip.SetTip(_explore, $"탐색기에서 프로젝트 열기\n{_library.Project}");
         _refreshVoices = null;
 
@@ -428,16 +412,17 @@ public sealed partial class MainWindow : Window
 
     private async Task PickFolderAsync()
     {
-        IStorageFolder? start = PickerStart is { } folder ? await StorageProvider.TryGetFolderFromPathAsync(folder) : null;
+        if (!_open.IsVisible || _owner is not { } owner) return;
+        IStorageFolder? start = PickerStart is { } folder ? await owner.StorageProvider.TryGetFolderFromPathAsync(folder) : null;
 
-        IReadOnlyList<IStorageFolder> folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
+        IReadOnlyList<IStorageFolder> folders = await owner.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
         {
             Title = "다른 프로젝트 폴더",
             AllowMultiple = false,
             SuggestedStartLocation = start,
         });
 
-        if (folders.Count > 0 && folders[0].TryGetLocalPath() is { } path)
+        if (_owner == owner && folders.Count > 0 && folders[0].TryGetLocalPath() is { } path)
         {
             OpenProject(path);
         }

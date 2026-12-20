@@ -16,7 +16,7 @@ internal sealed record CharacterEditorView(string Key, CharacterValues Values, b
 // 고칠 때마다 잠깐 멈추면(0.3초) 인물 파일에 쓴다 — 켜 둔 플레이어가 0.5초마다 읽고 그 인물이 선 줄을 다시 튼다.
 // 쓰고 나서 칸을 다시 짓지 않는다(끌던 슬라이더 · 치던 칸을 놓치지 않게) — 목록 · 점검 · 파일 줄만 새로 적는다.
 // 쓰는 규칙(한 번에 · 모르는 칸 · 바깥의 변경 · 깨진 파일)은 CharacterFile.Write가 지킨다.
-public sealed partial class MainWindow
+public sealed partial class AssetsView
 {
     private static readonly TimeSpan EditQuiet = TimeSpan.FromMilliseconds(300);
 
@@ -85,8 +85,6 @@ public sealed partial class MainWindow
     {
         _editTimer.Tick += (_, _) => FlushCharacterEdit();
 
-        // 창을 떠나면(플레이어로 가면) 곧 쓴다 — 기다리지 않는다.
-        Closing += (_, _) => FlushCharacterEdit();
         AddHandler(KeyDownEvent, (_, e) =>
         {
             if (SelectedTab != 0 || InCastLibrary || _finder.IsVisible || _sheet.IsVisible || !e.KeyModifiers.HasFlag(KeyModifiers.Control)) return;
@@ -95,7 +93,6 @@ public sealed partial class MainWindow
             TraverseHistory(e.Key == Key.Y || e.KeyModifiers.HasFlag(KeyModifiers.Shift));
             e.Handled = true;
         }, RoutingStrategies.Tunnel);
-        Deactivated += (_, _) => FlushCharacterEdit();
     }
 
     private void EditChanged()
@@ -110,6 +107,8 @@ public sealed partial class MainWindow
     }
 
     // 쓴다 — 결과에 따라 화면을 맞춘다. 쓰지 못했으면 까닭을 알림 줄에.
+    partial void CharacterWritten(string key, CharacterWriteOutcome outcome);
+
     private CharacterWriteOutcome? WriteCharacter(string key, CharacterValues values)
     {
         if (_library?.Characters.FirstOrDefault(character => character.Key == key) is not { } character)
@@ -146,6 +145,7 @@ public sealed partial class MainWindow
                 break;
         }
 
+        CharacterWritten(key, write.Outcome);
         return write.Outcome;
     }
 

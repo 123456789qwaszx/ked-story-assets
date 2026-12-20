@@ -26,19 +26,19 @@ public sealed class ScriptMatchWindowTests
             try
             {
                 // 창은 막히지 않는다 — 폴더만 보는 점검으로 먼저 선다.
-                Assert.Equal(ScriptMatch.MatchingText, window.MatchText);
-                Assert.Equal("오류 0 · 경고 0 · 정보 0", window.CheckSummary);
+                Assert.Equal(ScriptMatch.MatchingText, window.Editor.MatchText);
+                Assert.Equal("오류 0 · 경고 0 · 정보 0", window.Editor.CheckSummary);
 
                 scripts.Release();
-                HeadlessUi.Pump(window.Matching);
+                HeadlessUi.Pump(window.Editor.Matching);
 
-                Assert.StartsWith("대본 참조", window.MatchText);
-                Assert.Equal("오류 1 · 경고 0 · 정보 1", window.CheckSummary);
-                Assert.Contains(window.FindingViews, view => view.Title == "배경 dune_day" && view.Where == $"{Scene} · 줄 mn01_007");
-                Assert.Contains(window.FindingViews, view => view.Title == "오디오 audio/spare_theme" && view.Why == "대본 사용처 없음");
-                Assert.Equal(new[] { "인물 1", "그림 2", "오디오 2", "점검 1" }, window.TabTitles.ToArray());
+                Assert.StartsWith("대본 참조", window.Editor.MatchText);
+                Assert.Equal("오류 1 · 경고 0 · 정보 1", window.Editor.CheckSummary);
+                Assert.Contains(window.Editor.FindingViews, view => view.Title == "배경 dune_day" && view.Where == $"{Scene} · 줄 mn01_007");
+                Assert.Contains(window.Editor.FindingViews, view => view.Title == "오디오 audio/spare_theme" && view.Why == "대본 사용처 없음");
+                Assert.Equal(new[] { "인물 1", "그림 2", "오디오 2", "점검 1" }, window.Editor.TabTitles.ToArray());
 
-                window.SelectTab(3);
+                window.Editor.SelectTab(3);
                 RenderShots.Save(window, "check-matched");
             }
             finally
@@ -62,20 +62,20 @@ public sealed class ScriptMatchWindowTests
 
             try
             {
-                HeadlessUi.Pump(window.Matching);
+                HeadlessUi.Pump(window.Editor.Matching);
 
-                Assert.Equal(new[] { "사용처 · moon" }, window.PictureSections[0].Stories.ToArray());
-                Assert.Equal(new[] { "사용처 · moon" }, window.PictureSections[1].Stories.ToArray());   // 줄에 딸리지 않은 부름도 센다
+                Assert.Equal(new[] { "사용처 · moon" }, window.Editor.PictureSections[0].Stories.ToArray());
+                Assert.Equal(new[] { "사용처 · moon" }, window.Editor.PictureSections[1].Stories.ToArray());   // 줄에 딸리지 않은 부름도 센다
 
                 Assert.Equal(
                     new[] { "배경 음악 1", "효과음 0", "목소리 0", "미사용 오디오 1" },
-                    window.SoundSections.Select(section => section.Title).ToArray());
-                Assert.Equal(new[] { "audio/night_theme" }, window.SoundSections[0].Keys.ToArray());
-                Assert.Equal(new[] { "사용처 · moon" }, window.SoundSections[0].Stories.ToArray());
+                    window.Editor.SoundSections.Select(section => section.Title).ToArray());
+                Assert.Equal(new[] { "audio/night_theme" }, window.Editor.SoundSections[0].Keys.ToArray());
+                Assert.Equal(new[] { "사용처 · moon" }, window.Editor.SoundSections[0].Stories.ToArray());
 
-                window.SelectTab(2);
+                window.Editor.SelectTab(2);
                 RenderShots.Save(window, "sounds-matched");
-                window.SelectTab(1);
+                window.Editor.SelectTab(1);
                 RenderShots.Save(window, "pictures-matched");
             }
             finally
@@ -100,17 +100,17 @@ public sealed class ScriptMatchWindowTests
 
             try
             {
-                HeadlessUi.Pump(window.Matching);
+                HeadlessUi.Pump(window.Editor.Matching);
 
-                Assert.Equal("대본 검사 실패 · st가 assets를 모른다 — Story Tools 0.2.4 이상이 있어야 한다(런처에서 새 판을 받는다). 프로젝트 폴더만 검사했습니다.", window.MatchText);
-                Assert.Equal("오류 1 · 경고 0 · 정보 0", window.CheckSummary);
-                Assert.Equal("파일 harbor.jpg", Assert.Single(window.FindingViews).Title);
+                Assert.Equal("대본 검사 실패 · st가 assets를 모른다 — Story Tools 0.2.4 이상이 있어야 한다(런처에서 새 판을 받는다). 프로젝트 폴더만 검사했습니다.", window.Editor.MatchText);
+                Assert.Equal("오류 1 · 경고 0 · 정보 0", window.Editor.CheckSummary);
+                Assert.Equal("파일 harbor.jpg", Assert.Single(window.Editor.FindingViews).Title);
 
                 // 쓰는 이야기는 보이지 않고, 소리는 한 묶음이다.
-                Assert.All(window.PictureSections[0].Stories, story => Assert.Equal(string.Empty, story));
-                Assert.Equal("오디오 2", Assert.Single(window.SoundSections).Title);
+                Assert.All(window.Editor.PictureSections[0].Stories, story => Assert.Equal(string.Empty, story));
+                Assert.Equal("오디오 2", Assert.Single(window.Editor.SoundSections).Title);
 
-                window.SelectTab(3);
+                window.Editor.SelectTab(3);
                 RenderShots.Save(window, "check-no-st");
             }
             finally
@@ -136,22 +136,22 @@ public sealed class ScriptMatchWindowTests
 
             try
             {
-                HeadlessUi.Pump(window.Matching);
-                Assert.DoesNotContain(window.FindingViews, view => view.Title.StartsWith("배경", StringComparison.Ordinal));
+                HeadlessUi.Pump(window.Editor.Matching);
+                Assert.DoesNotContain(window.Editor.FindingViews, view => view.Title.StartsWith("배경", StringComparison.Ordinal));
 
                 // 창으로 돌아온다 — 바뀐 것을 보고 다시 훑고 다시 맞댄다.
                 File.Move(named, renamed);
-                window.ReloadIfChanged();
-                HeadlessUi.Pump(window.Matching);
+                window.Editor.ReloadIfChanged();
+                HeadlessUi.Pump(window.Editor.Matching);
 
-                Assert.Contains(window.FindingViews, view => view.Title == "배경 night_lane" && view.Severity == "오류" && view.Why.Contains("이미지 파일 누락"));
-                Assert.Contains(window.FindingViews, view => view.Title == "배경 night_lane_old" && view.Severity == "정보" && view.Why == "대본 사용처 없음");
+                Assert.Contains(window.Editor.FindingViews, view => view.Title == "배경 night_lane" && view.Severity == "오류" && view.Why.Contains("이미지 파일 누락"));
+                Assert.Contains(window.Editor.FindingViews, view => view.Title == "배경 night_lane_old" && view.Severity == "정보" && view.Why == "대본 사용처 없음");
 
                 File.Move(renamed, named);
-                window.ReloadIfChanged();
-                HeadlessUi.Pump(window.Matching);
+                window.Editor.ReloadIfChanged();
+                HeadlessUi.Pump(window.Editor.Matching);
 
-                Assert.DoesNotContain(window.FindingViews, view => view.Title.StartsWith("배경", StringComparison.Ordinal));
+                Assert.DoesNotContain(window.Editor.FindingViews, view => view.Title.StartsWith("배경", StringComparison.Ordinal));
             }
             finally
             {
@@ -174,21 +174,21 @@ public sealed class ScriptMatchWindowTests
 
             try
             {
-                HeadlessUi.Pump(window.Matching);
+                HeadlessUi.Pump(window.Editor.Matching);
                 Assert.Equal(1, scripts.Asked);
 
-                window.ReloadIfChanged();
-                HeadlessUi.Pump(window.Matching);
+                window.Editor.ReloadIfChanged();
+                HeadlessUi.Pump(window.Editor.Matching);
                 Assert.Equal(1, scripts.Asked);
 
                 // 대본이 새 배경을 부른다 — 이 툴은 대본을 읽지 않고, 바뀌었으니 st에게 다시 묻는다.
                 scripts.Answer = ScriptMatch.Of([.. Uses(), Use("background", "harbor", "mn02_001")], []);
                 FakeProject.AddFile(project, "game/story/moon/moon_02.yarn", "title: Moon_02\n---\n===\n");
-                window.ReloadIfChanged();
-                HeadlessUi.Pump(window.Matching);
+                window.Editor.ReloadIfChanged();
+                HeadlessUi.Pump(window.Editor.Matching);
 
                 Assert.Equal(2, scripts.Asked);
-                Assert.Contains(window.FindingViews, view => view.Title == "배경 harbor");
+                Assert.Contains(window.Editor.FindingViews, view => view.Title == "배경 harbor");
             }
             finally
             {

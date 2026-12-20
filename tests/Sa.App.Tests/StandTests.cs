@@ -22,7 +22,7 @@ public sealed class StandTests
 
             try
             {
-                StandView stand = window.Stand!;
+                StandView stand = window.Editor.Stand!;
                 Assert.Equal(["a", "b"], stand.Outfits);
                 Assert.Equal("a", stand.Outfit);
                 Assert.Equal(["02", "05"], stand.Expressions);
@@ -32,9 +32,9 @@ public sealed class StandTests
                 Assert.Null(stand.Background);
                 Assert.Null(stand.Beside);
 
-                window.ChooseStand(outfit: "b");
-                Assert.Equal(["07"], window.Stand!.Expressions);
-                Assert.Equal("07", window.Stand.Expression);
+                window.Editor.ChooseStand(outfit: "b");
+                Assert.Equal(["07"], window.Editor.Stand!.Expressions);
+                Assert.Equal("07", window.Editor.Stand.Expression);
 
                 RenderShots.Save(window, "characters-stand");
             }
@@ -58,13 +58,13 @@ public sealed class StandTests
 
             try
             {
-                window.ChooseStand(expression: "05", background: "town/gate", beside: "sora");
-                window.PressStand();
+                window.Editor.ChooseStand(expression: "05", background: "town/gate", beside: "sora");
+                window.Editor.PressStand();
 
                 (string player, IReadOnlyList<string> arguments) = Assert.Single(outside.Started);
                 Assert.Equal(outside.Player, player);
                 Assert.Equal(["--project", project, "--stand", "mina:a:05", "--background", "town/gate", "--beside", "sora"], arguments);
-                Assert.Equal("플레이어를 켜며 세운다 — mina · a · 05 · 배경 town/gate · 곁에 sora", window.StatusText);
+                Assert.Equal("플레이어를 켜며 세운다 — mina · a · 05 · 배경 town/gate · 곁에 sora", window.Editor.StatusText);
             }
             finally
             {
@@ -86,21 +86,21 @@ public sealed class StandTests
 
             try
             {
-                window.ChooseStand(background: "field", beside: "sora");
-                window.SelectCharacter("sora");
+                window.Editor.ChooseStand(background: "field", beside: "sora");
+                window.Editor.SelectCharacter("sora");
 
                 // sora의 곁에는 sora가 없다 — 혼자로 돌아간다. 배경은 지킨다.
-                Assert.Equal("field", window.Stand!.Background);
-                Assert.Null(window.Stand.Beside);
-                Assert.Equal(["mina"], window.Stand.Besides);
+                Assert.Equal("field", window.Editor.Stand!.Background);
+                Assert.Null(window.Editor.Stand.Beside);
+                Assert.Equal(["mina"], window.Editor.Stand.Besides);
 
                 using (new FileStream(Path.Combine(project, PlayerLink.LockFileName), FileMode.OpenOrCreate, FileAccess.Write, FileShare.None))
                 {
-                    window.PressStand();
+                    window.Editor.PressStand();
                 }
 
                 Assert.Empty(outside.Started);
-                Assert.Equal("켜 둔 플레이어에 세웠다 — sora · a · 01 · 배경 field", window.StatusText);
+                Assert.Equal("켜 둔 플레이어에 세웠다 — sora · a · 01 · 배경 field", window.Editor.StatusText);
 
                 using JsonDocument request = JsonDocument.Parse(File.ReadAllText(Path.Combine(project, PlayerLink.RequestFileName)));
                 JsonElement stand = request.RootElement.GetProperty("stand");
@@ -130,13 +130,13 @@ public sealed class StandTests
 
             try
             {
-                window.SetEditorNumber("배율", 0.75);
-                Assert.True(window.HasPendingEdit);
+                window.Editor.SetEditorNumber("배율", 0.75);
+                Assert.True(window.Editor.HasPendingEdit);
 
-                window.PressStand();
+                window.Editor.PressStand();
 
                 // 플레이어가 켜질 때 읽는 값은 방금 넣은 값이다.
-                Assert.False(window.HasPendingEdit);
+                Assert.False(window.Editor.HasPendingEdit);
                 Assert.Equal(0.75, CharacterFile.Read(file).Values.Scale);
                 Assert.Single(outside.Started);
             }
@@ -160,10 +160,10 @@ public sealed class StandTests
 
             try
             {
-                window.PressStand();
+                window.Editor.PressStand();
 
                 Assert.Empty(outside.Started);
-                Assert.Equal("플레이어를 찾지 못했다 — 가짜 바깥에 플레이어가 없다", window.StatusText);
+                Assert.Equal("플레이어를 찾지 못했다 — 가짜 바깥에 플레이어가 없다", window.Editor.StatusText);
             }
             finally
             {
@@ -176,7 +176,7 @@ public sealed class StandTests
     {
         MainWindow window = new(project, FakeScripts.None, outside);
         window.Show();
-        HeadlessUi.Pump(window.Matching);
+        HeadlessUi.Pump(window.Editor.Matching);
         return window;
     }
 

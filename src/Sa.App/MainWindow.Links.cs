@@ -4,24 +4,8 @@ using Sa.Core;
 
 namespace Sa.App;
 
-public sealed partial class MainWindow
+public sealed partial class AssetsView
 {
-    internal static void RegisterLocation()
-    {
-        if (Environment.ProcessPath is not { } exe ||
-            Path.GetFileName(exe) is not ("KedStoryAssets.exe" or "KedStoryAssets")) return;
-        try
-        {
-            var dir = Directory.CreateDirectory(StScriptQuery.DefaultProgramsFolder());
-            string file = Path.Combine(dir.FullName, "assets.txt");
-            if (File.Exists(file) && File.ReadAllText(file).Trim() == exe) return;
-            string temp = file + $".{Guid.NewGuid():N}.tmp";
-            File.WriteAllText(temp, exe + "\n");
-            File.Move(temp, file, true);
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
-    }
-
     // 도감이 넘긴 파일을 직접 열지 않고 현재 프로젝트에서 읽은 목록 안에서만 찾는다.
     internal bool OpenAsset(string file)
     {

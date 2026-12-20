@@ -9,7 +9,7 @@ using Sa.Core;
 
 namespace Sa.App;
 
-public sealed partial class MainWindow
+public sealed partial class AssetsView
 {
     private readonly Border _finder = new() { IsVisible = false, Background = ScrimBrush };
     private readonly List<(Button Button, TextBlock Label, Control Mark)> _sections = [];
@@ -74,18 +74,19 @@ public sealed partial class MainWindow
                 ((StackPanel)l.Parent!).Spacing = w < 970 ? 3 : 7;
             }
         };
-        AddHandler(KeyDownEvent, (_, e) =>
-        {
-            if (_sheet.IsVisible || _library == null) return;
-            if (e.Key == Key.K && e.KeyModifiers == KeyModifiers.Control) { ShowFinder(); e.Handled = true; }
-            else if (_finder.IsVisible && e.Key == Key.Escape) { HideFinder(); e.Handled = true; }
-            else if (e.Key == Key.Escape && (InCastLibrary || (_tabIndex == 2 && _voiceOpen)))
-            {
-                SelectTab(_tabIndex);
-                e.Handled = true;
-            }
-        }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         return new Border { Background = SilverStyle.Panel, Padding = new Thickness(14,0), Child = header };
+    }
+
+    private void OnSearchKey(object? sender, KeyEventArgs e)
+    {
+        if (_sheet.IsVisible || _library == null) return;
+        if (e.Key == Key.K && e.KeyModifiers == KeyModifiers.Control) { ShowFinder(); e.Handled = true; }
+        else if (_finder.IsVisible && e.Key == Key.Escape) { HideFinder(); e.Handled = true; }
+        else if (e.Key == Key.Escape && (InCastLibrary || (_tabIndex == 2 && _voiceOpen)))
+        {
+            SelectTab(_tabIndex);
+            e.Handled = true;
+        }
     }
 
     private void MarkSection()

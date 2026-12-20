@@ -3,7 +3,7 @@ using System.Text;
 using System.Text.Json;
 namespace Sa.App;
 
-public sealed partial class MainWindow
+public sealed partial class AssetsView
 {
     private HashSet<string> _favorites = [];
     private string? _favoriteFile;

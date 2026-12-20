@@ -9,12 +9,12 @@ using Sa.Core;
 
 namespace Sa.App;
 
-public sealed partial class MainWindow
+public sealed partial class AssetsView
 {
     private int _tileSize = 1;
     private bool _faceGrid, _cropThumbs = true;
     private Action? _refreshPalette;
-    private Action? _renameFace;
+    private Action? _renameFace, _revealFace;
     private Action<double>? _sizePalette;
 
     private static Canvas FaceImage(Expression face, double width, double height, bool crop)
@@ -210,6 +210,12 @@ public sealed partial class MainWindow
             Arrange();
         };
         _refreshPalette = Refresh;
+        _revealFace = () =>
+        {
+            if (outfits.SelectedItem is string o && faces.SelectedItem is string c &&
+                all.TryGetValue((o, c), out var item) && item.Tile.IsEffectivelyVisible)
+                Dispatcher.UIThread.Post(() => item.Tile.BringIntoView(), DispatcherPriority.Loaded);
+        };
         _renameFace = () =>
         {
             if (outfits.SelectedItem is string o && faces.SelectedItem is string c && all.TryGetValue((o, c), out var item))

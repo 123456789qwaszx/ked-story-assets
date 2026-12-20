@@ -7,7 +7,7 @@ using Sa.Core;
 
 namespace Sa.App;
 
-public sealed partial class MainWindow
+public sealed partial class AssetsView
 {
     private Control BuildPlacement(Character character)
     {

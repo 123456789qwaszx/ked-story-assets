@@ -6,7 +6,7 @@ using Sa.Core;
 namespace Sa.App;
 
 // 상속 중인 값은 편집 가능한 상태로 유지한다. 개별 설정 여부는 값 옆 상태 문구로 알린다.
-public sealed partial class MainWindow
+public sealed partial class AssetsView
 {
     private readonly Dictionary<string, OutfitRow> _outfitRows = new(StringComparer.Ordinal);
     private bool _syncingOutfits;

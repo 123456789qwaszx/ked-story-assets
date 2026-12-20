@@ -23,7 +23,7 @@ internal sealed record StandView(
 // 무대는 플레이어가 보인다(§2의 2) — 이 칸은 무엇을 세울지 고르고 플레이어에 말할 뿐이다(PlayerLink).
 // 세워 둔 뒤 위의 값을 고치면 곧 인물 파일에 쓰고, 플레이어가 그것을 다시 읽어 다시 세운다.
 // 배경과 곁에 세울 인물(A9 — 키를 견준다)은 다른 인물을 골라도 지킨다. 옷 · 표정은 인물마다 첫 것에서 시작한다.
-public sealed partial class MainWindow
+public sealed partial class AssetsView
 {
     private const string NoBackground = "(빈 배경)";
     private const string Alone = "(혼자)";

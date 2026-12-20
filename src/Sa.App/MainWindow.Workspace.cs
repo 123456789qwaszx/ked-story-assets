@@ -7,7 +7,7 @@ using Avalonia.Media;
 
 namespace Sa.App;
 
-public sealed partial class MainWindow
+public sealed partial class AssetsView
 {
     private static readonly IBrush Surface = SilverStyle.Panel;
     private static readonly IBrush Active = SilverStyle.Selection;
@@ -98,17 +98,6 @@ public sealed partial class MainWindow
         _rightPane.Click += (_, _) => TogglePane(1);
         _focusPane.Click += (_, _) => TogglePane(2);
         ToolTip.SetTip(_focusPane, "양쪽 패널 숨기기 / 복원 (F11)");
-        AddHandler(KeyDownEvent, (_, e) =>
-        {
-            if (_sheet.IsVisible || _finder.IsVisible || InCastLibrary || SelectedTab is not (0 or 1)) return;
-            if (SelectedTab == 1) _pictureKeys?.Invoke(e);
-            if (e.Handled) return;
-            if (e.Key == Key.F11 || (e.Key == Key.Escape && _layouts[SelectedTab].Focus))
-            {
-                TogglePane(2);
-                e.Handled = true;
-            }
-        }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
     }
 
     private void UpdateWorkspace()
@@ -116,6 +105,18 @@ public sealed partial class MainWindow
         MarkSection();
         _paneTools.IsVisible = !InCastLibrary && _library != null && _tabIndex is 0 or 1;
         if (_paneTools.IsVisible) _layouts[_tabIndex].Arrange?.Invoke();
+    }
+
+    private void OnPaneKey(object? sender, KeyEventArgs e)
+    {
+        if (_sheet.IsVisible || _finder.IsVisible || InCastLibrary || SelectedTab is not (0 or 1)) return;
+        if (SelectedTab == 1) _pictureKeys?.Invoke(e);
+        if (e.Handled) return;
+        if (e.Key == Key.F11 || (e.Key == Key.Escape && _layouts[SelectedTab].Focus))
+        {
+            TogglePane(2);
+            e.Handled = true;
+        }
     }
 
     internal void TogglePane(int part)

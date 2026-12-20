@@ -24,18 +24,18 @@ public sealed class FindingActionTests
 
             try
             {
-                HeadlessUi.Pump(window.Matching);
+                HeadlessUi.Pump(window.Editor.Matching);
 
                 FindingView background = View(window, "배경 dune_day");
-                Assert.Equal(new[] { MainWindow.RevealAction, MainWindow.StoryToolsAction, MainWindow.MissingAction, "누락 파일 가져오기…" }, background.Actions.ToArray());
+                Assert.Equal(new[] { AssetsView.RevealAction, AssetsView.StoryToolsAction, AssetsView.MissingAction, "누락 파일 가져오기…" }, background.Actions.ToArray());
 
                 FindingView face = View(window, "표정 hana · 옷 a · 09");
-                Assert.Equal(new[] { MainWindow.RevealAction, MainWindow.CharacterAction, MainWindow.StoryToolsAction, "누락 파일 가져오기…" }, face.Actions.ToArray());
+                Assert.Equal(new[] { AssetsView.RevealAction, AssetsView.CharacterAction, AssetsView.StoryToolsAction, "누락 파일 가져오기…" }, face.Actions.ToArray());
 
                 FindingView file = View(window, "파일 harbor.jpg");
-                Assert.Equal(new[] { MainWindow.RevealAction }, file.Actions.ToArray());
+                Assert.Equal(new[] { AssetsView.RevealAction }, file.Actions.ToArray());
 
-                window.SelectTab(3);
+                window.Editor.SelectTab(3);
                 RenderShots.Save(window, "check-actions");
             }
             finally
@@ -59,18 +59,18 @@ public sealed class FindingActionTests
 
             try
             {
-                HeadlessUi.Pump(window.Matching);
+                HeadlessUi.Pump(window.Editor.Matching);
 
-                window.Act(Index(window, "파일 harbor.jpg"), MainWindow.RevealAction);
-                window.Act(Index(window, "배경 dune_day"), MainWindow.RevealAction);
+                window.Editor.Act(Index(window, "파일 harbor.jpg"), AssetsView.RevealAction);
+                window.Editor.Act(Index(window, "배경 dune_day"), AssetsView.RevealAction);
 
                 Assert.Equal(new FolderSpot(Path.Combine(project, "assets", "backgrounds", "harbor.jpg"), Select: true), outside.Revealed[0]);
                 Assert.Equal(new FolderSpot(Path.Combine(project, "assets", "backgrounds"), Select: false), outside.Revealed[1]);
-                Assert.Equal("탐색기에서 열었다 — assets/backgrounds", window.StatusText);
+                Assert.Equal("탐색기에서 열었다 — assets/backgrounds", window.Editor.StatusText);
 
                 outside.Problem = "탐색기를 열지 못했다 — 지어낸 까닭";
-                window.Act(Index(window, "파일 harbor.jpg"), MainWindow.RevealAction);
-                Assert.Equal("탐색기를 열지 못했다 — 지어낸 까닭", window.StatusText);
+                window.Editor.Act(Index(window, "파일 harbor.jpg"), AssetsView.RevealAction);
+                Assert.Equal("탐색기를 열지 못했다 — 지어낸 까닭", window.Editor.StatusText);
             }
             finally
             {
@@ -92,14 +92,14 @@ public sealed class FindingActionTests
 
             try
             {
-                HeadlessUi.Pump(window.Matching);
-                window.SelectCharacter("juno");
-                window.SelectTab(3);
+                HeadlessUi.Pump(window.Editor.Matching);
+                window.Editor.SelectCharacter("juno");
+                window.Editor.SelectTab(3);
 
-                window.Act(Index(window, "표정 hana · 옷 a · 09"), MainWindow.CharacterAction);
+                window.Editor.Act(Index(window, "표정 hana · 옷 a · 09"), AssetsView.CharacterAction);
 
-                Assert.Equal("hana", window.CharacterDetail?.Key);
-                Assert.Equal(0, window.SelectedTab);
+                Assert.Equal("hana", window.Editor.CharacterDetail?.Key);
+                Assert.Equal(0, window.Editor.SelectedTab);
             }
             finally
             {
@@ -122,18 +122,18 @@ public sealed class FindingActionTests
 
             try
             {
-                HeadlessUi.Pump(window.Matching);
+                HeadlessUi.Pump(window.Editor.Matching);
 
                 // 이야기 폴더가 아직 없다 — 넘길 것이 없다.
-                window.Act(Index(window, "배경 dune_day"), MainWindow.StoryToolsAction);
+                window.Editor.Act(Index(window, "배경 dune_day"), AssetsView.StoryToolsAction);
                 Assert.Empty(outside.Opened);
-                Assert.Equal("이야기 폴더가 없다 — stories/moon/. Story Tools에서 열 것이 없다", window.StatusText);
+                Assert.Equal("이야기 폴더가 없다 — stories/moon/. Story Tools에서 열 것이 없다", window.Editor.StatusText);
 
                 Directory.CreateDirectory(Path.Combine(project, "stories", "moon", "staging"));
-                window.Act(Index(window, "배경 dune_day"), MainWindow.StoryToolsAction);
+                window.Editor.Act(Index(window, "배경 dune_day"), AssetsView.StoryToolsAction);
 
                 Assert.Equal(Path.Combine(project, "stories", "moon"), Assert.Single(outside.Opened));
-                Assert.Equal("Story Tools로 전송 · moon — 줄 mn01_007", window.StatusText);
+                Assert.Equal("Story Tools로 전송 · moon — 줄 mn01_007", window.Editor.StatusText);
                 Assert.Equal("mn01_007", outside.LastLine);
             }
             finally
@@ -164,7 +164,7 @@ public sealed class FindingActionTests
         new ScriptUse("character", "juno", "moon", Scene, "mn01_001", "cast"),
         new ScriptUse("face", "09", "moon", Scene, "mn01_003", "face", "hana", "a"));
 
-    private static FindingView View(MainWindow window, string title) => Assert.Single(window.FindingViews, view => view.Title == title);
+    private static FindingView View(MainWindow window, string title) => Assert.Single(window.Editor.FindingViews, view => view.Title == title);
 
-    private static int Index(MainWindow window, string title) => window.FindingViews.ToList().FindIndex(view => view.Title == title);
+    private static int Index(MainWindow window, string title) => window.Editor.FindingViews.ToList().FindIndex(view => view.Title == title);
 }

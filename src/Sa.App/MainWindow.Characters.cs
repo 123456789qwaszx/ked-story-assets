@@ -20,7 +20,7 @@ internal sealed record CharacterDetailView(string Key, CharacterSheet Sheet, IRe
 // 인물이 가운데다(docs/PLAN.md §2) — 초상 · 값이 인물에 매달려 보인다.
 // 표정은 옷의 칸에 끌어 놓거나 「넣기…」로 넣고, 새 옷은 「새 옷」 칸에, 새 인물은 목록 위의 「새 인물…」로(N2 — MainWindow.Intake.cs).
 // 표정은 오른쪽 클릭 · 옷과 인물은 머리의 단추로 휴지통에 뺀다. 값은 오른쪽 칸에서 고친다(MainWindow.CharacterEdit.cs — M2a).
-public sealed partial class MainWindow
+public sealed partial class AssetsView
 {
     private int _scope;
     private bool _placementMode;
@@ -143,7 +143,7 @@ public sealed partial class MainWindow
 
     private void ShowCharacter()
     {
-        _refreshSummary = _selectPlacement = _updatePlacement = _refreshPalette = _refreshReference = _renameFace = null;
+        _refreshSummary = _selectPlacement = _updatePlacement = _refreshPalette = _refreshReference = _revealFace = _renameFace = null;
         _showScope = null;
         _sizePalette = null;
         foreach (var key in _removables.Keys.Where(k => k.Zone is "인물" or "옷" or "표정").ToList()) _removables.Remove(key);

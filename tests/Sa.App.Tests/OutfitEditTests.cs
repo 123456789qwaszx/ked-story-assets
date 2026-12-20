@@ -23,24 +23,24 @@ public sealed class OutfitEditTests
 
             try
             {
-                Assert.Equal("기본값 사용 중 · 수정하면 이 의상에만 적용", window.OutfitStateText("b"));
-                Assert.Equal((true, true), window.OutfitFollowing("b"));
-                Assert.Equal((0.5, 0, 200), window.OutfitShown("b"));
+                Assert.Equal("기본값 사용 중 · 수정하면 이 의상에만 적용", window.Editor.OutfitStateText("b"));
+                Assert.Equal((true, true), window.Editor.OutfitFollowing("b"));
+                Assert.Equal((0.5, 0, 200), window.Editor.OutfitShown("b"));
 
-                window.SetEditorNumber("옷 b 배율", 0.4);
-                window.FlushCharacterEdit();
+                window.Editor.SetEditorNumber("옷 b 배율", 0.4);
+                window.Editor.FlushCharacterEdit();
 
                 CharacterValues values = CharacterFile.Read(file).Values;
                 Assert.Equal(new OutfitAnchor(0.4, null), values.OutfitAnchors["b"]);
-                Assert.Equal((false, true), window.OutfitFollowing("b"));
-                Assert.Equal("배율 개별 설정 · 위치 기본값", window.OutfitStateText("b"));
+                Assert.Equal((false, true), window.Editor.OutfitFollowing("b"));
+                Assert.Equal("배율 개별 설정 · 위치 기본값", window.Editor.OutfitStateText("b"));
 
                 // 인물의 자리를 고치면 따르던 칸이 따라온다 — 옷의 값으로 치지 않는다.
-                window.SetEditorNumber("자리 y", 150);
-                window.FlushCharacterEdit();
+                window.Editor.SetEditorNumber("자리 y", 150);
+                window.Editor.FlushCharacterEdit();
 
-                Assert.Equal((0.4, 0, 150), window.OutfitShown("b"));
-                Assert.Equal((true, true), window.OutfitFollowing("a"));
+                Assert.Equal((0.4, 0, 150), window.Editor.OutfitShown("b"));
+                Assert.Equal((true, true), window.Editor.OutfitFollowing("a"));
                 Assert.Equal(new OutfitAnchor(0.4, null), CharacterFile.Read(file).Values.OutfitAnchors["b"]);
                 Assert.False(CharacterFile.Read(file).Values.OutfitAnchors.ContainsKey("a"));
             }
@@ -64,11 +64,11 @@ public sealed class OutfitEditTests
 
             try
             {
-                window.SetEditorNumber("옷 b 자리 y", 180);
-                window.FlushCharacterEdit();
+                window.Editor.SetEditorNumber("옷 b 자리 y", 180);
+                window.Editor.FlushCharacterEdit();
 
                 Assert.Equal(new OutfitAnchor(null, new Point2(0, 180)), CharacterFile.Read(file).Values.OutfitAnchors["b"]);
-                Assert.Equal((true, false), window.OutfitFollowing("b"));
+                Assert.Equal((true, false), window.Editor.OutfitFollowing("b"));
             }
             finally
             {
@@ -91,18 +91,18 @@ public sealed class OutfitEditTests
 
             try
             {
-                Assert.Equal("배율과 위치 개별 설정", window.OutfitStateText("b"));
-                Assert.Equal((0.4, 0, 180), window.OutfitShown("b"));
+                Assert.Equal("배율과 위치 개별 설정", window.Editor.OutfitStateText("b"));
+                Assert.Equal((0.4, 0, 180), window.Editor.OutfitShown("b"));
 
-                window.PressOutfitFollow("b");
-                window.FlushCharacterEdit();
+                window.Editor.PressOutfitFollow("b");
+                window.Editor.FlushCharacterEdit();
 
                 CharacterValues values = CharacterFile.Read(file).Values;
                 Assert.Empty(values.OutfitAnchors);
                 Assert.Equal(new Point2(0, 760), values.OutfitEmoji["b"]);
-                Assert.Equal((true, true), window.OutfitFollowing("b"));
-                Assert.Equal((0.5, 0, 200), window.OutfitShown("b"));
-                Assert.Equal("기본값 사용 중 · 수정하면 이 의상에만 적용", window.OutfitStateText("b"));
+                Assert.Equal((true, true), window.Editor.OutfitFollowing("b"));
+                Assert.Equal((0.5, 0, 200), window.Editor.OutfitShown("b"));
+                Assert.Equal("기본값 사용 중 · 수정하면 이 의상에만 적용", window.Editor.OutfitStateText("b"));
             }
             finally
             {
@@ -124,15 +124,15 @@ public sealed class OutfitEditTests
 
             try
             {
-                window.PressOutfitFit("b");
+                window.Editor.PressOutfitFit("b");
 
-                Assert.False(window.HasPendingEdit);
+                Assert.False(window.Editor.HasPendingEdit);
                 Assert.Equal(new OutfitAnchor(0.534125, new Point2(0, 251.5727)), CharacterFile.Read(file).Values.OutfitAnchors["b"]);
-                Assert.Equal("높이 맞춤 · 의상 b · 표정 01 (2022px) · 배율 0.534125 · 위치 Y 251.5727", window.StatusText);
+                Assert.Equal("높이 맞춤 · 의상 b · 표정 01 (2022px) · 배율 0.534125 · 위치 Y 251.5727", window.Editor.StatusText);
 
                 // 인물의 값은 그대로다.
                 Assert.Equal(0.5, CharacterFile.Read(file).Values.Scale);
-                Assert.Equal((0.534125, 0, 251.5727), window.OutfitShown("b"));
+                Assert.Equal((0.534125, 0, 251.5727), window.Editor.OutfitShown("b"));
             }
             finally
             {
@@ -154,14 +154,14 @@ public sealed class OutfitEditTests
 
             try
             {
-                window.SetEditorToggle("옷 b 이모지", true);
-                window.SetEditorNumber("옷 b 이모지 y", 760);
-                window.FlushCharacterEdit();
+                window.Editor.SetEditorToggle("옷 b 이모지", true);
+                window.Editor.SetEditorNumber("옷 b 이모지 y", 760);
+                window.Editor.FlushCharacterEdit();
 
                 CharacterValues values = CharacterFile.Read(file).Values;
                 Assert.Equal(760, values.OutfitEmoji["b"].Y);
                 Assert.Empty(values.OutfitAnchors);
-                Assert.Equal("기본값 사용 중 · 수정하면 이 의상에만 적용", window.OutfitStateText("b"));
+                Assert.Equal("기본값 사용 중 · 수정하면 이 의상에만 적용", window.Editor.OutfitStateText("b"));
             }
             finally
             {
@@ -182,11 +182,11 @@ public sealed class OutfitEditTests
 
             try
             {
-                window.SelectCharacter("sora");
+                window.Editor.SelectCharacter("sora");
 
-                Assert.Null(window.OutfitStateText("a"));
-                Assert.Null(window.OutfitNoticeText);
-                Assert.DoesNotContain(window.CharacterEditor!.Fields, field => field.StartsWith("옷 ", StringComparison.Ordinal));
+                Assert.Null(window.Editor.OutfitStateText("a"));
+                Assert.Null(window.Editor.OutfitNoticeText);
+                Assert.DoesNotContain(window.Editor.CharacterEditor!.Fields, field => field.StartsWith("옷 ", StringComparison.Ordinal));
             }
             finally
             {
@@ -209,7 +209,7 @@ public sealed class OutfitEditTests
 
             try
             {
-                Assert.StartsWith("깔린 플레이어는 0.4.0이다", old.OutfitNoticeText);
+                Assert.StartsWith("깔린 플레이어는 0.4.0이다", old.Editor.OutfitNoticeText);
 
                 RenderShots.Save(old, "n3-outfits");
             }
@@ -222,7 +222,7 @@ public sealed class OutfitEditTests
 
             try
             {
-                Assert.StartsWith("옷마다의 배율 · 서는 자리는 플레이어 0.5부터 읽는다", fresh.OutfitNoticeText);
+                Assert.StartsWith("옷마다의 배율 · 서는 자리는 플레이어 0.5부터 읽는다", fresh.Editor.OutfitNoticeText);
             }
             finally
             {
@@ -237,8 +237,8 @@ public sealed class OutfitEditTests
     {
         MainWindow window = new(project, FakeScripts.None, outside ?? new FakeOutside());
         window.Show();
-        HeadlessUi.Pump(window.Matching);
-        window.SelectCharacter("mina");
+        HeadlessUi.Pump(window.Editor.Matching);
+        window.Editor.SelectCharacter("mina");
         return window;
     }
 

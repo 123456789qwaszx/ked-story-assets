@@ -20,9 +20,9 @@ public sealed class MainWindowTests
             try
             {
                 Assert.Equal("Story Assets", window.Title);
-                Assert.Empty(window.TabTitles);
-                Assert.Empty(window.CharacterKeys);
-                Assert.Null(window.CharacterDetail);
+                Assert.Empty(window.Editor.TabTitles);
+                Assert.Empty(window.Editor.CharacterKeys);
+                Assert.Null(window.Editor.CharacterDetail);
 
                 RenderShots.Save(window, "no-project");
             }
@@ -46,11 +46,11 @@ public sealed class MainWindowTests
 
             try
             {
-                window.OpenProject(bench.Work);
+                window.Editor.OpenProject(bench.Work);
 
-                Assert.Contains("프로젝트가 아니다", window.StatusText);
+                Assert.Contains("프로젝트가 아니다", window.Editor.StatusText);
                 Assert.Equal("Story Assets — 지어낸 작품", window.Title);
-                Assert.Equal(new[] { "mina", "sora" }, window.CharacterKeys.ToArray());
+                Assert.Equal(new[] { "mina", "sora" }, window.Editor.CharacterKeys.ToArray());
             }
             finally
             {
@@ -74,14 +74,14 @@ public sealed class MainWindowTests
             try
             {
                 Assert.Equal("Story Assets — 지어낸 작품", window.Title);
-                Assert.Equal(new[] { "인물 2", "그림 4", "오디오 1", "점검 5" }, window.TabTitles.ToArray());
-                Assert.Contains("인물 2", window.StatusText);
+                Assert.Equal(new[] { "인물 2", "그림 4", "오디오 1", "점검 5" }, window.Editor.TabTitles.ToArray());
+                Assert.Contains("인물 2", window.Editor.StatusText);
 
                 // 첫 인물이 골라져 있다.
-                CharacterDetailView mina = Assert.IsType<CharacterDetailView>(window.CharacterDetail);
+                CharacterDetailView mina = Assert.IsType<CharacterDetailView>(window.Editor.CharacterDetail);
                 Assert.Equal("mina", mina.Key);
                 Assert.Equal("옷 2 · 표정 4", mina.Sheet.Summary);
-                CharacterEditorView editor = Assert.IsType<CharacterEditorView>(window.CharacterEditor);
+                CharacterEditorView editor = Assert.IsType<CharacterEditorView>(window.Editor.CharacterEditor);
                 Assert.Equal(0.5, editor.Values.Scale);
                 Assert.Equal(new Point2(0, 200), editor.Values.Offset);
                 Assert.Null(mina.Sheet.FileSeverity);
@@ -91,8 +91,8 @@ public sealed class MainWindowTests
                 RenderShots.Save(window, "characters");
 
                 // 값을 맞추지 않은 인물을 고르면 그 형편이 보인다.
-                window.SelectCharacter("sora");
-                CharacterDetailView sora = Assert.IsType<CharacterDetailView>(window.CharacterDetail);
+                window.Editor.SelectCharacter("sora");
+                CharacterDetailView sora = Assert.IsType<CharacterDetailView>(window.Editor.CharacterDetail);
                 Assert.Equal("sora", sora.Key);
                 Assert.Equal(Severity.Look, sora.Sheet.FileSeverity);
                 Assert.Contains("인물 파일이 없다", sora.Sheet.FileLine);
@@ -117,11 +117,11 @@ public sealed class MainWindowTests
 
             try
             {
-                window.SelectTab(1);
+                window.Editor.SelectTab(1);
 
-                Assert.Equal(new[] { "배경 2", "컷인 판 1", "팝업 0", "이모지 1" }, window.PictureSections.Select(section => section.Title).ToArray());
-                Assert.Equal(new[] { "harbor_day", "town/night" }, window.PictureSections[0].Keys.ToArray());
-                Assert.Empty(window.PictureSections[2].Keys);
+                Assert.Equal(new[] { "배경 2", "컷인 판 1", "팝업 0", "이모지 1" }, window.Editor.PictureSections.Select(section => section.Title).ToArray());
+                Assert.Equal(new[] { "harbor_day", "town/night" }, window.Editor.PictureSections[0].Keys.ToArray());
+                Assert.Empty(window.Editor.PictureSections[2].Keys);
 
                 RenderShots.Save(window, "pictures");
             }
@@ -145,9 +145,9 @@ public sealed class MainWindowTests
 
             try
             {
-                window.SelectTab(2);
+                window.Editor.SelectTab(2);
 
-                SoundSectionView section = Assert.Single(window.SoundSections);
+                SoundSectionView section = Assert.Single(window.Editor.SoundSections);
                 Assert.Equal("오디오 1", section.Title);
                 Assert.Equal(new[] { "audio/harbor_theme" }, section.Keys.ToArray());
 
@@ -173,15 +173,15 @@ public sealed class MainWindowTests
 
             try
             {
-                window.SelectTab(3);
+                window.Editor.SelectTab(3);
 
-                Assert.Equal("오류 3 · 경고 2 · 정보 0", window.CheckSummary);
-                Assert.Equal(new[] { "오류", "오류", "오류", "경고", "경고" }, window.FindingViews.Select(view => view.Severity).ToArray());
-                Assert.Contains(window.FindingViews, view => view.Title == "오디오 wind.wav" && view.Why.Contains("받지 않는 형식이다"));
-                Assert.Contains(window.FindingViews, view => view.Title == "파일 harbor.jpg" && view.Where == "assets/backgrounds/harbor.jpg");
-                Assert.Contains(window.FindingViews, view => view.Title == "이모지 이미지 drop");
-                Assert.Contains(window.FindingViews, view => view.Title == "인물 mina · 옷 a" && view.Where == "대부분 166×184 · 05는 166×190");
-                Assert.Contains(window.FindingViews, view => view.Title == "인물 sora" && view.Why.Contains("인물 설정 파일 없음"));
+                Assert.Equal("오류 3 · 경고 2 · 정보 0", window.Editor.CheckSummary);
+                Assert.Equal(new[] { "오류", "오류", "오류", "경고", "경고" }, window.Editor.FindingViews.Select(view => view.Severity).ToArray());
+                Assert.Contains(window.Editor.FindingViews, view => view.Title == "오디오 wind.wav" && view.Why.Contains("받지 않는 형식이다"));
+                Assert.Contains(window.Editor.FindingViews, view => view.Title == "파일 harbor.jpg" && view.Where == "assets/backgrounds/harbor.jpg");
+                Assert.Contains(window.Editor.FindingViews, view => view.Title == "이모지 이미지 drop");
+                Assert.Contains(window.Editor.FindingViews, view => view.Title == "인물 mina · 옷 a" && view.Where == "대부분 166×184 · 05는 166×190");
+                Assert.Contains(window.Editor.FindingViews, view => view.Title == "인물 sora" && view.Why.Contains("인물 설정 파일 없음"));
 
                 RenderShots.Save(window, "check");
             }
@@ -207,9 +207,9 @@ public sealed class MainWindowTests
 
             try
             {
-                Assert.Equal(new[] { "인물 1", "그림 0", "오디오 0", "점검" }, window.TabTitles.ToArray());
-                Assert.Equal("오류 0 · 경고 0 · 정보 0", window.CheckSummary);
-                Assert.Empty(window.FindingViews);
+                Assert.Equal(new[] { "인물 1", "그림 0", "오디오 0", "점검" }, window.Editor.TabTitles.ToArray());
+                Assert.Equal("오류 0 · 경고 0 · 정보 0", window.Editor.CheckSummary);
+                Assert.Empty(window.Editor.FindingViews);
             }
             finally
             {
@@ -231,16 +231,16 @@ public sealed class MainWindowTests
 
             try
             {
-                window.SelectCharacter("sora");
+                window.Editor.SelectCharacter("sora");
                 FakeProject.AddExpression(project, "zeno", "a", "01");
                 FakeProject.AddTunedCharacterFile(project, "sora");
 
-                window.Reload();
+                window.Editor.Reload();
 
-                Assert.Equal(new[] { "mina", "sora", "zeno" }, window.CharacterKeys.ToArray());
-                Assert.Equal("sora", window.CharacterDetail?.Key);
-                Assert.Null(window.CharacterDetail?.Sheet.FileSeverity);
-                Assert.Equal("인물 3", window.TabTitles[0]);
+                Assert.Equal(new[] { "mina", "sora", "zeno" }, window.Editor.CharacterKeys.ToArray());
+                Assert.Equal("sora", window.Editor.CharacterDetail?.Key);
+                Assert.Null(window.Editor.CharacterDetail?.Sheet.FileSeverity);
+                Assert.Equal("인물 3", window.Editor.TabTitles[0]);
             }
             finally
             {
@@ -262,9 +262,9 @@ public sealed class MainWindowTests
 
             try
             {
-                Assert.Contains("assets/ 폴더가 없다", window.StatusText);
-                Assert.Empty(window.CharacterKeys);
-                Assert.Null(window.CharacterDetail);
+                Assert.Contains("assets/ 폴더가 없다", window.Editor.StatusText);
+                Assert.Empty(window.Editor.CharacterKeys);
+                Assert.Null(window.Editor.CharacterDetail);
             }
             finally
             {
