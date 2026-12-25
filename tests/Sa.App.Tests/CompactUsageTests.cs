@@ -28,8 +28,7 @@ public class CompactUsageTests
         string project = FakeProject.Make(bench.Work);
         FakeProject.AddExpression(project, "lily", "a", "06");
         FakeProject.AddExpression(project, "lily", "b", "06");
-        Directory.CreateDirectory(Path.Combine(project,"stories", "one"));
-        Directory.CreateDirectory(Path.Combine(project,"stories", "two"));
+        Directory.CreateDirectory(Path.Combine(project, "story", "staging"));
         var outside = new FakeOutside { Bin = new FakeBin(bench.Work) };
         HeadlessUi.Run(() =>
         {
@@ -48,7 +47,7 @@ public class CompactUsageTests
     }
 
     [Fact]
-    public void 여러_이야기와_줄_미지정과_다른_옷을_구별한다()
+    public void 여러_장면와_줄_미지정과_다른_옷을_구별한다()
     {
         var scripts = FakeScripts.Uses(
             new("face", "06", "one", "one.yarn", "s_1", "face", "lily", "a"),
@@ -68,10 +67,10 @@ public class CompactUsageTests
             Assert.False(Shows(w, "other"));
             Assert.Empty(outside.Opened);
             Click(Link("s_2"));
-            Assert.Equal(Path.Combine(project,"stories","two"), Assert.Single(outside.Opened));
+            Assert.Equal(Path.Combine(project, "story", "staging"), Assert.Single(outside.Opened));
             Assert.Equal("s_2", outside.LastLine);
             var stale = Link("s_1");
-            FakeProject.AddFile(project, "game/story/one/changed.yarn");
+            FakeProject.AddFile(project, "game/script/changed.yarn");
             Click(stale);
             Assert.Single(outside.Opened);
             Assert.Contains("미확인", w.Editor.StatusText);
@@ -88,7 +87,7 @@ public class CompactUsageTests
         var scripts = FakeScripts.Uses().Hold();
         Browse(scripts, (w, project, outside) =>
         {
-            FakeProject.AddFile(project, "game/story/one/changed.yarn");
+            FakeProject.AddFile(project, "game/script/changed.yarn");
             scripts.Release();
             HeadlessUi.Pump(w.Editor.Matching);
             Assert.True(Shows(w, "사용처 미확인"));

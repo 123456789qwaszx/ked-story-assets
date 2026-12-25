@@ -44,42 +44,43 @@ public static class AssetProject
 
     public const string GameFolder = "game";
 
-    /// <summary>이야기마다의 원고 · 층이 든 곳 — <c>stories/&lt;이야기&gt;/</c>(Director · Story Tools의 것). 이 툴은 Story Tools에 넘길 때만 쓴다.</summary>
-    public const string StoriesFolder = "stories";
-
-    /// <summary>플레이어가 트는 대본이 든 곳 — <c>game/story/&lt;이야기&gt;/</c>. 이 툴은 대본을 읽지 않는다 — 바뀌었는지만 본다(<see cref="AssetLibrary.StampOf"/>).</summary>
-    public const string GameStoryFolder = "story";
-
-    /// <summary>대본 파일의 확장자.</summary>
-    public const string ScriptExtension = ".yarn";
+    public const string ScriptFolder = "script";
+    public const string StoryFolder = "story";
+    public const string StagingFolder = "staging";
 
     /// <summary>이모지의 움직임 — <c>game/emojis.json</c>(Character Rig가 쓴다).</summary>
     public const string EmojisFileName = "emojis.json";
 
-    /// <summary>
-    /// 그 자리가 든 프로젝트 — 폴더든 파일이든, 거기서 위로 올라가며 프로젝트 파일을 찾는다. 프로젝트 밖이면 <c>null</c>.
-    /// 툴은 경로 하나를 받아 연다(런처가 넘긴다) — 프로젝트의 어느 자리를 넘겨도 열린다.
-    /// </summary>
+    /// <summary>제작 프로젝트 루트만 받는다. 상위 프로젝트나 배포본으로 연결하지 않는다.</summary>
     public static string? Find(string path)
     {
         try
         {
-            string start = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
-
-            for (string? current = File.Exists(start) ? Path.GetDirectoryName(start) : start; current is not null; current = Path.GetDirectoryName(current))
-            {
-                if (File.Exists(Path.Combine(current, FileName)))
-                {
-                    return current;
-                }
-            }
+            string root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
+            string file = Path.Combine(root, FileName);
+            if (!File.Exists(file) || File.GetAttributes(file).HasFlag(FileAttributes.ReparsePoint)
+                || File.GetAttributes(root).HasFlag(FileAttributes.ReparsePoint)) return null;
+            using var doc = JsonDocument.Parse(File.ReadAllBytes(file), new() { AllowDuplicateProperties = false });
+            var p = doc.RootElement;
+            return p.ValueKind == JsonValueKind.Object && p.GetPropertyCount() == 4
+                && Text(p, "format") == "ked-project/2" && !string.IsNullOrWhiteSpace(Text(p, "name"))
+                && Hex(Text(p, "projectId"), 32) && Text(p, "projectId") != Guid.Empty.ToString("N")
+                && p.TryGetProperty("template", out var t) && t.ValueKind == JsonValueKind.Object && t.GetPropertyCount() == 5
+                && System.Text.RegularExpressions.Regex.IsMatch(Text(t, "id"), @"\A[a-zA-Z0-9_-]+\z")
+                && System.Text.RegularExpressions.Regex.IsMatch(Text(t, "version"), @"\A[0-9]+\.[0-9]+\.[0-9]+\z")
+                && Hex(Text(t, "fingerprint"), 64) && Positive(t, "contentVersion") && Positive(t, "saveVersion")
+                ? root : null;
         }
-        catch (Exception exception) when (exception is ArgumentException or NotSupportedException or PathTooLongException or IOException or UnauthorizedAccessException)
+        catch (Exception e) when (e is ArgumentException or NotSupportedException or IOException or UnauthorizedAccessException or JsonException)
         {
-            // 경로로 읽을 수 없는 글이다 — 프로젝트가 아니다.
+            return null;
         }
 
-        return null;
+        static string Text(JsonElement obj, string key) =>
+            obj.TryGetProperty(key, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString()! : "";
+        static bool Hex(string value, int length) => value.Length == length && value.All(char.IsAsciiHexDigitLower);
+        static bool Positive(JsonElement obj, string key) => obj.TryGetProperty(key, out var value)
+            && value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out int number) && number > 0;
     }
 
     /// <summary>프로젝트의 이름 — 프로젝트 파일의 <c>name</c>. 없거나 읽지 못하면 폴더 이름. 던지지 않는다.</summary>

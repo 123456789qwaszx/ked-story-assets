@@ -31,6 +31,8 @@ public sealed record StandRequest(StandFigure Figure, string? Background = null,
         using (Utf8JsonWriter json = new(stream, new JsonWriterOptions { Indented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping }))
         {
             json.WriteStartObject();
+            json.WriteString("studioRequest", Guid.NewGuid().ToString("N"));
+            json.WriteString("kedLaunch", "stand");
             json.WriteStartObject("stand");
             WriteFigure(json, Figure);
 
@@ -53,10 +55,10 @@ public sealed record StandRequest(StandFigure Figure, string? Background = null,
         return Encoding.UTF8.GetString(stream.ToArray()) + "\n";
     }
 
-    /// <summary>플레이어를 켤 때의 인자 — <c>--project &lt;프로젝트&gt; --stand …</c>(런타임 §5.1의 둘째 꼴).</summary>
+    /// <summary>플레이어를 켤 때의 인자 — <c>--project &lt;프로젝트&gt; --ked-launch stand --stand …</c>(런타임 §5.1의 둘째 꼴).</summary>
     public IReadOnlyList<string> Arguments(string project)
     {
-        List<string> arguments = ["--project", project, "--stand", Figure.Argument];
+        List<string> arguments = ["--project", project, "--ked-launch", "stand", "--stand", Figure.Argument];
 
         if (Background is not null)
         {
@@ -123,11 +125,11 @@ public static class PlayerLink
     /// <summary>플레이어의 자리 파일 — <c>%LOCALAPPDATA%\Ked\programs\player.txt</c>(플레이어와 런처가 적는다).</summary>
     public const string LocationFileName = "player.txt";
 
-    /// <summary>요청 파일 — <c>&lt;프로젝트&gt;/player-request.json</c>(런타임 §5.3).</summary>
-    public const string RequestFileName = "player-request.json";
+    /// <summary>요청 파일 — <c>&lt;프로젝트&gt;/.ked/player-request.json</c>(런타임 §5.3).</summary>
+    public const string RequestFileName = ".ked/player-request.json";
 
-    /// <summary>켜져 있음의 표시 — <c>&lt;프로젝트&gt;/player.lock</c>(런타임 §5.5). 파일이 있는 것이 아니라 쥐고 있는 것이 표시다.</summary>
-    public const string LockFileName = "player.lock";
+    /// <summary>켜져 있음의 표시 — <c>&lt;프로젝트&gt;/.ked/player.lock</c>(런타임 §5.5). 파일이 있는 것이 아니라 쥐고 있는 것이 표시다.</summary>
+    public const string LockFileName = ".ked/player.lock";
 
     /// <summary>플레이어 곁의 판 — 런처가 깔 때 둔다(<c>ked-release/1</c>의 <c>version</c>).</summary>
     public const string ReleaseFileName = "release.json";
@@ -238,7 +240,10 @@ public static class PlayerLink
 
         try
         {
-            File.WriteAllText(temporary, request.ToJson(), new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+            if (File.GetAttributes(Path.Combine(project, ".ked")).HasFlag(FileAttributes.ReparsePoint))
+                return ".ked 링크에는 요청을 쓸 수 없습니다.";
+            using (var output = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                output.Write(Encoding.UTF8.GetBytes(request.ToJson()));
             if (expected.HasValue && RequestTime(project) != expected)
                 throw new IOException("다른 도구에서 Player에 요청을 보냈습니다.");
             File.Move(temporary, path, overwrite: true);

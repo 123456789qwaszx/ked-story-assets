@@ -24,7 +24,7 @@ public sealed class EditorTests
         foreach (string key in new[] { "dune_day", "dune_dusk", "dune_night", "market/stall", "inn_room", "oasis", "tower", "ruins" })
             FakeProject.AddPicture(project, "backgrounds", key);
         FakeProject.AddSound(project, "waves");
-        Directory.CreateDirectory(Path.Combine(project, "stories", "morning", "staging"));
+        Directory.CreateDirectory(Path.Combine(project, "story", "staging"));
         var scripts = FakeScripts.Uses(
             new("face", "03", "morning", "arrival.yarn", "m_003", "face", "maru", "b"),
             new("background", "market/stall", "morning", "arrival.yarn", "m_002", "bg_spawn"),

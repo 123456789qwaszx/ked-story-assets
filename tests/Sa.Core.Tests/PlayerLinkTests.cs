@@ -16,6 +16,7 @@ public sealed class PlayerLinkTests : IDisposable
     public PlayerLinkTests()
     {
         _project = FakeProject.Make(_bench.Work);
+        Directory.CreateDirectory(Path.Combine(_project, ".ked"));
     }
 
     public void Dispose() => _bench.Dispose();
@@ -57,7 +58,7 @@ public sealed class PlayerLinkTests : IDisposable
         Assert.Equal("플레이어를 켜며 세운다 — kai · a · 03 · 배경 field · 곁에 rin", result.Message);
         (string started, IReadOnlyList<string> arguments) = Assert.Single(_outside.Started);
         Assert.Equal(player, started);
-        Assert.Equal(["--project", _project, "--stand", "kai:a:03", "--background", "field", "--beside", "rin"], arguments);
+        Assert.Equal(["--project", _project, "--ked-launch", "stand", "--stand", "kai:a:03", "--background", "field", "--beside", "rin"], arguments);
         Assert.False(File.Exists(RequestPath));
     }
 
@@ -175,8 +176,11 @@ public sealed class PlayerLinkTests : IDisposable
     {
         StandRequest alone = new(new StandFigure("kai"));
 
-        Assert.Equal(["--project", "/p", "--stand", "kai"], alone.Arguments("/p"));
-        Assert.Equal("{\n  \"stand\": {\n    \"character\": \"kai\"\n  }\n}\n", alone.ToJson().Replace("\r\n", "\n"));
+        Assert.Equal(["--project", "/p", "--ked-launch", "stand", "--stand", "kai"], alone.Arguments("/p"));
+        using var json = JsonDocument.Parse(alone.ToJson());
+        Assert.Equal("stand", json.RootElement.GetProperty("kedLaunch").GetString());
+        Assert.True(Guid.TryParseExact(json.RootElement.GetProperty("studioRequest").GetString(), "N", out _));
+        Assert.Equal("kai", json.RootElement.GetProperty("stand").GetProperty("character").GetString());
     }
 
     private sealed class PlayerSide : IOutside

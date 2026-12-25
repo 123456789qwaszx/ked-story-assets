@@ -306,8 +306,8 @@ public sealed class IntakeTests
                 // 창을 연 뒤에 대본이 field를 부르게 됐다 — 쥐고 있던 결과가 아니라 새로 물어야 보인다.
                 scripts.Answer = ScriptMatch.Of(
                 [
-                    new ScriptUse("background", "Field", "moon", "game/story/moon/a.yarn", "l1", "bg_spawn"),
-                    new ScriptUse("background", "field", "moon", "game/story/moon/b.yarn", "l9", "bg_swap"),
+                    new ScriptUse("background", "Field", "moon", "game/script/a.yarn", "l1", "bg_spawn"),
+                    new ScriptUse("background", "field", "moon", "game/script/b.yarn", "l9", "bg_swap"),
                 ], []);
                 int asked = scripts.Asked;
 
@@ -320,7 +320,7 @@ public sealed class IntakeTests
                 Assert.Equal("휴지통으로 — 배경 field", sheet.Title);
                 Assert.Equal("assets/backgrounds/field.png", sheet.Place);
                 Assert.Equal("대본이 아직 부른다 — 2곳", sheet.Line);
-                Assert.Equal(["moon · game/story/moon/a.yarn · 줄 l1 (bg_spawn)", "moon · game/story/moon/b.yarn · 줄 l9 (bg_swap)"], sheet.Uses);
+                Assert.Equal(["moon · game/script/a.yarn · 줄 l1 (bg_spawn)", "moon · game/script/b.yarn · 줄 l9 (bg_swap)"], sheet.Uses);
                 Assert.Equal("그래도 휴지통으로", sheet.ConfirmText);
                 RenderShots.Save(window, "removal-used");
 
@@ -403,7 +403,7 @@ public sealed class IntakeTests
 
         HeadlessUi.Run(() =>
         {
-            MainWindow window = Open(project, new FakeOutside { Bin = bin }, FakeScripts.Uses(new ScriptUse("face", "2", "moon", "game/story/moon/a.yarn", "l3", "face", "mina", "a")));
+            MainWindow window = Open(project, new FakeOutside { Bin = bin }, FakeScripts.Uses(new ScriptUse("face", "2", "moon", "game/script/a.yarn", "l3", "face", "mina", "a")));
 
             try
             {

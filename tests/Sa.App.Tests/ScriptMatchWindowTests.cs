@@ -9,7 +9,7 @@ namespace Sa.App.Tests;
 /// </summary>
 public sealed class ScriptMatchWindowTests
 {
-    private const string Scene = "game/story/moon/moon_01.yarn";
+    private const string Scene = "game/script/moon_01.yarn";
 
     [Fact]
     public void 맞대는_동안은_그렇다고_말하고_답이_오면_점검을_다시_짓는다()
@@ -64,14 +64,14 @@ public sealed class ScriptMatchWindowTests
             {
                 HeadlessUi.Pump(window.Editor.Matching);
 
-                Assert.Equal(new[] { "사용처 · moon" }, window.Editor.PictureSections[0].Stories.ToArray());
-                Assert.Equal(new[] { "사용처 · moon" }, window.Editor.PictureSections[1].Stories.ToArray());   // 줄에 딸리지 않은 부름도 센다
+                Assert.Equal(new[] { "사용처 · moon" }, window.Editor.PictureSections[0].Scenes.ToArray());
+                Assert.Equal(new[] { "사용처 · moon" }, window.Editor.PictureSections[1].Scenes.ToArray());   // 줄에 딸리지 않은 부름도 센다
 
                 Assert.Equal(
                     new[] { "배경 음악 1", "효과음 0", "목소리 0", "미사용 오디오 1" },
                     window.Editor.SoundSections.Select(section => section.Title).ToArray());
                 Assert.Equal(new[] { "audio/night_theme" }, window.Editor.SoundSections[0].Keys.ToArray());
-                Assert.Equal(new[] { "사용처 · moon" }, window.Editor.SoundSections[0].Stories.ToArray());
+                Assert.Equal(new[] { "사용처 · moon" }, window.Editor.SoundSections[0].Scenes.ToArray());
 
                 window.Editor.SelectTab(2);
                 RenderShots.Save(window, "sounds-matched");
@@ -107,7 +107,7 @@ public sealed class ScriptMatchWindowTests
                 Assert.Equal("파일 harbor.jpg", Assert.Single(window.Editor.FindingViews).Title);
 
                 // 쓰는 이야기는 보이지 않고, 소리는 한 묶음이다.
-                Assert.All(window.Editor.PictureSections[0].Stories, story => Assert.Equal(string.Empty, story));
+                Assert.All(window.Editor.PictureSections[0].Scenes, story => Assert.Equal(string.Empty, story));
                 Assert.Equal("오디오 2", Assert.Single(window.Editor.SoundSections).Title);
 
                 window.Editor.SelectTab(3);
@@ -183,7 +183,7 @@ public sealed class ScriptMatchWindowTests
 
                 // 대본이 새 배경을 부른다 — 이 툴은 대본을 읽지 않고, 바뀌었으니 st에게 다시 묻는다.
                 scripts.Answer = ScriptMatch.Of([.. Uses(), Use("background", "harbor", "mn02_001")], []);
-                FakeProject.AddFile(project, "game/story/moon/moon_02.yarn", "title: Moon_02\n---\n===\n");
+                FakeProject.AddFile(project, "game/script/moon_02.yarn", "title: Moon_02\n---\n===\n");
                 window.Editor.ReloadIfChanged();
                 HeadlessUi.Pump(window.Editor.Matching);
 

@@ -9,8 +9,8 @@ using Sa.Core;
 
 namespace Sa.App;
 
-/// <summary>그림 화면의 종류 하나("배경 5")와 그 그림의 이름들 · 이름마다 쓰는 이야기의 글(맞대지 못했거나 이모지면 빈 글) — 시험이 본다.</summary>
-internal sealed record PictureSectionView(string Title, IReadOnlyList<string> Keys, IReadOnlyList<string> Stories);
+/// <summary>그림 화면의 종류 하나("배경 5")와 그 그림의 이름들 · 이름마다 사용 장면(맞대지 못했거나 이모지면 빈 글) — 시험이 본다.</summary>
+internal sealed record PictureSectionView(string Title, IReadOnlyList<string> Keys, IReadOnlyList<string> Scenes);
 
 public sealed partial class AssetsView
 {
@@ -437,7 +437,7 @@ public sealed partial class AssetsView
             usage = AssetUsage.Of(_match);
             PictureSections = kinds.Select(k => new PictureSectionView($"{k.Label} {k.Pictures.Count}",
                 k.Pictures.Select(p => p.Key).ToList(),
-                k.Pictures.Select(p => k.Kind is { } kind ? usage?.StoriesText(kind, p.Key) ?? "" : "").ToList())).ToList();
+                k.Pictures.Select(p => k.Kind is { } kind ? usage?.ScenesText(kind, p.Key) ?? "" : "").ToList())).ToList();
             if (state.Filter >= 3 && missing == null) Filter();
             else if (!expanded) ShowDetails();
         };

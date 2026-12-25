@@ -81,9 +81,9 @@ public static class AssetRemoval
             : uses.Count > 0 ? $"대본이 아직 부른다 — {uses.Count}곳"
             : "대본이 부르지 않는다";
 
-    /// <summary>곳 하나의 글 — "dune_bazaar · game/story/…/x.yarn · 줄 db01_001 (bg_spawn)".</summary>
+    /// <summary>곳 하나의 글 — "dune_bazaar · game/script/x.yarn · 줄 db01_001 (bg_spawn)".</summary>
     public static string Where(ScriptUse use)
-        => $"{use.Story ?? AssetUsage.NoStory} · {use.Where}{(use.Command.Length > 0 ? $" ({use.Command})" : string.Empty)}";
+        => $"{use.Scene ?? AssetUsage.NoScene} · {use.Where}{(use.Command.Length > 0 ? $" ({use.Command})" : string.Empty)}";
 
     private static bool Calls(RemovalTarget target, ScriptUse use)
     {

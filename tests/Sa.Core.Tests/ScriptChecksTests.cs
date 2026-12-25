@@ -6,7 +6,7 @@ namespace Sa.Core.Tests;
 /// </summary>
 public sealed class ScriptChecksTests
 {
-    private const string Scene = "game/story/moon/moon_01.yarn";
+    private const string Scene = "game/script/moon_01.yarn";
 
     [Fact]
     public void 대본이_부르는_것이_다_있으면_걸리지_않는다()
@@ -160,10 +160,10 @@ public sealed class ScriptChecksTests
         string project = Project(bench.Work);
         string before = AssetLibrary.StampOf(project);
 
-        FakeProject.AddFile(project, "game/story/moon/notes.txt", "대본이 아닌 메모");
+        FakeProject.AddFile(project, "game/script/notes.txt", "대본이 아닌 메모");
         Assert.Equal(before, AssetLibrary.StampOf(project));
 
-        FakeProject.AddFile(project, "game/story/moon/moon_02.yarn", "title: Moon_02\n---\n===\n");
+        FakeProject.AddFile(project, "game/script/moon_02.yarn", "title: Moon_02\n---\n===\n");
         Assert.NotEqual(before, AssetLibrary.StampOf(project));
     }
 
@@ -188,7 +188,7 @@ public sealed class ScriptChecksTests
 
         Finding background = Single(findings, "배경 dune_day");
         Assert.Equal(new FolderSpot(Path.Combine(assets, "backgrounds"), false), background.Folder);
-        Assert.Equal(("moon", "mn01_009"), (background.Story, background.Line));
+        Assert.Equal(("moon", "mn01_009"), (background.Scene, background.Line));
         Assert.Null(background.Character);
 
         Finding face = Single(findings, "표정 hana · 옷 b · 09");
@@ -202,7 +202,7 @@ public sealed class ScriptChecksTests
         Finding stray = Single(findings, "표정 smile.png");
         Assert.Equal(new FolderSpot(Path.Combine(assets, "portraits", "hana", "b", "smile.png"), true), stray.Folder);
         Assert.Equal("hana", stray.Character);
-        Assert.Null(stray.Story);
+        Assert.Null(stray.Scene);
 
         Finding unused = Single(findings, "팝업 map");
         Assert.Equal(new FolderSpot(Path.Combine(assets, "popups", "map.png"), true), unused.Folder);

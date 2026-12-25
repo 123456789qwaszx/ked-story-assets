@@ -124,13 +124,13 @@ public sealed partial class AssetsView : UserControl, IDisposable
     }
 
     /// <summary>
-    /// 그 자리가 든 프로젝트를 연다 — 폴더든 파일이든. 프로젝트 밖이면 까닭을 알림 줄에 적고 지금 것을 그대로 둔다.
+    /// 제작 프로젝트 루트를 연다. 프로젝트 밖이면 까닭을 알림 줄에 적고 지금 것을 그대로 둔다.
     /// </summary>
     internal void OpenProject(string path)
     {
         if (AssetProject.Find(path) is not { } project)
         {
-            SetStatus($"프로젝트가 아니다 — {AssetProject.FileName}이 든 폴더를 골라야 한다: {path}");
+            SetStatus($"프로젝트가 아니다 — 유효한 ked-project/2 제작 폴더를 골라야 한다: {path}");
             return;
         }
 
@@ -162,8 +162,6 @@ public sealed partial class AssetsView : UserControl, IDisposable
         }
     }
 
-    // 폴더를 훑고 화면을 짓고, 뒤에서 대본과 맞대기를 건다. 같은 프로젝트를 다시 읽을 때는 앞서 맞댄 결과를 답이 올 때까지 쓴다
-    // (방금 바꾼 재료가 대본과 어긋나는지가 곧바로 보인다) — 다른 프로젝트면 버린다.
     private void Load(string project)
     {
         if (_library?.Project != project)
@@ -173,7 +171,7 @@ public sealed partial class AssetsView : UserControl, IDisposable
             _castQuery = _voiceQuery = _checkQuery = "";
             _checkFilter = 0;
             _showUnused = false;
-            _match = null;
+            CloseSheet();
             _browser = null;
             _histories.Clear();
             LoadFavorites(project);
@@ -185,6 +183,7 @@ public sealed partial class AssetsView : UserControl, IDisposable
             _tabIndex = 0;
         }
 
+        _match = null;
         _library = AssetLibrary.Read(project);
         foreach (string key in _histories.Keys.ToList())
         {

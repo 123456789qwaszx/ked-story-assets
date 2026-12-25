@@ -11,8 +11,7 @@ public sealed class StudioModule : IModule<Control>
 
     public IView<Control> Open(Project project, Action<Change> notify, PlayerPort player)
     {
-        using var meta = System.Text.Json.JsonDocument.Parse(File.ReadAllBytes(Path.Combine(project.Root, AssetProject.FileName)));
-        if (meta.RootElement.GetProperty("format").GetString() != "ked-project/1")
+        if (AssetProject.Find(project.Root) is null)
             throw new InvalidDataException("지원하는 작품 형식을 확인하세요. 편집을 시작하지 않았습니다.");
         var view = AssetsView.ForStudio(project.Root, player);
         long revision = 0;

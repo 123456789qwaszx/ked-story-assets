@@ -15,7 +15,7 @@ public sealed class PreviewTests
     {
         using Bench bench = new();
         string project = FakeProject.Make(bench.Work);
-        Directory.CreateDirectory(Path.Combine(project, "stories", "morning", "staging"));
+        Directory.CreateDirectory(Path.Combine(project, "story", "staging"));
         foreach (string outfit in new[] { "a", "b" })
         for (int i = 1; i <= (outfit == "a" ? 6 : 3); i++)
             FakeProject.AddExpression(project, "maru", outfit, $"{i:00}", 166, 184);
@@ -59,6 +59,7 @@ public sealed class PreviewTests
     [Fact]
     public void 연결은_이전_요청을_지키고_마지막_선택을_보낸다() => Run((window, project, outside) =>
     {
+        Directory.CreateDirectory(Path.Combine(project, ".ked"));
         string path = Path.Combine(project, PlayerLink.RequestFileName);
         using (File.Open(Path.Combine(project, PlayerLink.LockFileName), FileMode.Create, FileAccess.Write, FileShare.None))
         {
@@ -99,6 +100,7 @@ public sealed class PreviewTests
     public void 플레이어_기동_중에는_마지막_선택만_보내고_종료하면_다시_켜지_않는다() => Run((window, project, outside) =>
     {
         outside.Player = Path.Combine(project, "KedPlayer.exe");
+        Directory.CreateDirectory(Path.Combine(project, ".ked"));
         string path = Path.Combine(project, PlayerLink.RequestFileName);
         window.Editor.SetLive(true);
         window.Editor.ChooseStand("a", "06");
@@ -125,19 +127,19 @@ public sealed class PreviewTests
         Assert.True(Open("portraits/maru/b/03.png"));
         Dispatcher.UIThread.RunJobs();
         Assert.Equal("03", window.Editor.Stand?.Expression);
-        Click(window, "morning · m_003 · face");
+        Click(window, "morning · arrival.yarn · m_003 · face");
         Assert.Equal("m_003", outside.LastLine);
         Assert.True(Open("backgrounds/dune_dusk.png"));
         Assert.Equal(1, window.Editor.SelectedTab);
         Dispatcher.UIThread.RunJobs();
-        Click(window, "morning · m_005 · bg_spawn");
+        Click(window, "morning · arrival.yarn · m_005 · bg_spawn");
         Assert.Equal("m_005", outside.LastLine);
         RenderShots.Save(window, "P08-References");
         Assert.True(Open(AssetProject.AudioFolder + "/harbor_theme.wav"));
         Assert.Equal(2, window.Editor.SelectedTab);
         Assert.Equal("audio/harbor_theme", window.Editor.SoundKey);
         HeadlessUi.Pump(window.Editor.Scanning);
-        Click(window, "morning · m_008 · bgm");
+        Click(window, "morning · arrival.yarn · m_008 · bgm");
         Assert.Equal("m_008", outside.LastLine);
         Assert.Equal(2048, window.GetVisualDescendants().OfType<Waveform>().Single().Peaks.Length);
         RenderShots.Save(window, "P09-Audio");

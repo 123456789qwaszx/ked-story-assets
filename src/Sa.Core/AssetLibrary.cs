@@ -133,19 +133,23 @@ public sealed record AssetLibrary(
     }
 
     /// <summary>
-    /// 재료의 표식 — 파일의 자리 · 크기 · 고친 시각을 이은 글. 같으면 바뀐 것이 없다.
+    /// 재료 파일의 경로 · 크기 · 수정 시각과 작품 명세, 이모지, 목차, 진행 그래프, Yarn의 지문.
     /// 화면이 창으로 돌아올 때 견주어, 달라졌을 때만 다시 훑는다(다시 훑으면 대본과도 다시 맞댄다).
-    /// 보는 것은 <c>assets/</c> 전부 · <c>game/emojis.json</c> · 플레이어가 트는 대본(<c>game/story/</c> 아래의 <c>*.yarn</c>) — 대본이 바뀌어도 다시 맞댄다.
+    /// 보는 것은 <c>assets/</c> 전부 · <c>game/emojis.json</c> · 플레이어가 트는 대본(<c>game/script/</c> 아래의 <c>*.yarn</c>) — 대본이 바뀌어도 다시 맞댄다.
     /// </summary>
     public static string StampOf(string project)
     {
-        System.Text.StringBuilder stamp = new();
+        var stamp = new System.Text.StringBuilder().AppendLine(project);
 
-        foreach ((string root, string pattern) in new[]
+        string scripts = Path.Combine(project, AssetProject.GameFolder, AssetProject.ScriptFolder);
+        foreach ((string root, string pattern, bool hash) in new[]
                  {
-                     (Path.Combine(project, AssetProject.AssetsFolder), "*"),
-                     (Path.Combine(project, AssetProject.GameFolder, AssetProject.EmojisFileName), "*"),
-                     (Path.Combine(project, AssetProject.GameFolder, AssetProject.GameStoryFolder), "*" + AssetProject.ScriptExtension),
+                     (Path.Combine(project, AssetProject.FileName), "*", true),
+                     (Path.Combine(project, AssetProject.AssetsFolder), "*", false),
+                     (Path.Combine(project, AssetProject.GameFolder, AssetProject.EmojisFileName), "*", true),
+                     (scripts, "*.yarn", true),
+                     (scripts, "*.progression.json", true),
+                     (Path.Combine(scripts, "index.json"), "*", true),
                  })
         {
             try
@@ -158,12 +162,17 @@ public sealed record AssetLibrary(
                 }
                 else if (Directory.Exists(root))
                 {
-                    files.AddRange(Directory.EnumerateFiles(root, pattern, SearchOption.AllDirectories));
+                    files.AddRange(Directory.EnumerateFiles(root, pattern, root == scripts ? SearchOption.TopDirectoryOnly : SearchOption.AllDirectories));
                 }
 
                 foreach (string file in files.OrderBy(file => file, StringComparer.Ordinal))
                 {
                     FileInfo info = new(file);
+                    if (hash)
+                    {
+                        using var input = File.OpenRead(file);
+                        stamp.Append(Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(input)));
+                    }
                     stamp.Append(file).Append('|').Append(info.Length).Append('|').Append(info.LastWriteTimeUtc.Ticks).Append('\n');
                 }
             }

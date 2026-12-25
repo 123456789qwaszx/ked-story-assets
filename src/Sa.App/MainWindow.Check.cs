@@ -21,7 +21,7 @@ public sealed partial class AssetsView
     /// <summary>「인물 화면에서 보기」 — 인물 탭에서 그 인물을 고른다.</summary>
     internal const string CharacterAction = "인물 화면에서 보기";
 
-    /// <summary>「Story Tools에서 열기」 — 그 이야기 폴더를 넘긴다. 줄 ID가 있으면 함께 넘긴다.</summary>
+    /// <summary>「Story Tools에서 열기」 — story/staging 폴더를 넘긴다. 줄 ID가 있으면 함께 넘긴다.</summary>
     internal const string StoryToolsAction = "Story Tools에서 열기";
 
     /// <summary>점검의 요약 한 줄("잘못 2 · 살펴볼 것 1") — 시험이 본다.</summary>
@@ -206,38 +206,38 @@ public sealed partial class AssetsView
                 SetNewCharacter(finding.Name, "a");
                 break;
 
-            case StoryToolsAction when finding.Story is { } story:
-                OpenStory(story, finding.Line);
+            case StoryToolsAction when finding.Scene is { } scene:
+                OpenScene(scene, finding.Line);
                 break;
         }
     }
 
-    // 이야기 폴더(stories/<이야기>)를 Story Tools에 넘긴다 — 그 연출 층이 열린다. 줄 ID로 연출 위치를 고른다.
-    private void OpenStory(string story, string? line)
+    private void OpenScene(string scene, string? line)
     {
-        if (_disposed) return;
-        if (string.IsNullOrWhiteSpace(story) || story is "." or ".." || story.IndexOfAny(['/', '\\', ':', '\0']) >= 0)
+        if (_disposed || _library is null) return;
+        if (_matching || !CurrentSnapshot())
         {
-            SetStatus("이야기 이름을 확인하세요.");
+            SetStatus("사용처 미확인 · 새로 고침 후 다시 확인하세요.");
             return;
         }
-        string folder = Path.Combine(_library!.Project, AssetProject.StoriesFolder, story);
-
-        if (!Directory.Exists(folder))
+        string story = Path.Combine(_library.Project, AssetProject.StoryFolder);
+        string folder = Path.Combine(story, AssetProject.StagingFolder);
+        if (!Directory.Exists(folder) || new DirectoryInfo(story).Attributes.HasFlag(FileAttributes.ReparsePoint)
+            || new DirectoryInfo(folder).Attributes.HasFlag(FileAttributes.ReparsePoint))
         {
-            SetStatus($"이야기 폴더가 없다 — {AssetProject.StoriesFolder}/{story}/. Story Tools에서 열 것이 없다");
+            SetStatus("story/staging/ 연출 폴더가 없습니다.");
             return;
         }
 
 #if K05_MODULE
         if (_openUsage != null)
         {
-            if (_openUsage(story, line) is { } reason) SetStatus(reason);
+            if (_openUsage(scene, line) is { } reason) SetStatus(reason);
             return;
         }
 #endif
         string lineNote = line is null ? string.Empty : $" — 줄 {line}";
-        SetStatus(_outside.OpenStoryTools(folder, line) is { } problem ? problem : $"Story Tools로 전송 · {story}{lineNote}");
+        SetStatus(_outside.OpenStoryTools(folder, line) is { } problem ? problem : $"Story Tools로 전송 · {scene}{lineNote}");
     }
 
     private static List<string> ActionsOf(Finding finding)
@@ -254,7 +254,7 @@ public sealed partial class AssetsView
             actions.Add(CharacterAction);
         }
 
-        if (finding.Story is not null)
+        if (finding.Scene is not null)
         {
             actions.Add(StoryToolsAction);
         }
@@ -309,11 +309,11 @@ public sealed partial class AssetsView
         }
         if (f.MissingUse is { } use)
         {
-            panel.Children.Add(Caption($"{use.Story ?? AssetUsage.NoStory}  ·  {use.Command}"));
+            panel.Children.Add(Caption($"{use.Scene ?? AssetUsage.NoScene}  ·  {use.Command}"));
             panel.Children.Add(Hint(f.Where));
         }
         panel.Children.Add(Hint(Reason(f)));
-        if (f.Story is { } story) panel.Children.Add(ActionButton(StoryToolsAction, () => OpenStory(story, f.Line)));
+        if (f.Scene is { } scene) panel.Children.Add(ActionButton(StoryToolsAction, () => OpenScene(scene, f.Line)));
         if (f.Folder is { } spot) panel.Children.Add(ActionButton("탐색기에서 보기", () => Reveal(spot)));
         panel.Children.Add(ActionButton("점검으로 돌아가기", () => SelectTab(3)));
         return panel;

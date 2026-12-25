@@ -11,7 +11,7 @@ public interface IOutside
     /// <summary>탐색기에서 연다. 했으면 <c>null</c>, 못 했으면 까닭.</summary>
     string? Reveal(FolderSpot spot);
 
-    /// <summary>Story Tools를 켜고 경로 하나(이야기 폴더)를 넘긴다. 했으면 <c>null</c>, 못 했으면 까닭.</summary>
+    /// <summary>Story Tools를 켜고 경로 하나(story/staging 폴더)를 넘긴다. 했으면 <c>null</c>, 못 했으면 까닭.</summary>
     string? OpenStoryTools(string path, string? line = null);
 
     /// <summary>플레이어의 실행 파일 — PC의 자리 파일(<c>player.txt</c>)을 읽기만 한다. 없으면 <c>null</c>과 까닭.</summary>

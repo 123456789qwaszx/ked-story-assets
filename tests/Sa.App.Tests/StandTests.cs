@@ -63,7 +63,7 @@ public sealed class StandTests
 
                 (string player, IReadOnlyList<string> arguments) = Assert.Single(outside.Started);
                 Assert.Equal(outside.Player, player);
-                Assert.Equal(["--project", project, "--stand", "mina:a:05", "--background", "town/gate", "--beside", "sora"], arguments);
+                Assert.Equal(["--project", project, "--ked-launch", "stand", "--stand", "mina:a:05", "--background", "town/gate", "--beside", "sora"], arguments);
                 Assert.Equal("플레이어를 켜며 세운다 — mina · a · 05 · 배경 town/gate · 곁에 sora", window.Editor.StatusText);
             }
             finally
@@ -94,6 +94,7 @@ public sealed class StandTests
                 Assert.Null(window.Editor.Stand.Beside);
                 Assert.Equal(["mina"], window.Editor.Stand.Besides);
 
+                Directory.CreateDirectory(Path.Combine(project, ".ked"));
                 using (new FileStream(Path.Combine(project, PlayerLink.LockFileName), FileMode.OpenOrCreate, FileAccess.Write, FileShare.None))
                 {
                     window.Editor.PressStand();

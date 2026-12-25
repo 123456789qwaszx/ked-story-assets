@@ -76,8 +76,8 @@ public sealed partial class AssetsView
             rows.Children.Remove(next);
             foreach (var use in uses.Skip(shown).Take(30))
             {
-                bool located = !string.IsNullOrWhiteSpace(use.Story) && !string.IsNullOrWhiteSpace(use.Line);
-                string label = $"{use.Story ?? AssetUsage.NoStory} · {use.Line ?? "줄 미지정"} · {use.Command}";
+                bool located = !string.IsNullOrWhiteSpace(use.Scene) && !string.IsNullOrWhiteSpace(use.Line);
+                string label = $"{use.Scene ?? AssetUsage.NoScene} · {use.File} · {use.Line ?? "줄 미지정"} · {use.Command}";
                 var link = ActionButton(label, () =>
                 {
                     if (!located || _disposed) return;
@@ -86,7 +86,7 @@ public sealed partial class AssetsView
                         SetStatus("사용처 미확인 · 파일이 변경되었습니다. 새로 고침 후 다시 확인하세요.");
                         return;
                     }
-                    OpenStory(use.Story!, use.Line);
+                    OpenScene(use.Scene!, use.Line);
                 });
                 bool literal = compact;
 #if K05_MODULE

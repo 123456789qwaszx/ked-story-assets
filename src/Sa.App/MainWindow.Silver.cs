@@ -163,7 +163,7 @@ public sealed partial class AssetsView
     private Control VoiceLibrary(AssetLibrary lib)
     {
         var files = lib.Sounds.DistinctBy(s => s.Key).ToDictionary(s => s.Key);
-        var query = new TextBox { Name = "VoiceQuery", PlaceholderText = "이야기 · 줄 ID · 파일명 검색", Width = 270, Text = _voiceQuery };
+        var query = new TextBox { Name = "VoiceQuery", PlaceholderText = "장면 · 줄 ID · 파일명 검색", Width = 270, Text = _voiceQuery };
         var missing = new CheckBox { Content = "누락만", IsChecked = _missingVoices };
         var title = Caption("보이스", 21);
         var state = Hint("");
@@ -175,9 +175,9 @@ public sealed partial class AssetsView
             var sound = SoundFor(u);
             var play = ActionButton(sound == null ? "파일 누락" : "오디오 열기", () => OpenAsset(sound!.File));
             play.IsEnabled = sound != null;
-            var script = ActionButton("대본 열기", () => OpenStory(u.Story!, u.Line));
-            script.IsEnabled = !string.IsNullOrEmpty(u.Story);
-            var line = Columns("*,*,2*,110,98", Caption(u.Story ?? AssetUsage.NoStory),
+            var script = ActionButton("대본 열기", () => OpenScene(u.Scene!, u.Line));
+            script.IsEnabled = !string.IsNullOrEmpty(u.Scene);
+            var line = Columns("*,*,2*,110,98", Caption(u.Scene ?? AssetUsage.NoScene),
                 Caption(u.Line ?? "줄 미지정"), Caption(u.Name), play, script);
             ToolTip.SetTip(line, u.Where);
             return line;
@@ -187,12 +187,12 @@ public sealed partial class AssetsView
             _missingVoices = missing.IsChecked == true;
             _voiceQuery = query.Text?.Trim() ?? "";
             var results = VoiceUses.Where(u => (missing.IsChecked != true || SoundFor(u) == null) &&
-                $"{u.Story} {u.Where} {u.Name}".Contains(_voiceQuery,StringComparison.OrdinalIgnoreCase)).ToArray();
+                $"{u.Scene} {u.Where} {u.Name}".Contains(_voiceQuery,StringComparison.OrdinalIgnoreCase)).ToArray();
             list.ItemsSource = results;
             title.Text = $"보이스    {results.Length}";
             state.Text = _matching ? ScriptMatch.MatchingText : _match is not { Matched:true } ? _match?.Describe()
                 : (_match.Problems.Count > 0 ? "일부 대본 미검사 · " : "") + (results.Length == 0
-                    ? "조건에 맞는 보이스 참조가 없습니다." : "이야기  /  줄 ID  /  오디오 키     ·     대사 본문은 Story Tools에서 확인하세요.");
+                    ? "조건에 맞는 보이스 참조가 없습니다." : "장면  /  줄 ID  /  오디오 키     ·     대사 본문은 Story Tools에서 확인하세요.");
         }
         _refreshVoices = Filter;
         query.TextChanging += (_, _) => Filter();
@@ -219,7 +219,7 @@ public sealed partial class AssetsView
         }
         foreach (var s in lib.Sounds) yield return new("오디오",s.Key, () => OpenAsset(s.File));
         foreach (var u in VoiceUses)
-            yield return new("보이스",$"{u.Story}  /  {u.Line}  /  {u.Name}", () =>
+            yield return new("보이스",$"{u.Scene}  /  {u.Line}  /  {u.Name}", () =>
             {
                 _voiceQuery = u.Line ?? u.Name;
                 _missingVoices = false;

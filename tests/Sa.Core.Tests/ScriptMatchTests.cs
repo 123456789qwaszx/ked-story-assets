@@ -1,26 +1,46 @@
 namespace Sa.Core.Tests;
 
 /// <summary>
-/// 대본과 맞대기 — <c>st assets --json</c>의 출력(꼴 <c>st-assets/1</c>)을 읽고, <c>st</c>의 자리를 찾는다. 진짜 <c>st</c>와 진짜 자리 파일을 쓰지 않는다 —
+/// 대본과 맞대기 — <c>st assets --json</c>의 출력(꼴 <c>st-assets/2</c>)을 읽고, <c>st</c>의 자리를 찾는다. 진짜 <c>st</c>와 진짜 자리 파일을 쓰지 않는다 —
 /// 출력은 글로 짓고, 자리 파일은 지어낸 폴더에 둔다.
 /// </summary>
 public sealed class ScriptMatchTests
 {
     private const string Output = """
         {
-          "format": "st-assets/1",
+          "format": "st-assets/2",
           "ok": true,
           "project": "C:\\work\\moon",
           "uses": [
-            { "catalog": "background", "name": "Night_Lane", "story": "moon", "file": "game/story/moon/moon_01.yarn", "line": "mn01_001", "command": "bg_spawn" },
-            { "catalog": "face", "name": "07", "story": "moon", "file": "game/story/moon/moon_01.yarn", "line": "mn01_002", "command": "face", "character": "hana", "pose": "b" },
-            { "catalog": "cutin_panel", "name": "panel_rain", "story": null, "file": "game/story/loose.yarn", "line": null, "command": "cutin_open" },
-            { "catalog": "motion", "name": "g08_bow", "story": "moon", "file": "game/story/moon/moon_01.yarn", "line": "mn01_002", "command": "motion", "extra": 1 },
-            { "catalog": "", "name": "빈 목록", "file": "game/story/moon/moon_01.yarn" }
+            { "catalog": "background", "name": "Night_Lane", "scene": "moon_01", "file": "game/script/moon_01.yarn", "line": "mn01_001", "command": "bg_spawn" },
+            { "catalog": "face", "name": "07", "scene": "moon_01", "file": "game/script/moon_01.yarn", "line": "mn01_002", "command": "face", "character": "hana", "pose": "b" },
+            { "catalog": "cutin_panel", "name": "panel_rain", "scene": "loose", "file": "game/script/loose.yarn", "line": null, "command": "cutin_open" },
+            { "catalog": "motion", "name": "g08_bow", "scene": "moon_01", "file": "game/script/moon_01.yarn", "line": "mn01_002", "command": "motion" }
           ],
-          "problems": [ { "file": "game/story/moon/broken.yarn", "why": "UTF-8이 아니다" } ]
+          "problems": [ { "file": "game/script/broken.yarn", "why": "UTF-8이 아니다" } ]
         }
         """;
+
+    [Fact]
+    public void 손상된_응답과_부분_검사를_미사용으로_해석하지_않는다()
+    {
+        foreach (var invalid in new[]
+        {
+            Output.Replace("\"scene\"", "\"story\""),
+            Output.Replace("moon_01.yarn", "../moon_01.yarn"),
+            Output.Replace("\"mn01_001\"", "42"),
+            Output.Replace("\"ok\": true", "\"ok\": true, \"ok\": true"),
+            Output.Replace("Night_Lane", " ")
+        })
+            Assert.False(StAssetsOutput.Read(0, invalid, "").Matched);
+
+        var partial = StAssetsOutput.Read(0, Output, "");
+        Assert.Null(AssetUsage.Of(partial));
+        using Bench bench = new();
+        var project = FakeProject.Make(bench.Work);
+        FakeProject.AddSound(project, "theme");
+        Assert.DoesNotContain(AssetChecks.Run(AssetLibrary.Read(project), partial), f => f.Rule == CheckRule.NotCalled);
+    }
 
     [Fact]
     public void 요청한_프로젝트의_완전한_결과만_빈_목록으로_받는다()
@@ -43,13 +63,13 @@ public sealed class ScriptMatchTests
         ScriptMatch match = StAssetsOutput.Read(0, Output, string.Empty);
 
         Assert.True(match.Matched);
-        Assert.Equal(4, match.Uses.Count);   // 꼭 있는 칸이 빈 것은 건너뛴다
-        Assert.Equal(new ScriptUse("background", "Night_Lane", "moon", "game/story/moon/moon_01.yarn", "mn01_001", "bg_spawn"), match.Uses[0]);
+        Assert.Equal(4, match.Uses.Count);
+        Assert.Equal(new ScriptUse("background", "Night_Lane", "moon_01", "game/script/moon_01.yarn", "mn01_001", "bg_spawn"), match.Uses[0]);
         Assert.Equal(("hana", "b"), (match.Uses[1].Character, match.Uses[1].Pose));
-        Assert.Null(match.Uses[2].Story);
-        Assert.Equal("game/story/loose.yarn", match.Uses[2].Where);
-        Assert.Equal("game/story/moon/moon_01.yarn · 줄 mn01_001", match.Uses[0].Where);
-        Assert.Equal(new ScriptProblem("game/story/moon/broken.yarn", "UTF-8이 아니다"), Assert.Single(match.Problems));
+        Assert.Equal("loose", match.Uses[2].Scene);
+        Assert.Equal("game/script/loose.yarn", match.Uses[2].Where);
+        Assert.Equal("game/script/moon_01.yarn · 줄 mn01_001", match.Uses[0].Where);
+        Assert.Equal(new ScriptProblem("game/script/broken.yarn", "UTF-8이 아니다"), Assert.Single(match.Problems));
         Assert.StartsWith("대본 참조 4곳", match.Describe());
     }
 
@@ -59,7 +79,7 @@ public sealed class ScriptMatchTests
         ScriptMatch match = StAssetsOutput.Read(2, string.Empty, "쓰는 법: 모르는 명령 'assets' — st help");
 
         Assert.False(match.Matched);
-        Assert.Contains("st가 assets를 모른다 — Story Tools 0.2.4 이상", match.Why);
+        Assert.Contains("st가 assets를 모른다 — st-assets/2 지원 Story Tools", match.Why);
         Assert.StartsWith("대본 검사 실패 · st가 assets를 모른다", match.Describe());
         Assert.EndsWith("프로젝트 폴더만 검사했습니다.", match.Describe());
     }
@@ -67,9 +87,9 @@ public sealed class ScriptMatchTests
     [Fact]
     public void 꼴이_다르면_읽지_않는다()
     {
-        ScriptMatch match = StAssetsOutput.Read(0, Output.Replace("st-assets/1", "st-assets/2"), string.Empty);
+        ScriptMatch match = StAssetsOutput.Read(0, Output.Replace("st-assets/2", "st-assets/1"), string.Empty);
 
-        Assert.Equal("st의 출력을 읽지 못했다 — 꼴이 st-assets/2(이 툴은 st-assets/1을 읽는다)", match.Why);
+        Assert.Equal("st의 출력을 읽지 못했다 — 꼴이 st-assets/1(이 툴은 st-assets/2을 읽는다)", match.Why);
     }
 
     [Fact]
@@ -77,13 +97,13 @@ public sealed class ScriptMatchTests
     {
         Assert.StartsWith("st의 출력을 읽지 못했다 —", StAssetsOutput.Read(0, "표가 아닌 글", string.Empty).Why);
         Assert.Equal("st의 출력을 읽지 못했다 — JSON 하나가 아니다", StAssetsOutput.Read(0, "[1, 2]", string.Empty).Why);
-        Assert.Equal("st의 출력을 읽지 못했다 — uses가 없다", StAssetsOutput.Read(0, "{ \"format\": \"st-assets/1\" }", string.Empty).Why);
+        Assert.Equal("st의 출력을 읽지 못했다 — uses가 없다", StAssetsOutput.Read(0, "{ \"format\": \"st-assets/2\" }", string.Empty).Why);
     }
 
     [Fact]
     public void st가_거절하면_그_까닭을_옮긴다()
     {
-        const string refused = "{ \"format\": \"st-assets/1\", \"ok\": false, \"message\": \"C:\\\\x — 프로젝트 밖이다\" }";
+        const string refused = "{ \"format\": \"st-assets/2\", \"ok\": false, \"message\": \"C:\\\\x — 프로젝트 밖이다\" }";
 
         Assert.Equal("st가 거절했다 — C:\\x — 프로젝트 밖이다", StAssetsOutput.Read(1, refused, "거절: C:\\x — 프로젝트 밖이다").Why);
         Assert.Equal("st가 거절했다 — 열 수 없다", StAssetsOutput.Read(1, string.Empty, "거절: 열 수 없다\n").Why);
@@ -141,9 +161,9 @@ public sealed class ScriptMatchTests
         AssetUsage usage = AssetUsage.Of(match)!;
 
         Assert.Equal(3, usage.UsesOf(UseKind.Background, "night_lane").Count);
-        Assert.Equal(new[] { "(이야기 밖)", "moon", "sun" }, usage.StoriesOf(UseKind.Background, "night_lane").ToArray());
-        Assert.Equal("사용처 · (이야기 밖) · moon · sun", usage.StoriesText(UseKind.Background, "night_lane"));
-        Assert.Equal("사용처 없음", usage.StoriesText(UseKind.Background, "dune"));
+        Assert.Equal(new[] { "(장면 미지정)", "moon", "sun" }, usage.ScenesOf(UseKind.Background, "night_lane").ToArray());
+        Assert.Equal("사용처 · (장면 미지정) · moon · sun", usage.ScenesText(UseKind.Background, "night_lane"));
+        Assert.Equal("사용처 없음", usage.ScenesText(UseKind.Background, "dune"));
         Assert.Equal(new[] { "bgm", "sfx" }, usage.SoundCatalogsOf("audio/theme").Order().ToArray());
 
         // 이모지의 이름은 대소문자를 가린다(플레이어가 그렇다).

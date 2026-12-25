@@ -581,7 +581,9 @@ public sealed partial class AssetsView
             return;
         }
 
-        _removalMatch = match;
+        _removalMatch = match.Matched && (_removalStamp != _stamp || !CurrentSnapshot())
+            ? ScriptMatch.Failed("조회 중 파일이 변경되었습니다. 새로 고침 후 다시 확인하세요.")
+            : match;
         ShowRemoval();
     }
 

@@ -7,7 +7,7 @@ namespace Sa.Core.Tests;
 public sealed class AssetRemovalTests
 {
     private static ScriptUse Use(string catalog, string name, string line, string command, string? character = null, string? pose = null)
-        => new(catalog, name, "moon", "game/story/moon/a.yarn", line, command, character, pose);
+        => new(catalog, name, "moon", "game/script/a.yarn", line, command, character, pose);
 
     private static readonly ScriptMatch Match = ScriptMatch.Of(
     [
@@ -116,7 +116,7 @@ public sealed class AssetRemovalTests
         Assert.Equal("대본이 부르는지 모른다 — st의 자리가 없다", AssetRemoval.Describe([], failed));
         Assert.Equal("대본이 아직 부른다 — 1곳", AssetRemoval.Describe(AssetRemoval.UsesOf(day, Match), Match));
         Assert.Equal("대본이 부르지 않는다", AssetRemoval.Describe([], Match));
-        Assert.Equal("moon · game/story/moon/a.yarn · 줄 l1 (bg_spawn)", AssetRemoval.Where(AssetRemoval.UsesOf(day, Match)[0]));
+        Assert.Equal("moon · game/script/a.yarn · 줄 l1 (bg_spawn)", AssetRemoval.Where(AssetRemoval.UsesOf(day, Match)[0]));
     }
 
     [Fact]

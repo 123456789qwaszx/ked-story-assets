@@ -8,8 +8,8 @@ using Avalonia.Controls.Templates;
 
 namespace Sa.App;
 
-/// <summary>소리 화면의 한 묶음("배경 음악 1")과 그 소리의 이름들 · 이름마다 쓰는 이야기의 글(맞대지 못했으면 빈 글) — 시험이 본다.</summary>
-internal sealed record SoundSectionView(string Title, IReadOnlyList<string> Keys, IReadOnlyList<string> Stories)
+/// <summary>소리 화면의 한 묶음("배경 음악 1")과 그 소리의 이름들 · 이름마다 쓰는 장면의 글(맞대지 못했으면 빈 글) — 시험이 본다.</summary>
+internal sealed record SoundSectionView(string Title, IReadOnlyList<string> Keys, IReadOnlyList<string> Scenes)
 {
     internal string Label { get; init; } = "";
 }
@@ -24,21 +24,21 @@ public sealed partial class AssetsView
     /// <summary>소리 탭의 묶음들 — 시험이 본다.</summary>
     internal IReadOnlyList<SoundSectionView> SoundSections { get; private set; } = [];
 
-    private sealed record SoundEntry(Sound File, string Stories, string Group);
+    private sealed record SoundEntry(Sound File, string Scenes, string Group);
     private Control BuildSoundsTab(AssetLibrary library, AssetUsage? usage)
     {
         ReleaseSound();
         if (!library.Sounds.Any(s => s.Key == SoundKey)) SoundKey = library.Sounds.FirstOrDefault()?.Key;
         _soundDetail = new ContentControl { Content = Hint("미리 들을 오디오를 선택하세요.") };
         var entries = new List<SoundEntry>();
-        var query = new TextBox { PlaceholderText = "오디오 이름 · 이야기 검색", Name = "AudioQuery" };
+        var query = new TextBox { PlaceholderText = "오디오 이름 · 장면 검색", Name = "AudioQuery" };
         var group = new ComboBox { MinWidth = 114, Name = "AudioGroup" };
         var total = Caption("");
         var list = new ListBox { Name = "SoundList", Background = Brushes.Transparent,
             ItemTemplate = new FuncDataTemplate<SoundEntry>((entry, _) =>
             {
                 if (entry == null) return null;
-                var row = BuildSoundRow(entry.File, entry.Stories);
+                var row = BuildSoundRow(entry.File, entry.Scenes);
                 Removable(row, "소리", entry.File.Key, AssetRemoval.ForSound(entry.File));
                 return row;
             }) };
@@ -56,7 +56,7 @@ public sealed partial class AssetsView
             if (changing) return;
             string q = query.Text?.Trim() ?? "";
             var filtered = entries.Where(e => (group.SelectedIndex <= 0 || e.Group == group.SelectedItem as string)
-                    && (e.File.Key.Contains(q, StringComparison.OrdinalIgnoreCase) || e.Stories.Contains(q, StringComparison.OrdinalIgnoreCase)))
+                    && (e.File.Key.Contains(q, StringComparison.OrdinalIgnoreCase) || e.Scenes.Contains(q, StringComparison.OrdinalIgnoreCase)))
                 .DistinctBy(e => e.File.Key).ToArray();
             total.Text = filtered.Length == 0 ? "검색 결과 없음" : $"{filtered.Length:N0}개";
             changing = true;
@@ -110,9 +110,9 @@ public sealed partial class AssetsView
             }
 
             string title = $"{label} {sounds.Count}";
-            List<string> stories = sounds.Select(sound => usage?.StoriesText(UseKind.Sound, sound.Key) ?? string.Empty).ToList();
-            views.Add(new SoundSectionView(title, sounds.Select(sound => sound.Key).ToList(), stories));
-            for (int i = 0; i < sounds.Count; i++) entries.Add(new(sounds[i], stories[i], label));
+            List<string> scenes = sounds.Select(sound => usage?.ScenesText(UseKind.Sound, sound.Key) ?? string.Empty).ToList();
+            views.Add(new SoundSectionView(title, sounds.Select(sound => sound.Key).ToList(), scenes));
+            for (int i = 0; i < sounds.Count; i++) entries.Add(new(sounds[i], scenes[i], label));
         }
 
 
@@ -167,17 +167,17 @@ public sealed partial class AssetsView
         return DropZone("소리", Below(head, page), Take);
     }
 
-    // 소리 한 줄 — 이름(· 쓰는 이야기) · 길이 · 형식.
-    private Control BuildSoundRow(Sound sound, string stories)
+    // 소리 한 줄 — 이름(· 쓰는 장면) · 길이 · 형식.
+    private Control BuildSoundRow(Sound sound, string scenes)
     {
         Grid row = new() { ColumnDefinitions = new ColumnDefinitions("*,72") };
 
         StackPanel name = new() { Spacing = 1, VerticalAlignment = VerticalAlignment.Center };
         name.Children.Add(new TextBlock { Text = sound.Key, FontSize = 13, FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
 
-        if (stories.Length > 0)
+        if (scenes.Length > 0)
         {
-            name.Children.Add(new TextBlock { Text = stories, FontSize = 11, Opacity = 0.7, TextTrimming = TextTrimming.CharacterEllipsis });
+            name.Children.Add(new TextBlock { Text = scenes, FontSize = 11, Opacity = 0.7, TextTrimming = TextTrimming.CharacterEllipsis });
         }
 
         TextBlock length = new() { Text = sound.Info.LengthText, FontSize = 12, Opacity = 0.8, VerticalAlignment = VerticalAlignment.Center };

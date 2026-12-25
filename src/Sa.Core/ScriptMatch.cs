@@ -4,19 +4,19 @@ using System.Text.Json.Nodes;
 namespace Sa.Core;
 
 /// <summary>
-/// 대본이 부르는 재료 하나 — Story Tools의 <c>st assets</c>(꼴 <c>st-assets/1</c>)가 낸 <c>uses</c>의 한 칸. 이 툴은 yarn을 읽지 않는다 —
+/// 대본이 부르는 재료 하나 — Story Tools의 <c>st assets</c>(꼴 <c>st-assets/2</c>)가 낸 <c>uses</c>의 한 칸. 이 툴은 yarn을 읽지 않는다 —
 /// 대본이 무엇을 부르는지는 이 목록으로만 안다(docs/PLAN.md §2의 4).
 /// </summary>
 /// <param name="Catalog">명세 표의 목록 — <c>background</c> · <c>cutin_panel</c> · <c>popup</c> · <c>character</c> · <c>face</c> · <c>emoji</c> · <c>bgm</c> · <c>sfx</c> · <c>voice</c> …. 모르는 목록은 넘어간다.</param>
 /// <param name="Name">대본에 적힌 그대로의 이름 — 맞출 때 이 툴이 소문자로 맞춘다.</param>
-/// <param name="Story">이야기(<c>game/story/</c> 아래 첫 폴더). 그 밖에 둔 대본이면 <c>null</c>.</param>
+/// <param name="Scene">재생 Yarn 파일의 확장자를 뺀 장면 이름.</param>
 /// <param name="File">대본 파일 — 프로젝트에서 본 자리(<c>/</c>로 잇는다).</param>
 /// <param name="Line">그 커맨드가 딸린 줄의 ID. 줄에 딸리지 않으면 <c>null</c>.</param>
 /// <param name="Character">표정 · 포즈일 때 그 슬롯의 인물 — <c>st</c>가 알 때만.</param>
 /// <param name="Pose">표정일 때 그 인물의 옷 — <c>st</c>가 알 때만.</param>
-public sealed record ScriptUse(string Catalog, string Name, string? Story, string File, string? Line, string Command, string? Character = null, string? Pose = null)
+public sealed record ScriptUse(string Catalog, string Name, string? Scene, string File, string? Line, string Command, string? Character = null, string? Pose = null)
 {
-    /// <summary>"어디서"의 글 — "game/story/…/x.yarn · 줄 db01_003". 줄이 없으면 파일만.</summary>
+    /// <summary>"어디서"의 글 — "game/script/x.yarn · 줄 db01_003". 줄이 없으면 파일만.</summary>
     public string Where => Line is null ? File : $"{File} · 줄 {Line}";
 }
 
@@ -40,7 +40,7 @@ public sealed record ScriptMatch(IReadOnlyList<ScriptUse> Uses, IReadOnlyList<Sc
 
     /// <summary>점검 탭에 뜨는 한 줄 — 맞댔는지 · 못 맞댔으면 왜.</summary>
     public string Describe() => Matched
-        ? $"대본 참조 {Uses.Count}곳 · Story Tools · game/story"
+        ? $"대본 참조 {Uses.Count}곳 · Story Tools · game/script"
         : $"대본 검사 실패 · {Why}. 프로젝트 폴더만 검사했습니다.";
 }
 
@@ -58,7 +58,7 @@ public interface IScriptQuery
 public static class StAssetsOutput
 {
     /// <summary>이 툴이 읽는 꼴 — Story Tools가 뜻을 바꾸면 수를 올린다.</summary>
-    public const string Format = "st-assets/1";
+    public const string Format = "st-assets/2";
 
     /// <summary><c>st</c>의 종료 코드와 출력으로 맞댄 결과를 짓는다. 던지지 않는다.</summary>
     public static ScriptMatch Read(int exitCode, string stdout, string stderr, string? expectedProject = null)
@@ -66,14 +66,14 @@ public static class StAssetsOutput
         // 2는 쓰는 법이 틀렸다는 뜻이다 — 이 툴이 넘기는 인자는 정해져 있으니, 옛 st가 assets를 모르는 것이다.
         if (exitCode == 2)
         {
-            return ScriptMatch.Failed("st가 assets를 모른다 — Story Tools 0.2.4 이상이 있어야 한다(런처에서 새 판을 받는다)");
+            return ScriptMatch.Failed("st가 assets를 모른다 — st-assets/2 지원 Story Tools가 필요하다(런처에서 새 판을 받는다)");
         }
 
         JsonObject? root;
 
         try
         {
-            root = JsonNode.Parse(stdout) as JsonObject;
+            root = JsonNode.Parse(stdout, documentOptions: new() { AllowDuplicateProperties = false }) as JsonObject;
         }
         catch (JsonException exception)
         {
@@ -102,38 +102,37 @@ public static class StAssetsOutput
             return ScriptMatch.Failed("st의 출력을 읽지 못했다 — uses가 없다");
         }
 
-        if (expectedProject != null)
-        {
-            if (root["ok"] is not JsonValue result || !result.TryGetValue(out bool accepted) || !accepted
-                || root["problems"] is not JsonArray)
-                return ScriptMatch.Failed("st의 검사 결과가 불완전합니다.");
-            if (Text(root["project"]) is not { } project || !SameProject(project, expectedProject))
-                return ScriptMatch.Failed("st가 요청한 프로젝트와 다른 결과를 보냈습니다.");
-        }
+        if (root["ok"] is not JsonValue result || !result.TryGetValue(out bool accepted) || !accepted
+            || root["problems"] is not JsonArray errors || Required(root["project"]) is not { } project || root.Count != 5)
+            return ScriptMatch.Failed("st의 검사 결과가 불완전합니다.");
+        if (expectedProject != null && !SameProject(project, expectedProject))
+            return ScriptMatch.Failed("st가 요청한 프로젝트와 다른 결과를 보냈습니다.");
 
         List<ScriptUse> read = [];
-
-        foreach (JsonObject use in uses.OfType<JsonObject>())
+        foreach (var item in uses)
         {
-            // 꼭 있는 칸이 빈 것은 건너뛴다 — 한 칸이 목록 전체를 막지 않는다.
-            if (Text(use["catalog"]) is { Length: > 0 } catalog
-                && Text(use["name"]) is { Length: > 0 } name
-                && Text(use["file"]) is { Length: > 0 } file)
-            {
-                read.Add(new ScriptUse(
-                    catalog, name, Text(use["story"]), file, Text(use["line"]), Text(use["command"]) ?? string.Empty,
-                    Text(use["character"]), Text(use["pose"])));
-            }
+            if (item is not JsonObject use || Required(use["catalog"]) is not { } catalog
+                || Required(use["name"]) is not { } name || Required(use["command"]) is not { } command
+                || Required(use["scene"]) is not { } scene || scene is "." or ".."
+                || scene.IndexOfAny(['/', '\\', ':', '\0']) >= 0
+                || Text(use["file"]) is not { } file || file != $"game/script/{scene}.yarn"
+                || !use.ContainsKey("line") || use["line"] != null && Required(use["line"]) == null
+                || use.ContainsKey("character") && Required(use["character"]) == null
+                || use.ContainsKey("pose") && Required(use["pose"]) == null
+                || use.Any(p => p.Key is not ("catalog" or "name" or "command" or "scene" or "file" or "line" or "character" or "pose")))
+                return ScriptMatch.Failed("st의 사용처 일부를 읽을 수 없습니다.");
+
+            read.Add(new(catalog, name, scene, file, Text(use["line"]), command, Text(use["character"]), Text(use["pose"])));
         }
 
-        List<ScriptProblem> problems = (root["problems"] as JsonArray ?? [])
-            .OfType<JsonObject>()
-            .Select(problem => new ScriptProblem(Text(problem["file"]) ?? "?", Text(problem["why"]) ?? string.Empty))
-            .ToList();
-
-        if (expectedProject != null && (uses.Count != read.Count || problems.Count != root["problems"]!.AsArray().Count))
-            return ScriptMatch.Failed("st의 사용처 일부를 읽을 수 없습니다.");
-
+        List<ScriptProblem> problems = [];
+        foreach (var item in errors)
+        {
+            if (item is not JsonObject error || error.Count != 2 || Required(error["file"]) is not { } file
+                || Required(error["why"]) is not { } why)
+                return ScriptMatch.Failed("st의 오류 목록을 읽을 수 없습니다.");
+            problems.Add(new(file, why));
+        }
         return ScriptMatch.Of(read, problems);
     }
 
@@ -151,6 +150,8 @@ public static class StAssetsOutput
             return false;
         }
     }
+
+    private static string? Required(JsonNode? node) => Text(node) is { } s && !string.IsNullOrWhiteSpace(s) ? s : null;
 
     private static string? Text(JsonNode? node) => node is JsonValue value && value.TryGetValue(out string? text) ? text : null;
 

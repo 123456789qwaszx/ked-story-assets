@@ -60,10 +60,10 @@ public sealed record Finding(CheckRule Rule, Severity Severity, string What, str
     /// <summary>「인물 화면에서 보기」 — 그 인물의 키. 없으면 단추가 없다.</summary>
     public string? Character { get; init; }
 
-    /// <summary>「Story Tools에서 열기」 — 이야기의 이름(<c>stories/&lt;이야기&gt;</c>). 줄 ID는 <see cref="Line"/>으로 넘긴다.</summary>
-    public string? Story { get; init; }
+    /// <summary>「Story Tools에서 열기」 — 장면 이름과 줄 ID는 <see cref="Line"/>으로 넘긴다.</summary>
+    public string? Scene { get; init; }
 
-    /// <summary>그 이야기에서 찾을 줄의 ID — 알릴 때 쓴다(Story Tools는 줄을 받지 못한다).</summary>
+    /// <summary>장면에서 찾을 줄 ID.</summary>
     public string? Line { get; init; }
 
     /// <summary>누락된 표정의 의상 및 번호를 표시 문자열에서 다시 해석하지 않는다.</summary>
@@ -198,7 +198,7 @@ public static class AssetChecks
 
         string? shown = kind == UseKind.Face && use.Character is { } who ? who.Trim().ToLowerInvariant() : null;
 
-        return finding with { Folder = folder, Character = shown, Story = use.Story, Line = use.Line, MissingUse = use };
+        return finding with { Folder = folder, Character = shown, Scene = use.Scene, Line = use.Line, MissingUse = use };
     }
 
     // 대본의 한 곳이 폴더에서 빠졌으면 (무엇 · 이름 · 왜) — 있으면 null. 모르는 목록 · 인물을 모르는 표정은 넘어간다.

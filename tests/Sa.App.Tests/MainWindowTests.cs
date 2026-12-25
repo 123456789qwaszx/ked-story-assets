@@ -60,15 +60,14 @@ public sealed class MainWindowTests
     }
 
     [Fact]
-    public void 프로젝트_안의_아무_자리를_넘겨도_그_프로젝트가_열리고_인물이_보인다()
+    public void 프로젝트_루트를_넘기면_그_프로젝트가_열리고_인물이_보인다()
     {
         using Bench bench = new();
         string project = Sample(bench.Work);
 
         HeadlessUi.Run(() =>
         {
-            // 런처는 프로젝트 폴더를 넘기지만, 그 안의 파일을 넘겨도 열린다.
-            MainWindow window = new(Path.Combine(project, "assets", "portraits", "mina", "a", "01.png"), FakeScripts.None);
+            MainWindow window = new(project, FakeScripts.None);
             window.Show();
 
             try

@@ -1,19 +1,64 @@
 namespace Sa.Core.Tests;
 
-/// <summary>프로젝트 폴더를 찾고 이름을 읽는다 — 툴은 프로젝트 안의 어느 자리를 받아도 그 프로젝트를 연다.</summary>
+/// <summary>프로젝트 루트 및 이름 검증.</summary>
 public sealed class AssetProjectTests
 {
     [Fact]
-    public void 프로젝트_안의_폴더와_파일에서_위로_올라가_프로젝트를_찾는다()
+    public void 명세가_유효한_제작본만_열고_빈_프로젝트에_폴더를_만들지_않는다()
+    {
+        using Bench bench = new();
+        string project = FakeProject.Make(bench.Work);
+        string file = Path.Combine(project, AssetProject.FileName);
+        string json = File.ReadAllText(file);
+        Assert.Equal(project, AssetProject.Find(project));
+        AssetLibrary.StampOf(project);
+        AssetLibrary.Read(project);
+        Assert.Empty(Directory.GetDirectories(project));
+
+        foreach (string invalid in new[]
+        {
+            json.Replace("ked-project/2", "ked-project/1"),
+            json.Insert(1, "\"distribution\":true,"),
+            json.Insert(1, "\"name\":\"복제\","),
+            json.Replace("projectId", "ProjectId"),
+            json.Replace("1.0.0", "latest"),
+            json.Replace("saveVersion\":1", "saveVersion\":0")
+        })
+        {
+            File.WriteAllText(file, invalid);
+            Assert.Null(AssetProject.Find(project));
+        }
+    }
+
+    [Theory]
+    [InlineData("index.json")]
+    [InlineData("ch.progression.json")]
+    [InlineData("scene.yarn")]
+    public void 파일_크기와_시각이_같아도_재생본_변경을_감지한다(string file)
+    {
+        using Bench bench = new();
+        var project = FakeProject.Make(bench.Work);
+        var path = Path.Combine(project, "game", "script", file);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, "aaa");
+        var modified = File.GetLastWriteTimeUtc(path);
+        var stamp = AssetLibrary.StampOf(project);
+        File.WriteAllText(path, "bbb");
+        File.SetLastWriteTimeUtc(path, modified);
+        Assert.NotEqual(stamp, AssetLibrary.StampOf(project));
+    }
+
+    [Fact]
+    public void 프로젝트_루트만_받는다()
     {
         using Bench bench = new();
         string project = FakeProject.Make(bench.Work);
         string expression = FakeProject.AddExpression(project, "mina", "a", "01");
 
         Assert.Equal(project, AssetProject.Find(project));
-        Assert.Equal(project, AssetProject.Find(Path.GetDirectoryName(expression)!));
-        Assert.Equal(project, AssetProject.Find(expression));
-        Assert.Equal(project, AssetProject.Find(Path.Combine(project, AssetProject.FileName)));
+        Assert.Null(AssetProject.Find(Path.GetDirectoryName(expression)!));
+        Assert.Null(AssetProject.Find(expression));
+        Assert.Null(AssetProject.Find(Path.Combine(project, AssetProject.FileName)));
     }
 
     [Fact]

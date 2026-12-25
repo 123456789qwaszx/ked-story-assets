@@ -22,7 +22,7 @@ internal sealed class WorkspaceWire(string session, string role, string target)
         return Guid.TryParseExact(key, "N", out _) ? key : null;
     }
 
-    // 경로 자체는 전송하지 않는다. writer는 원고, stager는 이야기, assets는 작품이 기준이다.
+    // 경로 자체는 전송하지 않는다. writer는 원고, stager는 story/staging, assets는 작품이 기준이다.
     private static string Identity(string path)
     {
         string normalized = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));

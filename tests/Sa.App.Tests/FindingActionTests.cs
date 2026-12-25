@@ -9,7 +9,7 @@ namespace Sa.App.Tests;
 /// </summary>
 public sealed class FindingActionTests
 {
-    private const string Scene = "game/story/moon/moon_01.yarn";
+    private const string Scene = "game/script/moon_01.yarn";
 
     [Fact]
     public void 줄마다_갈_수_있는_곳만_단추로_선다()
@@ -109,7 +109,7 @@ public sealed class FindingActionTests
     }
 
     [Fact]
-    public void Story_Tools에서_열기는_이야기_폴더를_넘기고_줄은_알린다()
+    public void Story_Tools에서_열기는_연출_폴더를_넘기고_줄은_알린다()
     {
         using Bench bench = new();
         string project = Project(bench.Work);
@@ -124,15 +124,15 @@ public sealed class FindingActionTests
             {
                 HeadlessUi.Pump(window.Editor.Matching);
 
-                // 이야기 폴더가 아직 없다 — 넘길 것이 없다.
+                // 연출 폴더가 아직 없다 — 넘길 것이 없다.
                 window.Editor.Act(Index(window, "배경 dune_day"), AssetsView.StoryToolsAction);
                 Assert.Empty(outside.Opened);
-                Assert.Equal("이야기 폴더가 없다 — stories/moon/. Story Tools에서 열 것이 없다", window.Editor.StatusText);
+                Assert.Equal("story/staging/ 연출 폴더가 없습니다.", window.Editor.StatusText);
 
-                Directory.CreateDirectory(Path.Combine(project, "stories", "moon", "staging"));
+                Directory.CreateDirectory(Path.Combine(project, "story", "staging"));
                 window.Editor.Act(Index(window, "배경 dune_day"), AssetsView.StoryToolsAction);
 
-                Assert.Equal(Path.Combine(project, "stories", "moon"), Assert.Single(outside.Opened));
+                Assert.Equal(Path.Combine(project, "story", "staging"), Assert.Single(outside.Opened));
                 Assert.Equal("Story Tools로 전송 · moon — 줄 mn01_007", window.Editor.StatusText);
                 Assert.Equal("mn01_007", outside.LastLine);
             }

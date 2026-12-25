@@ -41,8 +41,12 @@ public static class FakeProject
     {
         string project = Path.Combine(work, folder);
         Directory.CreateDirectory(project);
-        string nameLine = name is null ? string.Empty : $",\n  \"name\": \"{name}\"";
-        File.WriteAllText(Path.Combine(project, AssetProject.FileName), $"{{\n  \"format\": \"ked-project/1\"{nameLine}\n}}\n", Utf8);
+        var manifest = new
+        {
+            format = "ked-project/2", projectId = Guid.NewGuid().ToString("N"), name,
+            template = new { id = "ked-template-classic", version = "1.0.0", fingerprint = new string('a', 64), contentVersion = 1, saveVersion = 1 }
+        };
+        File.WriteAllText(Path.Combine(project, AssetProject.FileName), System.Text.Json.JsonSerializer.Serialize(manifest), Utf8);
         return project;
     }
 
