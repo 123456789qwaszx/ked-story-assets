@@ -48,7 +48,7 @@ public sealed partial class OriginWindowTests
     private static void Pick(MainWindow w, string button, string? file)
     {
         bool asked = false;
-        w.Editor.ReplacementPicker = options =>
+        w.Editor.IntakePicker = options =>
         {
             asked = true;
             Assert.False(options.AllowMultiple);
@@ -155,7 +155,7 @@ public sealed partial class OriginWindowTests
         FakeProject.AddPicture(second, "backgrounds", "night");
         Select(w, Night);
         var deferred = new TaskCompletionSource<IReadOnlyList<string>>();
-        w.Editor.ReplacementPicker = _ => deferred.Task;
+        w.Editor.IntakePicker = _ => deferred.Task;
         Click(w, "ReplacePicture");
         w.Editor.OpenProject(second);
         HeadlessUi.Pump(w.Editor.Matching);

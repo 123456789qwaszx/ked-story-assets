@@ -116,7 +116,7 @@ public sealed class CompactTests
         Update(w);
         Click(w, "CompactSection1");
         Click(w, "CompactSection0");
-        Assert.Equal(2, list.ItemCount);
+        Assert.Equal(2, Visible<ListBox>(w, "CompactList").ItemCount);
         Assert.Null(Visible<ContentControl>(w, "CompactPreview").Content);
     });
 
@@ -248,6 +248,7 @@ public sealed class CompactTests
         Assert.True(offset > 0);
         Click(w, "CompactSection0");
         Click(w, "CompactSection1");
+        scroll = Visible<ListBox>(w, "CompactList").FindDescendantOfType<ScrollViewer>()!;
         Assert.Equal(offset, scroll.Offset.Y, 1);
         RenderShots.Save(w, "A02-long");
     });

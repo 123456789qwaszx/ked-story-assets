@@ -40,6 +40,7 @@ public sealed partial class AssetsView
     // 빼는 것 — (자리, 이름)마다. 칸의 오른쪽 클릭 메뉴와 머리의 단추가 연다.
     private readonly Dictionary<(string Zone, string Key), RemovalTarget> _removables = [];
 
+    internal Func<FilePickerOpenOptions, Task<IReadOnlyList<string>>>? IntakePicker { get; set; }
     private IntakePlan? _intake;
     private Character? _intakeCharacter;   // 새 옷이면 그 인물 — 옷의 이름을 고치면 넣을 곳이 바뀐다
     private string? _intakeOutfit;
@@ -142,13 +143,33 @@ public sealed partial class AssetsView
             _pictures.File = destination;
         }
         var status = result.Describe(plan.Target.Label);
+        if (replacement == null && IsCompact && _browser != null)
+        {
+            status = $"{plan.Target.Label} {result.Placed.Count}개 가져옴 · {result.Skipped.Count}개 건너뜀 · {result.Failed.Count}개 실패";
+            if (result.Placed.FirstOrDefault() is { } added)
+            {
+                _tabIndex = plan.Target.Kind == IntakeKind.Sound ? 2 : 1;
+                if (_tabIndex == 2) SoundKey = added.Name;
+                _browser.RevealPreview();
+                if (_browser.HasSearch) status = "검색 해제 · " + status;
+            }
+            else
+            {
+                CloseSheet();
+                SetStatus(status);
+                if (result.Failed.Count > 0) _browser.OfferRetry(plan.Target.Kind, result);
+                return;
+            }
+        }
         if (replacement != null && result.Placed.Count == 1)
         {
-            if (IsCompact) _browser?.BeforeReplacement();
+            if (IsCompact) _browser?.RevealPreview();
             status = "교체 완료 · 게임에서 같은 장면을 다시 재생해 확인하세요.";
         }
         CloseSheet();
         Reload(status);
+        if (replacement == null && IsCompact && result.Failed.Count > 0)
+            _browser?.OfferRetry(plan.Target.Kind, result);
     }
 
     /// <summary>덮인 한 장을 닫는다(「취소」) — 시험이 쓴다.</summary>
@@ -335,7 +356,7 @@ public sealed partial class AssetsView
             AllowMultiple = multiple,
             FileTypeFilter = [sounds ? new FilePickerFileType("WAV") { Patterns = ["*.wav"] } : new FilePickerFileType("PNG") { Patterns = ["*.png"] }],
         };
-        if (!multiple && ReplacementPicker != null) return await ReplacementPicker(options);
+        if (IntakePicker != null) return await IntakePicker(options);
         IReadOnlyList<IStorageFile> files = await owner.StorageProvider.OpenFilePickerAsync(options);
         if (_owner != owner) return [];
         return [.. files.Select(file => file.TryGetLocalPath()).OfType<string>()];
@@ -368,10 +389,7 @@ public sealed partial class AssetsView
     // 넣기 전의 확인을 연다 — 언제나(소유자 12-11 — E1).
     private void OpenIntake(IntakeTarget target, IReadOnlyList<string> files, Character? newOutfitOf = null)
     {
-        if (files.Count == 0)
-        {
-            return;
-        }
+        if (files.Count == 0 || _disposed || _library?.Project != target.Project) return;
 
         CloseSheet();
         _intake = AssetIntake.Plan(target, files);
@@ -384,6 +402,12 @@ public sealed partial class AssetsView
     {
         if (_intake is not { } plan || _library is null)
         {
+            return;
+        }
+
+        if (IsCompact && plan.Target.Kind != IntakeKind.Expression)
+        {
+            ShowCompactIntake(plan);
             return;
         }
 

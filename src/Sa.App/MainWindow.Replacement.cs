@@ -13,7 +13,6 @@ public sealed partial class AssetsView
     private RemovalTarget? _replacement;
     private bool _pickingReplacement;
     private ContentControl? _replacementUses;
-    internal Func<FilePickerOpenOptions, Task<IReadOnlyList<string>>>? ReplacementPicker { get; set; }
 
     private RemovalTarget? SelectedReplacement()
     {
@@ -77,8 +76,17 @@ public sealed partial class AssetsView
             e.DragEffects = DragDropEffects.Copy;
             if (commit) PrepareReplacement(target, [path]);
         }
-        control.AddHandler(DragDrop.DragOverEvent, (_, e) => Route(e, false));
-        control.AddHandler(DragDrop.DropEvent, (_, e) => Route(e, true));
+        control.AddHandler(DragDrop.DragOverEvent, (_, e) =>
+        {
+            Route(e, false);
+            if (e.Handled && IsCompact) _browser?.HighlightReplacement(e.DragEffects == DragDropEffects.Copy);
+        });
+        control.AddHandler(DragDrop.DragLeaveEvent, (_, _) => _browser?.HighlightReplacement(null));
+        control.AddHandler(DragDrop.DropEvent, (_, e) =>
+        {
+            _browser?.HighlightReplacement(null);
+            Route(e, true);
+        });
     }
 
     private void PrepareReplacement(RemovalTarget selected, IReadOnlyList<string> files)

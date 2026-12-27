@@ -149,14 +149,18 @@ public sealed class IntakePlan
 {
     private readonly IReadOnlyDictionary<int, string> _names;
     private readonly IReadOnlySet<int> _replaces;
+    private readonly IReadOnlyList<AssetIntake.Input> _inputs;
 
-    internal IntakePlan(IntakeTarget target, IReadOnlyList<string> sources, IReadOnlyDictionary<int, string> names, IReadOnlySet<int> replaces)
+    internal IntakePlan(IntakeTarget target, IReadOnlyList<string> sources, IReadOnlyDictionary<int, string> names, IReadOnlySet<int> replaces,
+        IReadOnlyList<AssetIntake.Input>? inputs = null)
     {
         Target = target;
         Sources = sources;
         _names = names;
         _replaces = replaces;
-        Items = AssetIntake.Compute(target, sources, names, replaces);
+        // Keep the original check and digest even when a different row is edited.
+        _inputs = inputs ?? sources.Select(file => AssetIntake.Inspect(target, file)).ToArray();
+        Items = AssetIntake.Compute(target, sources, names, replaces, _inputs);
     }
 
     public IntakeTarget Target { get; }
@@ -182,7 +186,21 @@ public sealed class IntakePlan
     public IntakePlan WithName(int index, string name)
     {
         Dictionary<int, string> names = new(_names) { [index] = name };
-        return new IntakePlan(Target, Sources, names, _replaces);
+        return new IntakePlan(Target, Sources, names, _replaces.Where(i => i != index).ToHashSet(), _inputs);
+    }
+
+    public IntakePlan WithInputProblem(int index, string reason)
+    {
+        var inputs = _inputs.ToArray();
+        inputs[index] = inputs[index] with { Problem = reason, Hash = null };
+        return new IntakePlan(Target, Sources, _names, _replaces, inputs);
+    }
+
+    public IntakePlan WithPictureKind(AssetLibrary library, IntakeKind kind)
+    {
+        if (library.Project != Target.Project || Target.Kind is IntakeKind.Sound or IntakeKind.Expression)
+            throw new InvalidOperationException();
+        return new IntakePlan(IntakeTarget.Pictures(library, kind), Sources, _names, new HashSet<int>(), _inputs);
     }
 
     /// <summary>그 파일을 바꿔 넣을지(같은 이름이 있을 때) 고친 새 장.</summary>
@@ -199,7 +217,7 @@ public sealed class IntakePlan
             replaces.Remove(index);
         }
 
-        return new IntakePlan(Target, Sources, _names, replaces);
+        return new IntakePlan(Target, Sources, _names, replaces, _inputs);
     }
 }
 
@@ -432,7 +450,18 @@ public static class AssetIntake
 
     // ── 셈 ──────────────────────────────────────────────────────────────────
 
-    internal static IReadOnlyList<IntakeItem> Compute(IntakeTarget target, IReadOnlyList<string> sources, IReadOnlyDictionary<int, string> names, IReadOnlySet<int> replaces)
+    internal sealed record Input(string? Problem, int Width, int Height, string? Hash);
+
+    internal static Input Inspect(IntakeTarget target, string source)
+    {
+        var problem = Check(target, source, out int width, out int height);
+        string? hash = problem == null ? Digest(source) : null;
+        if (hash == null) problem ??= "원본 파일을 읽을 수 없습니다.";
+        return new Input(problem, width, height, hash);
+    }
+
+    internal static IReadOnlyList<IntakeItem> Compute(IntakeTarget target, IReadOnlyList<string> sources, IReadOnlyDictionary<int, string> names, IReadOnlySet<int> replaces,
+        IReadOnlyList<Input> inputs)
     {
         List<IntakeItem> items = [];
         HashSet<string> claimed = new(StringComparer.OrdinalIgnoreCase);
@@ -450,9 +479,10 @@ public static class AssetIntake
         for (int i = 0; i < sources.Count; i++)
         {
             string source = sources[i];
-            IntakeItem item = Check(target, source, out int width, out int height) is { } blocked
+            var input = inputs[i];
+            IntakeItem item = input.Problem is { } blocked
                 ? new IntakeItem(source, names.GetValueOrDefault(i) ?? Path.GetFileNameWithoutExtension(source), IntakeState.Blocked, blocked, null)
-                : Name(target, source, names.GetValueOrDefault(i), ref next, width, height);
+                : Name(target, source, names.GetValueOrDefault(i), ref next, input.Width, input.Height) with { SourceHash = input.Hash };
 
             if (item.State != IntakeState.Blocked && !claimed.Add(item.Name))
             {
@@ -463,8 +493,7 @@ public static class AssetIntake
             {
                 bool replace = replaces.Contains(i);
                 item = item with { State = IntakeState.Exists, Existing = existing, Destination = existing,
-                    Why = "파일 이름 중복", Replace = replace, PreviousHash = replace ? Digest(existing) : null,
-                    SourceHash = replace ? Digest(source) : null };
+                    Why = "파일 이름 중복", Replace = replace, PreviousHash = replace ? Digest(existing) : null };
             }
 
             items.Add(item);
@@ -606,12 +635,13 @@ public static class AssetIntake
             {
                 return "가져올 파일이나 폴더를 찾을 수 없습니다. 경로를 다시 확인하세요.";
             }
+            if (item.SourceHash == null || item.SourceHash != Digest(temporary))
+                return "원본이 잠겼거나 달라졌습니다. 파일을 다시 선택하세요.";
+            if (item.Width > 0 && !PngHeader.HasEnd(temporary))
+                return "PNG가 끝까지 기록되지 않았습니다. 기존 파일을 유지합니다.";
             if (item.State == IntakeState.Exists && item.Existing is { } old)
             {
-                if (item.PreviousHash == null || item.SourceHash == null || item.SourceHash != Digest(temporary))
-                    return "원본이 잠겼거나 달라졌습니다. 교체를 다시 확인하세요.";
-                if (item.Width > 0 && !PngHeader.HasEnd(temporary))
-                    return "PNG가 끝까지 기록되지 않았습니다. 기존 파일을 유지합니다.";
+                if (item.PreviousHash == null) return "기존 파일을 읽을 수 없습니다.";
                 string backup = temporary + ".old.tmp";
                 File.Copy(old,backup,false);
                 try
