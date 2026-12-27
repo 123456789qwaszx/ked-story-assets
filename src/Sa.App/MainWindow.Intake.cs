@@ -468,8 +468,8 @@ public sealed partial class AssetsView
 
             if (item.Replace && item.Existing is { } old && _library != null)
             {
-                string origin = AssetOrigin.Describe(_library.Project,old);
-                state.Children.Add(new TextBlock { Text = origin + "\n교체 파일의 이용 조건과 공유 사용처를 확인하세요.",
+                state.Children.Add(OriginInfo(old, replacing: true));
+                state.Children.Add(new TextBlock { Text = "교체 파일의 이용 조건과 공유 사용처를 확인하세요.",
                     FontSize = 11, TextWrapping = TextWrapping.Wrap });
             }
 

@@ -337,3 +337,30 @@ public static class FakePng
         return table;
     }
 }
+
+public static class OriginFixture
+{
+    public const string Night = "assets/backgrounds/night.png";
+    public const string Mina = "assets/portraits/mina/";
+    public const string One = Mina + "a/01.png", Two = Mina + "a/02.png", Three = Mina + "a/03.png";
+    public const string Settings = Mina + "character.json";
+    public static string Fixture(string path) => Path.Combine(AppContext.BaseDirectory, "R04", path);
+    public static string Copy(Bench bench, string variant = "original")
+    {
+        string root = FakeProject.Make(bench.Work, variant);
+        string source = Fixture(variant);
+        foreach (var file in Directory.EnumerateFiles(source, "*", SearchOption.AllDirectories))
+            FakeProject.AddBytes(root, Path.GetRelativePath(source, file), File.ReadAllBytes(file));
+        return root;
+    }
+
+    public static void Reapply(string root)
+    {
+        var receipt = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(
+            Directory.GetFiles(Fixture(""), "*.source.json").Single()))!.AsObject();
+        receipt.Remove("format");
+        receipt["target"] = Night;
+        FakeProject.AddFile(root, "ked-sources.json", System.Text.Json.JsonSerializer.Serialize(
+            new { format = "ked-sources/2", credits = new[] { receipt } }));
+    }
+}

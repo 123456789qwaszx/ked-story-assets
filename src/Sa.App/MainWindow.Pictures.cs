@@ -182,6 +182,7 @@ public sealed partial class AssetsView
             ToolTip.SetTip(thumb, "확대 보기");
             info.Children.Add(thumb);
             info.Children.Add(Hint($"{entry.Category}   ·   {p.Width} × {p.Height}   ·   {FileSize(p.File)}"));
+            info.Children.Add(OriginInfo(p.File));
             info.Children.Add(Caption("대본 키"));
             info.Children.Add(new SelectableTextBlock { Text = p.Key, TextWrapping = TextWrapping.Wrap });
             info.Children.Add(Caption("사용처"));

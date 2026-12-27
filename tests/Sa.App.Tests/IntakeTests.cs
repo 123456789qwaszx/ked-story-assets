@@ -71,7 +71,7 @@ public sealed class IntakeTests
                 HeadlessUi.Pump(w.Editor.Matching);
                 var field = AssetLibrary.Read(project).Backgrounds.Single(b => b.Key == "field");
                 Assert.Equal(400,field.Width);
-                Assert.Contains("출처 표시",AssetOrigin.Describe(project,field.File));
+                Assert.Contains("출처 표시",new AssetOrigin(project).Inspect(field.File).Source?.Terms);
                 Assert.True(w.Editor.OpenAsset("assets/portraits/mina/a/02.png"));
                 w.Editor.DropFiles("옷 a",[Source(bench.Work,"02.png",FakePng.Make(270,540))]);
                 w.Editor.SetIntakeReplace(0,true);
@@ -81,7 +81,7 @@ public sealed class IntakeTests
                 Focus();
                 Assert.Equal("02",w.Editor.Stand!.Expression);
                 Assert.Equal(2,bin.Trashed.Count);
-                Assert.Contains("작가",AssetOrigin.Describe(project,bin.Trashed.Last()));
+                Assert.Contains("작가",new AssetOrigin(project).Inspect(bin.Trashed.Last()).Source?.Creator);
                 Assert.Equal(source,File.ReadAllText(credits));
                 RenderShots.Save(w,"W09-expressions");
             }

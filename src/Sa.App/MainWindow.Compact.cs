@@ -60,6 +60,8 @@ public sealed partial class AssetsView
             _browser!.Leave();
             _compactHost.Content = null;
             if (SelectedTab == 2 && !_voiceOpen) SelectSound(SoundKey, reveal: false);
+            else if (SelectedTab == 0) _refreshFaceOrigin?.Invoke();
+            else if (SelectedTab == 1) _refreshPictures?.Invoke();
         }
         return true;
     }
@@ -385,9 +387,9 @@ public sealed partial class AssetsView
             }
             string path = $"{entry.Folder}/{Path.GetFileName(entry.File)}";
             var name = Caption(path);
-            var origin = AssetOrigin.Describe(_view._library!.Project,entry.File);
-            ToolTip.SetTip(name, path + "\n" + origin + "\n도구 미리보기 · 게임 반영은 다시 재생해서 확인하세요.");
+            ToolTip.SetTip(name, path + "\n도구 미리보기 · 게임 반영은 다시 재생해서 확인하세요.");
             pane.Children.Add(name);
+            pane.Children.Add(_view.OriginInfo(entry.File, compact: true));
             if (_showUses)
             {
                 _view.ReleaseSound();

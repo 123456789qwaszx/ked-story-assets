@@ -52,10 +52,17 @@ public sealed partial class AssetsView
 
     private void HighlightSound(bool reveal = true) => _highlightSound?.Invoke(reveal);
 
+    private ContentControl? _soundOrigin;
+
     internal void SelectSound(string? key, bool reveal = true)
     {
         if (_library?.Sounds.FirstOrDefault(s => s.Key == key) is not { } sound) return;
-        if (SoundKey == key && _audio != null) { HighlightSound(reveal); return; }
+        if (SoundKey == key && _audio != null)
+        {
+            if (_soundOrigin != null) _soundOrigin.Content = OriginInfo(sound.File);
+            HighlightSound(reveal);
+            return;
+        }
         ReleaseSound();
         SoundKey = key;
         HighlightSound(reveal);
@@ -109,11 +116,12 @@ public sealed partial class AssetsView
         };
         _updateTime();
         var target = IntakeTarget.Sounds(_library);
+        _soundOrigin = new ContentControl { Content = OriginInfo(sound.File) };
         _soundUses = new ContentControl { Content = ReferenceList(AssetRemoval.ForSound(sound)) };
         _soundDetail.Content = new StackPanel { Spacing = 8, Children =
         {
             Columns("*,Auto", Caption(sound.Key, 18), ActionButton("음원 교체…", () => _ = ReplaceAsset(target, sound.Key))), Hint($"{info.FormatText}   ·   {FileSize(sound.File)}"),
-            wave, seek, Columns("*,Auto", message, time),
+            _soundOrigin, wave, seek, Columns("*,Auto", message, time),
             Tools(play, stop, loop, Caption("음량"), volume, percent),
             Caption("대본 사용처"), _soundUses, Hint(AssetProject.Relative(_library.Project, sound.File))
         }};

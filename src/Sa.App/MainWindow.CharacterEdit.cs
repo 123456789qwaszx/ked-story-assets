@@ -184,6 +184,7 @@ public sealed partial class AssetsView
         }
 
         ShowFileLine(sheet);
+        _refreshFaceOrigin?.Invoke();
         QueueStand();
     }
 

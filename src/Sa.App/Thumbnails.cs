@@ -8,7 +8,7 @@ namespace Sa.App;
 /// <summary>화면에 붙은 그림만 읽는다. 파일 교체와 요청 크기를 구분하고 같은 요청은 디코딩을 공유한다.</summary>
 internal static class Thumbnails
 {
-    private readonly record struct Key(string File, long Size, long Modified, int Pixels);
+    private readonly record struct Key(string File, long Size, long Modified, int Pixels, string? Digest);
     private sealed class Entry
     {
         public Task<Bitmap?> Task { get; set; } = System.Threading.Tasks.Task.FromResult<Bitmap?>(null);
@@ -25,17 +25,41 @@ internal static class Thumbnails
     internal static Task Pending => Task.WhenAll(Cache.Values.Where(e => e.Users > 0).Select(e => e.Task));
 
 
+    // Every mounted copy (tile, detail, viewer) switches to the inspected bytes together.
+    private sealed class ImageGroup
+    {
+        internal readonly HashSet<Action<string?>> Images = [];
+        internal string? Digest;
+        internal bool Inspected;
+    }
+
+    private static readonly Dictionary<string, ImageGroup> Mounted = new();
+    internal static void Verify(string file, string? digest)
+    {
+        if (!Mounted.TryGetValue(file, out var group)) return;
+        group.Inspected = true;
+        group.Digest = digest;
+        foreach (var update in group.Images.ToArray()) update(digest);
+    }
+
     public static Image Create(string file, double width, double height, int? pixels = null, Action<bool>? ready = null)
     {
         Image image = new() { Width = width, Height = height, Stretch = Stretch.Uniform };
         Entry? held = null;
-        image.AttachedToVisualTree += async (_, _) =>
+        void Release()
         {
+            image.Source = null;
+            if (held != null) held.Users--;
+            held = null;
+        }
+        async void Load(string? digest)
+        {
+            Release();
             FileInfo info = new(file);
             Key key;
             try
             {
-                key = new(file, info.Length, info.LastWriteTimeUtc.Ticks, pixels ?? (int)Math.Max(width, height) * 2);
+                key = new(file, info.Length, info.LastWriteTimeUtc.Ticks, pixels ?? (int)Math.Max(width, height) * 2, digest);
             }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException)
             {
@@ -65,13 +89,24 @@ internal static class Thumbnails
                 ready?.Invoke(bitmap != null);
             }
             Trim();
+        }
+        void VerifyImage(string? digest)
+        {
+            if (digest == null) Release();
+            else Load(digest);
+        }
+        image.AttachedToVisualTree += (_, _) =>
+        {
+            if (!Mounted.TryGetValue(file, out var group)) Mounted[file] = group = new();
+            group.Images.Add(VerifyImage);
+            if (group.Inspected) VerifyImage(group.Digest);
+            else Load(null);
         };
         image.DetachedFromVisualTree += (_, _) =>
         {
-            image.Source = null;
-            if (held is null) return;
-            held.Users--;
-            held = null;
+            if (Mounted.TryGetValue(file, out var group) && group.Images.Remove(VerifyImage) && group.Images.Count == 0)
+                Mounted.Remove(file);
+            Release();
             Trim();
         };
         return image;
@@ -99,7 +134,13 @@ internal static class Thumbnails
             return await Task.Run(() =>
             {
                 if (!PngHeader.TryReadSize(key.File, out int w, out int h)) return null;
-                using FileStream stream = File.OpenRead(key.File);
+                using FileStream stream = new(key.File, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
+                if (key.Digest != null)
+                {
+                    if (Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(stream)) != key.Digest)
+                        return null;
+                    stream.Position = 0;
+                }
                 if (Math.Max(w, h) <= key.Pixels) return new Bitmap(stream);
                 return w >= h ? Bitmap.DecodeToWidth(stream, key.Pixels) : Bitmap.DecodeToHeight(stream, key.Pixels);
             }).ConfigureAwait(false);

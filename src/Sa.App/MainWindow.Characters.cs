@@ -144,6 +144,7 @@ public sealed partial class AssetsView
     private void ShowCharacter()
     {
         _refreshSummary = _selectPlacement = _updatePlacement = _refreshPalette = _refreshReference = _revealFace = _renameFace = null;
+        _refreshFaceOrigin = null;
         _showScope = null;
         _sizePalette = null;
         foreach (var key in _removables.Keys.Where(k => k.Zone is "인물" or "옷" or "표정").ToList()) _removables.Remove(key);
@@ -256,8 +257,9 @@ public sealed partial class AssetsView
         foreach (var item in switches) item.HorizontalAlignment = HorizontalAlignment.Stretch;
         var inspectorHead = new StackPanel { Spacing = 6, Margin = new Thickness(0, 0, 0, 8),
             Children = { Columns("Auto,*", Caption("속성", 18), HistoryBar()), Columns("*,*,*", switches), caption } };
+        var origin = new ContentControl();
         var controls = new StackPanel { Spacing = SilverStyle.Inset, Margin = new Thickness(0, 0, 6, 0),
-            Children = { editor, outfitPanel, expression, Caption("대본 사용처"), usage, new Border { BorderBrush = LineBrush, BorderThickness = new Thickness(0,1,0,0), Padding = new Thickness(0,12,0,0), Child = stand } } };
+            Children = { editor, outfitPanel, expression, origin, Caption("대본 사용처"), usage, new Border { BorderBrush = LineBrush, BorderThickness = new Thickness(0,1,0,0), Padding = new Thickness(0,12,0,0), Child = stand } } };
         if (character.Outfits.Count > 1) controls.Children.Add(Coverage(character));
         var removeCharacter = RemoveButton("인물 삭제…", "인물", character.Key, AssetRemoval.ForCharacter(character));
 
@@ -301,6 +303,8 @@ public sealed partial class AssetsView
             if (_standOutfit != outfits || _changingOutfit) return;
             Outfit? outfit = character.Outfits.FirstOrDefault(o => o.Key == outfits.SelectedItem as string);
             Expression? face = outfit?.Expressions.FirstOrDefault(e => e.Code == faces.SelectedItem as string);
+            _refreshFaceOrigin = () => origin.Content = face == null ? null : OriginInfo(face.File);
+            _refreshFaceOrigin();
             _edit!.FaceHeight = face?.Height ?? 0;
             SyncEmojiFields();
             _refreshPalette?.Invoke();

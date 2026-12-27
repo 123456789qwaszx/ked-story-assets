@@ -87,15 +87,16 @@ public sealed class OriginAudit
             {
                 Dispatcher.UIThread.RunJobs();
                 w.UpdateLayout();
+                HeadlessUi.Pump(view.ReadingOrigins);
                 return w.GetVisualDescendants().OfType<Control>().Where(c => c.IsEffectivelyVisible);
             }
             void Detail(string file)
             {
                 bool found = view.OpenAsset(file);
-                log.WriteLine($"select {file} {found} core={AssetOrigin.Describe(project, At(file))}");
+                log.WriteLine($"select {file} {found} core={AssetsView.OriginText(new AssetOrigin(project).Inspect(At(file)))}");
                 if (!found) return;
                 log.WriteLine("wide=" + string.Join("/", Controls().OfType<TextBlock>().Select(t => t.Text)
-                    .Where(t => t?.Contains("패키지 출처") == true)));
+                    .Where(t => t?.Contains("가져올 때 기록") == true)));
                 Preview();
             }
             void Preview()
@@ -103,7 +104,7 @@ public sealed class OriginAudit
                 w.ChangeMode(true);
                 Assert.True(view.IsCompact);
                 log.WriteLine("tip=" + string.Join("/", Controls().Select(ToolTip.GetTip).OfType<string>()
-                    .Where(t => t.Contains("패키지 출처")).Select(t => t.Replace('\n', '|'))));
+                    .Where(t => t.Contains("가져올 때 기록")).Select(t => t.Replace('\n', '|'))));
                 if (id == "C06" && RenderShots.Enabled)
                 {
                     HeadlessUi.Pump(Thumbnails.Pending);
@@ -124,7 +125,7 @@ public sealed class OriginAudit
                     Detail(One);
                     Detail(Two);
                     if (id.StartsWith("C15")) Detail(Three);
-                    log.WriteLine("folder=" + AssetOrigin.Describe(project, At(Mina)));
+                    log.WriteLine("folder=" + AssetsView.OriginText(new AssetOrigin(project).Inspect(At(Mina))));
                 }
                 else { Detail(Gate); Detail(Field); }
             }
@@ -144,7 +145,7 @@ public sealed class OriginAudit
                 HeadlessUi.Pump(view.Matching);
                 var status = view.StatusText;
                 log.WriteLine("immediate-wide=" + string.Join("/", Controls().OfType<TextBlock>().Select(t => t.Text)
-                    .Where(t => t?.Contains("패키지 출처") == true)));
+                    .Where(t => t?.Contains("가져올 때 기록") == true)));
                 Preview();
                 log.WriteLine(status.Replace(project, "<project>").Replace(work, "<work>"));
             }

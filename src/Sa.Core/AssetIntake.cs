@@ -601,7 +601,11 @@ public static class AssetIntake
             if (index.Resolve(key) is { } existing && (item.State != IntakeState.Exists || existing != relative))
                 return "같은 이름의 파일이 그 사이에 생겼다 — 덮지 않았다";
             Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
-            File.Copy(item.Source, temporary, overwrite: false);
+            try { File.Copy(item.Source, temporary, overwrite: false); }
+            catch (Exception error) when (error is FileNotFoundException or DirectoryNotFoundException)
+            {
+                return "가져올 파일이나 폴더를 찾을 수 없습니다. 경로를 다시 확인하세요.";
+            }
             if (item.State == IntakeState.Exists && item.Existing is { } old)
             {
                 if (item.PreviousHash == null || item.SourceHash == null || item.SourceHash != Digest(temporary))
@@ -637,7 +641,7 @@ public static class AssetIntake
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or FormatException)
         {
-            return File.Exists(destination) ? "같은 이름의 파일이 그 사이에 생겼다 — 덮지 않았다" : $"넣지 못했다 — {exception.Message}";
+            return item.State != IntakeState.Exists && File.Exists(destination) ? "같은 이름의 파일이 그 사이에 생겼다 — 덮지 않았다" : $"넣지 못했다 — {exception.Message}";
         }
         finally
         {

@@ -26,7 +26,9 @@ public sealed partial class AssetsView
             if (!Same(e.File)) continue;
             SelectTab(0);
             SelectCharacter(c.Key);
+            bool sameFace = Stand is { } selected && selected.Outfit == o.Key && selected.Expression == e.Code;
             ChooseStand(o.Key, e.Code);
+            if (sameFace) _refreshFaceOrigin?.Invoke();
             SetScope(2);
             return true;
         }
