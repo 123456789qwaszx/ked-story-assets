@@ -1,6 +1,5 @@
 using System.Text.Json.Nodes;
 using Avalonia.Controls;
-using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Sa.Core;
@@ -9,14 +8,18 @@ using static Sa.Core.Tests.OriginFixture;
 
 namespace Sa.App.Tests;
 
-public sealed class OriginWindowTests
+public sealed partial class OriginWindowTests
 {
     private static void Run(Action<MainWindow, string, FakeBin> body, string variant = "original", Action<string>? prepare = null)
     {
         using Bench bench = new();
         string root = Copy(bench, variant);
         prepare?.Invoke(root);
-        FakeBin bin = new(bench.Work);
+        Show(root, new FakeBin(bench.Work), body);
+    }
+
+    private static void Show(string root, FakeBin bin, Action<MainWindow, string, FakeBin> body)
+    {
         HeadlessUi.Run(() =>
         {
             var w = new MainWindow(root, FakeScripts.Uses(), new FakeOutside { Bin = bin });
@@ -62,16 +65,8 @@ public sealed class OriginWindowTests
         Assert.Contains("현재 파일 · 원본 일치", before);
         w.ChangeMode(true);
         Assert.Contains("원본 일치", Text(w));
-        Bitmap Picture() => Assert.IsAssignableFrom<Bitmap>(w.GetVisualDescendants().OfType<Image>()
-            .Single(i => i.IsEffectivelyVisible && i.Width == 224).Source);
-        static byte[] Encode(Bitmap bitmap)
-        {
-            using MemoryStream stream = new();
-            bitmap.Save(stream, new PngBitmapEncoderOptions());
-            return stream.ToArray();
-        }
         RenderShots.Save(w, "R04-compact");
-        var red = Picture();
+        var red = CompactImage(w);
         var initial = RenderShots.Enabled ? Encode(red) : [];
         var time = File.GetLastWriteTimeUtc(file);
         File.Copy(Fixture("Blue.png"), file, true);
@@ -81,7 +76,7 @@ public sealed class OriginWindowTests
         Assert.Contains("현재 파일 · 변경됨", Select(w, Night));
         w.ChangeMode(true);
         Assert.Contains("변경됨", Text(w));
-        var blue = Picture();
+        var blue = CompactImage(w);
         Assert.NotSame(red, blue);
         if (RenderShots.Enabled) Assert.NotEqual(initial, Encode(blue));
         var text = File.ReadAllText(ledger);
@@ -94,7 +89,7 @@ public sealed class OriginWindowTests
         File.SetLastWriteTimeUtc(file, time);
         Reload(w);
         Assert.Contains("원본 일치", Text(w));
-        if (RenderShots.Enabled) Assert.Equal(initial, Encode(Picture()));
+        if (RenderShots.Enabled) Assert.Equal(initial, Encode(CompactImage(w)));
     });
 
     [Fact]
