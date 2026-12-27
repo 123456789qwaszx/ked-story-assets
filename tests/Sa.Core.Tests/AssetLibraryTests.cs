@@ -32,7 +32,7 @@ public sealed class AssetLibraryTests
         FakeProject.AddExpression(project, "Sora", "A", "10");
         FakeProject.AddExpression(project, "Sora", "A", "2");
         FakeProject.AddExpression(project, "mina", "a", "01", width: 200, height: 300);
-        FakeProject.AddTunedCharacterFile(project, "mina", scale: "0.5", offset: "[0, 200]");
+        FakeProject.AddCharacterFile(project, "mina", """{"format":"ked-character/1","expressions":{"1":" 기본 ","02":"웃음","typo":"?"}}""");
 
         AssetLibrary library = AssetLibrary.Read(project);
 
@@ -43,12 +43,14 @@ public sealed class AssetLibraryTests
         Assert.Equal(new[] { "a", "b" }, sora.Outfits.Select(outfit => outfit.Key).ToArray());
         Assert.Equal(new[] { "02", "10" }, sora.Outfits[0].Expressions.Select(expression => expression.Code).ToArray());
         Assert.Equal(3, sora.ExpressionCount);
-        Assert.False(sora.File.Exists);
+        Assert.Empty(sora.ExpressionNames);
 
         Character mina = library.Characters[0];
         Expression expression = Assert.Single(Assert.Single(mina.Outfits).Expressions);
         Assert.Equal((200, 300), (expression.Width, expression.Height));
-        Assert.Equal(0.5, mina.File.Values.Scale);
+        Assert.Equal("기본", mina.ExpressionNames["01"]);
+        Assert.Equal("웃음", mina.ExpressionNames["02"]);
+        Assert.Equal(2, mina.ExpressionNames.Count);
         Assert.Empty(library.Strays);
     }
 

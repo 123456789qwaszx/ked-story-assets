@@ -67,25 +67,19 @@ public sealed partial class OriginWindowTests
         Assert.Contains("같은 장면을 다시 재생", w.Editor.StatusText);
     }
 
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public void R05_PickDropCancelAndKeepKey(bool compact) => Run((w, project, bin) =>
+    [Fact]
+    public void R05_PickDropCancelAndKeepKey() => Run((w, project, bin) =>
     {
         var view = w.Editor;
         var file = Path.GetFullPath(Night, project);
         string external = FakeProject.AddBytes(Path.GetDirectoryName(project)!, "다른 이름.png", File.ReadAllBytes(Fixture("Blue.png")));
         string wrong = FakeProject.AddBytes(Path.GetDirectoryName(project)!, "bad.png", [1,2,3]);
         Select(w, Night);
-        if (compact)
-        {
-            w.ChangeMode(true);
-            w.Width = 280;
-            w.Height = 420;
-        }
+        w.Width = 280;
+        w.Height = 420;
         Text(w);
-        string button = compact ? "CompactReplace" : "ReplacePicture";
-        string area = compact ? "CompactPreview" : "PictureDrop";
+        string button = "CompactReplace";
+        string area = "CompactPreview";
         var size = w.ClientSize;
         Pick(w, button, null);
         Assert.Null(view.IntakeSheet);
@@ -103,47 +97,44 @@ public sealed partial class OriginWindowTests
         var point = confirm.TranslatePoint(default, w)!.Value;
         Assert.InRange(point.X, 0, size.Width - confirm.Bounds.Width + 1);
         Assert.InRange(point.Y, 0, size.Height - confirm.Bounds.Height + 1);
-        RenderShots.Save(w, compact ? "R05-minimum" : "R05-wide");
+        RenderShots.Save(w, "R05-minimum");
         Click(w, "CancelReplacement");
         Assert.Empty(bin.Trashed);
         Assert.Equal(size, w.ClientSize);
-        Assert.Equal(file, view.CurrentPicture);
-        Drop(w, compact ? "SelectedRow" : area, external);
+        Assert.Equal(file, view.SelectedFile);
+        Drop(w, "SelectedRow", external);
         Assert.Contains("원본 일치", Text(w));
         Accept(w);
         Assert.Equal(size, w.ClientSize);
-        Assert.Equal(compact, view.IsCompact);
-        Assert.Equal(file, view.CurrentPicture);
+        Assert.Equal(file, view.SelectedFile);
         Assert.Equal(File.ReadAllBytes(external), File.ReadAllBytes(file));
         Assert.Contains("변경됨", Text(w));
         Assert.Equal(file, Assert.Single(bin.Trashed));
         Assert.Single(AssetLibrary.Read(project).Backgrounds);
-        if (compact) RenderShots.Save(w, "R05-minimum-done");
+        RenderShots.Save(w, "R05-minimum-done");
     });
 
     [Fact]
-    public void R05_CompactFaceAndWideAudio() => Run((w, project, bin) =>
+    public void R05_FaceAndAudio() => Run((w, project, bin) =>
     {
         var first = File.ReadAllBytes(Path.Combine(project, One));
         Select(w, Two);
-        w.ChangeMode(true);
         Text(w);
         Pick(w, "CompactReplace", Fixture("Red.png"));
         Accept(w);
         Assert.Equal(first, File.ReadAllBytes(Path.Combine(project, One)));
         Assert.Equal(first, File.ReadAllBytes(Path.Combine(project, Two)));
-        Assert.Equal("02", w.Editor.Stand!.Expression);
+        Assert.Equal(Path.GetFullPath(Two, project), w.Editor.SelectedFile);
         Assert.Contains("이미지 1개 변경", Text(w));
         Click(w, "CompactSection3");
         var wav = FakeProject.AddBytes(Path.GetDirectoryName(project)!, "sound.wav", FakeWav.Make(frames: 1000));
         Drop(w, "CompactPreview", wav);
         RenderShots.Save(w, "R05-audio");
         Click(w, "CancelReplacement");
-        w.ChangeMode(false);
         Text(w);
-        Pick(w, "ReplaceSound", wav);
+        Pick(w, "CompactReplace", wav);
         Accept(w);
-        Assert.Equal("se/bell", w.Editor.SoundKey);
+        Assert.Equal(Path.GetFullPath("assets/audio/Se/Bell.WAV", project), w.Editor.SelectedFile);
         Assert.Equal(File.ReadAllBytes(wav), File.ReadAllBytes(Path.Combine(project, "assets/audio/Se/Bell.WAV")));
         Assert.Equal(2, bin.Trashed.Count);
     }, prepare: project => FakeProject.AddSound(project, "Se/Bell", extension: ".WAV"));
@@ -156,14 +147,14 @@ public sealed partial class OriginWindowTests
         Select(w, Night);
         var deferred = new TaskCompletionSource<IReadOnlyList<string>>();
         w.Editor.IntakePicker = _ => deferred.Task;
-        Click(w, "ReplacePicture");
+        Click(w, "CompactReplace");
         w.Editor.OpenProject(second);
         HeadlessUi.Pump(w.Editor.Matching);
         Select(w, Night);
         deferred.SetResult([Fixture("Blue.png")]);
         Text(w);
         Assert.Null(w.Editor.IntakeSheet);
-        Pick(w, "ReplacePicture", Fixture("Blue.png"));
+        Pick(w, "CompactReplace", Fixture("Blue.png"));
         var stale = Visible<Button>(w, "ConfirmReplacement");
         w.Editor.OpenProject(project);
         stale.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
@@ -178,7 +169,6 @@ public sealed partial class OriginWindowTests
         var original = File.ReadAllBytes(destination);
         var input = FakeProject.AddBytes(Path.GetDirectoryName(project)!, "input.png", File.ReadAllBytes(Fixture("Blue.png")));
         Select(w, Night);
-        w.ChangeMode(true);
         Text(w);
         Pick(w, "CompactReplace", input);
         var stamp = File.GetLastWriteTimeUtc(input);
@@ -254,7 +244,6 @@ public sealed partial class OriginWindowTests
         Show(project, bin, (w, _, _) =>
         {
             Select(w, target);
-            w.ChangeMode(true);
             Text(w);
             RenderShots.Save(w, $"R05-{variant}-selected");
             Pick(w, "CompactReplace", other);
@@ -262,13 +251,12 @@ public sealed partial class OriginWindowTests
                 b.Content is TextBlock { Text: { } label } && label.Contains(variant == "classic" ? "summer_frequency" : "ch_open"));
             RenderShots.Save(w, $"R05-{variant}-compare");
             Accept(w);
-            Assert.Equal(target, w.Editor.CurrentPicture);
+            Assert.Equal(target, w.Editor.SelectedFile);
             RenderShots.Save(w, $"R05-{variant}-done");
         }, scripts);
         Show(project, bin, (w, _, _) =>
         {
             Select(w, target);
-            w.ChangeMode(true);
             Text(w);
             if (RenderShots.Enabled)
             {

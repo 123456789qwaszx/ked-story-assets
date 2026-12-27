@@ -76,7 +76,7 @@ public static class FakeProject
 
     /// <summary>값을 맞춘 인물 파일.</summary>
     public static string AddTunedCharacterFile(string project, string character, string scale = "0.5", string offset = "[0, 200]")
-        => AddCharacterFile(project, character, $"{{ \"format\": \"{CharacterFile.Format}\", \"scale\": {scale}, \"offset\": {offset} }}");
+        => AddCharacterFile(project, character, $"{{ \"format\": \"ked-character/1\", \"scale\": {scale}, \"offset\": {offset} }}");
 
     /// <summary>이모지의 움직임 파일(<c>game/emojis.json</c>) — 이모지마다 리그 하나, 리그가 쓰는 그림의 이름만 적는다.</summary>
     public static string AddEmojiMotions(string project, params string[] sprites)
@@ -169,22 +169,13 @@ public sealed class FakeBin(string work)
         return null;
     }
 
-    /// <summary>휴지통만 있는 바깥 — 코어의 시험이 넘긴다(탐색기 · Story Tools · 플레이어는 쓰지 않는다).</summary>
+    /// <summary>휴지통만 있는 바깥 — 코어의 시험이 넘긴다(Story Tools는 쓰지 않는다).</summary>
     public IOutside AsOutside() => new BinOnly(this);
 
     private sealed class BinOnly(FakeBin bin) : IOutside
     {
-        public string? Reveal(FolderSpot spot) => "쓰지 않는다";
 
         public string? OpenStoryTools(string path, string? line = null) => "쓰지 않는다";
-
-        public string? FindPlayer(out string why)
-        {
-            why = "쓰지 않는다";
-            return null;
-        }
-
-        public string? StartPlayer(string player, IReadOnlyList<string> arguments) => "쓰지 않는다";
 
         public string? Trash(string path) => bin.Trash(path);
     }

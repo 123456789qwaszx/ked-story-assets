@@ -7,12 +7,11 @@ namespace Sa.App;
 public sealed partial class AssetsView
 {
     private AssetOrigin? _origins;
-    private Action? _refreshFaceOrigin;
     private readonly HashSet<Task> _originTasks = [];
     private readonly SemaphoreSlim _originWorkers = new(2);
     internal Task ReadingOrigins => Task.WhenAll(_originTasks);
 
-    private TextBlock OriginInfo(string file, bool compact = false, bool replacing = false)
+    private TextBlock OriginInfo(string file, bool replacing = false)
     {
         string project = _library!.Project;
         if (_origins?.Project != project) _origins = new AssetOrigin(project);
@@ -20,7 +19,7 @@ public sealed partial class AssetsView
         var label = new TextBlock
         {
             Name = "OriginInfo", FontSize = replacing ? 11 : 12, TextWrapping = TextWrapping.Wrap,
-            MaxLines = compact ? 3 : 0, TextTrimming = TextTrimming.CharacterEllipsis
+            MaxLines = replacing ? 0 : 3, TextTrimming = TextTrimming.CharacterEllipsis
         };
         CancellationTokenSource? reading = null;
         label.AttachedToVisualTree += async (_, _) =>
@@ -52,25 +51,25 @@ public sealed partial class AssetsView
             }
             catch (OperationCanceledException) when (token.IsCancellationRequested) { return; }
             if (token.IsCancellationRequested || _origins != index) return;
-            if (!replacing && compact == IsCompact && file.EndsWith(".png", StringComparison.OrdinalIgnoreCase))
+            if (!replacing && file.EndsWith(".png", StringComparison.OrdinalIgnoreCase))
                 Thumbnails.Verify(file, result.Selected.Sha256);
-            label.Text = OriginText(result, compact);
+            label.Text = OriginText(result, !replacing);
             ToolTip.SetTip(label, OriginText(result, false) + ((result.Problem ?? result.Selected.Problem) is { } why
                 ? "\n" + why : ""));
         }
     }
 
-    internal static string OriginText(OriginResult result, bool compact = false)
+    internal static string OriginText(OriginResult result, bool abbreviated = false)
     {
         string history = result.Record switch
         {
             OriginRecord.Invalid => "기록 오류",
             OriginRecord.Absent => "출처 미기록",
             OriginRecord.NoTerms => "조건 미기록",
-            _ when compact => result.Source!.Creator + " · " + result.Source.Title,
+            _ when abbreviated => result.Source!.Creator + " · " + result.Source.Title,
             _ => $"{result.Source!.Creator} · {result.Source.Title} · {result.Source.Terms}"
         };
-        if (compact && history.Length > 16)
+        if (abbreviated && history.Length > 16)
             history = char.IsHighSurrogate(history[15])
                 ? history[..15] + "…" : history[..16] + "…";
         string state = result.Selected.State switch

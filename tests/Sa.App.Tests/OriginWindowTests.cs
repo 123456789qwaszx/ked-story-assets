@@ -63,7 +63,6 @@ public sealed partial class OriginWindowTests
         var before = Select(w, Night);
         Assert.Contains("가져올 때 기록 · 나래", before);
         Assert.Contains("현재 파일 · 원본 일치", before);
-        w.ChangeMode(true);
         Assert.Contains("원본 일치", Text(w));
         RenderShots.Save(w, "R04-compact");
         var red = CompactImage(w);
@@ -71,10 +70,8 @@ public sealed partial class OriginWindowTests
         var time = File.GetLastWriteTimeUtc(file);
         File.Copy(Fixture("Blue.png"), file, true);
         File.SetLastWriteTimeUtc(file, time);
-        w.ChangeMode(false);
         Assert.True(w.Editor.OpenAsset(One));
         Assert.Contains("현재 파일 · 변경됨", Select(w, Night));
-        w.ChangeMode(true);
         Assert.Contains("변경됨", Text(w));
         var blue = CompactImage(w);
         Assert.NotSame(red, blue);
@@ -104,7 +101,6 @@ public sealed partial class OriginWindowTests
         Assert.Contains("추가됨 · 이용 조건 별도 확인", Select(w, Three));
         Assert.DoesNotContain("현재 파일 · 원본 일치", Text(w));
         RenderShots.Save(w, "R04-mixed");
-        w.ChangeMode(true);
         Assert.Contains("이미지 1개 변경 · 1개 추가 · 설정 변경", Text(w));
     }, "mixed");
 
@@ -116,69 +112,6 @@ public sealed partial class OriginWindowTests
 
     [Fact]
     public void D04() => Run((w, _, _) => Assert.Contains("변경됨", Select(w, Night)), "mixed", Reapply);
-
-    [Fact]
-    public void D05_C04_C15_ReplaceAddRemove() => Run((w, root, bin) =>
-    {
-        var view = w.Editor;
-        var ledger = File.ReadAllBytes(Path.Combine(root, "ked-sources.json"));
-        Select(w, Two);
-        var input = FakeProject.AddBytes(Path.GetDirectoryName(root)!, "02.png", File.ReadAllBytes(Fixture("Red.png")));
-        view.DropFiles("옷 a", [input]);
-        view.SetIntakeReplace(0, true);
-        Assert.Equal(2, Text(w).Split("현재 파일 · 원본 일치").Length - 1);
-        RenderShots.Save(w, "R04-replace");
-        view.ConfirmIntake();
-        HeadlessUi.Pump(view.Matching);
-        Assert.Contains("이미지 1개 변경", Text(w));
-        Assert.Contains("원본 일치", Select(w, One));
-        var add = FakeProject.AddBytes(Path.GetDirectoryName(root)!, "03.png", File.ReadAllBytes(input));
-        view.DropFiles("옷 a", [add]);
-        view.ConfirmIntake();
-        HeadlessUi.Pump(view.Matching);
-        Assert.Contains("추가됨", Text(w));
-        view.RemoveItem("표정", "a/02");
-        HeadlessUi.Pump(view.Asking);
-        view.ConfirmRemoval();
-        HeadlessUi.Pump(view.Matching);
-        Assert.Contains("1개 누락", Select(w, One));
-        File.Move(Directory.GetFiles(bin.Folder, "0-*").Single(), Path.Combine(root, Two));
-        Reload(w);
-        Assert.DoesNotContain("누락", Text(w));
-        Assert.Equal(ledger, File.ReadAllBytes(Path.Combine(root, "ked-sources.json")));
-    });
-
-    [Fact]
-    public void C05_SettingsHistory() => Run((w, root, _) =>
-    {
-        var png = File.ReadAllBytes(Path.Combine(root, One));
-        Assert.DoesNotContain("설정 변경", Select(w, One));
-        w.Editor.SetEditorNumber("배율", 0.7);
-        Assert.Equal(CharacterWriteOutcome.Written, w.Editor.FlushCharacterEdit());
-        Assert.Contains("원본 일치", Text(w));
-        Assert.Contains("설정 변경", Text(w));
-        w.Editor.TraverseHistory(false);
-        Assert.DoesNotContain("설정 변경", Text(w));
-        w.Editor.TraverseHistory(true);
-        Assert.Contains("설정 변경", Text(w));
-        Assert.Equal(png, File.ReadAllBytes(Path.Combine(root, One)));
-    }, prepare: root =>
-    {
-        // The shared fixture contains {}. Give the editor valid settings and a matching baseline.
-        var file = FakeProject.AddTunedCharacterFile(root, "mina");
-        var ledger = Path.Combine(root, "ked-sources.json");
-        var doc = JsonNode.Parse(File.ReadAllText(ledger))!;
-        var actor = doc["credits"]![1]!;
-        var baseline = actor["baseline"]!;
-        var settings = baseline["files"]![2]!;
-        settings["size"] = new FileInfo(file).Length;
-        settings["sha256"] = Hash(File.ReadAllBytes(file));
-        var id = Hash(System.Text.Encoding.UTF8.GetBytes(baseline.ToJsonString()));
-        actor["id"] = id;
-        actor["originId"] = id;
-        File.WriteAllText(ledger, doc.ToJsonString());
-        static string Hash(byte[] bytes) => Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(bytes));
-    });
 
     [Fact]
     public void C10_D06() => Run((w, root, _) =>
@@ -209,39 +142,5 @@ public sealed partial class OriginWindowTests
         Assert.Contains("기준 없음", Select(w, One));
         File.Delete(file);
         Assert.Contains("출처 미기록", Select(w, Night));
-    });
-
-    [Fact]
-    public void C14_PartialFailureAndRestore() => Run((w, root, bin) =>
-    {
-        var view = w.Editor;
-        Select(w, Night);
-        var outside = Path.GetDirectoryName(root)!;
-        var input = FakeProject.AddBytes(outside, "night.png", File.ReadAllBytes(Fixture("Blue.png")));
-        var second = FakeProject.AddBytes(outside, "other.png", File.ReadAllBytes(input));
-        var existing = FakeProject.AddPicture(root, "backgrounds", "other");
-        var original = File.ReadAllBytes(existing);
-        Reload(w);
-        Select(w, Night);
-        view.DropFiles("그림 배경", [input, second]);
-        view.SetIntakeReplace(0, true);
-        view.SetIntakeReplace(1, true);
-        File.Move(second, second + ".away");
-        view.ConfirmIntake();
-        HeadlessUi.Pump(view.Matching);
-        Assert.Contains("1개 실패", view.StatusText);
-        Assert.Contains("변경됨", Text(w));
-        Assert.Contains("가져올 파일이나 폴더를 찾을 수 없습니다", view.StatusText);
-        Assert.Equal(original, File.ReadAllBytes(existing));
-        Assert.Contains("출처 미기록", Select(w, "assets/backgrounds/other.png"));
-        Select(w, Night);
-        view.RemoveItem("그림 배경", "night");
-        HeadlessUi.Pump(view.Asking);
-        view.ConfirmRemoval();
-        HeadlessUi.Pump(view.Matching);
-        Assert.False(view.OpenAsset(Night));
-        File.Move(Directory.GetFiles(bin.Folder, "1-*").Single(), Path.Combine(root, Night));
-        Reload(w);
-        Assert.Contains("변경됨", Select(w, Night));
     });
 }

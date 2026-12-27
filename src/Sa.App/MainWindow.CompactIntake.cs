@@ -8,7 +8,7 @@ namespace Sa.App;
 
 public sealed partial class AssetsView
 {
-    private void ShowCompactIntake(IntakePlan initial, IReadOnlyDictionary<string, string>? errors = null)
+    private void ShowIntake(IntakePlan initial, IReadOnlyDictionary<string, string>? errors = null)
     {
         var plan = initial;
         int decoding = 0;
@@ -66,7 +66,7 @@ public sealed partial class AssetsView
             var state = Hint("");
             states.Add(state);
             var fields = new StackPanel { Spacing = 4 };
-            if (item.SourceHash != null && item.Width > 0)
+            if (item.SourceHash != null && target.Kind != IntakeKind.Sound)
             {
                 decoding++;
                 var image = Thumbnails.Create(item.Source, 40, 28, 96, ok =>
@@ -93,13 +93,8 @@ public sealed partial class AssetsView
         void Update(IntakePlan next)
         {
             plan = _intake = next;
-            IntakeSheet = new(plan.Title, plan.Notice, null,
-                [.. plan.Items.Select(i => new IntakeRowView(i.SourceName, i.Name, i.State, i.Why, i.Note, false))],
-                plan.PlaceCount);
             path.Text = "저장 위치 · " + AssetProject.Relative(plan.Target.Project, plan.Target.Folder) + "/";
-            note.Text = plan.Target.Kind == IntakeKind.Emoji
-                ? "이미지만 추가합니다. 동작은 Character Rig에서 설정하세요. 중복은 건너뜁니다."
-                : "기존 파일은 유지합니다. 이름이 같으면 건너뜁니다.";
+            note.Text = plan.Notice ?? "기존 파일은 유지합니다. 이름이 같으면 건너뜁니다.";
             for (int i = 0; i < states.Count; i++)
             {
                 var item = plan.Items[i];
@@ -133,6 +128,7 @@ public sealed partial class AssetsView
             Padding = new Thickness(10), Margin = new Thickness(6), CornerRadius = new CornerRadius(8),
             MaxWidth = 460, MaxHeight = 680, VerticalAlignment = VerticalAlignment.Center, Child = panel
         };
+        _body.IsEnabled = false;
         _sheet.IsVisible = true;
         cancel.Focus();
     }

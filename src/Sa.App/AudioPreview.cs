@@ -14,33 +14,23 @@ internal sealed class AudioPreview(WavPreview source, Func<WavInfo, IAudioOutput
 {
     private IAudioOutput? _output;
     private long _cursor;
-    private readonly Queue<long> _ends = new();
-    public long Position { get; private set; }
+    private int _pending;
     public bool Playing { get; private set; }
-    public double Volume { get; set; } = 0.7;
-    public bool Loop { get; set; }
 
     public void Toggle()
     {
-        if (Position >= source.Info.Frames) Seek(0);
-        if (_output != null) _output.Pause(Playing);
+        _output?.Pause(Playing);
         Playing = !Playing;
-        Tick();
-    }
-
-    public void Seek(long frame)
-    {
-        _output?.Dispose();
-        _output = null;
-        _ends.Clear();
-        Position = _cursor = Math.Clamp(frame, 0, source.Info.Frames);
         Tick();
     }
 
     public void Stop()
     {
         Playing = false;
-        Seek(0);
+        _output?.Dispose();
+        _output = null;
+        _pending = 0;
+        _cursor = 0;
     }
 
     public void Tick()
@@ -48,20 +38,15 @@ internal sealed class AudioPreview(WavPreview source, Func<WavInfo, IAudioOutput
         if (!Playing) return;
         var info = source.Info;
         _output ??= open(info);
-        while (_ends.Count > 0 && _output.TryFinish()) Position = _ends.Dequeue();
-        while (_ends.Count < 4)
+        while (_pending > 0 && _output.TryFinish()) _pending--;
+        while (_pending < 4 && _cursor < info.Frames)
         {
-            if (_cursor >= info.Frames)
-            {
-                if (!Loop) break;
-                _cursor = 0;
-            }
             int count = (int)Math.Min(info.Frames - _cursor, Math.Max(1, info.SampleRate / 20));
-            _output.Enqueue(source.ReadPcm(_cursor, count, Volume));
+            _output.Enqueue(source.ReadPcm(_cursor, count, 0.7));
             _cursor += count;
-            _ends.Enqueue(_cursor);
+            _pending++;
         }
-        if (_ends.Count == 0) Stop();
+        if (_pending == 0) Stop();
     }
 
     public void Dispose()

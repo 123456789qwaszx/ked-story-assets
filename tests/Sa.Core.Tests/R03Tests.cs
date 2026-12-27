@@ -57,13 +57,13 @@ public sealed class R03Tests
         var replace = plan.WithName(0, "SE/bELL").WithReplace(0, true);
         Assert.Equal(original, Assert.Single(AssetIntake.Apply(replace, outside).Placed).Destination);
         Assert.Equal(File.ReadAllBytes(source), File.ReadAllBytes(original));
-        var added = AssetIntake.Plan(target.InFolder("Se"), [source]).WithName(0, "Night/BELL");
+        var added = AssetIntake.Plan(target, [source]).WithName(0, "Se/Night/BELL");
         Assert.Single(AssetIntake.Apply(added, outside).Placed);
         var sounds = AssetLibrary.Read(project).Sounds;
         Assert.Equal(["se/bell", "se/night/bell"], sounds.Select(s => s.Key));
         Assert.Equal(original, sounds[0].File);
-        Assert.Equal("assets/audio/Se/night/bell.wav", AssetProject.Relative(project, sounds[1].File));
-        Assert.Equal(IntakeState.Blocked, AssetIntake.Plan(target.InFolder("../escape"), [source]).Items[0].State);
+        Assert.Equal("assets/audio/se/night/bell.wav", AssetProject.Relative(project, sounds[1].File).ToLowerInvariant());
+        Assert.Equal(IntakeState.Blocked, AssetIntake.Plan(target, [source]).WithName(0, "../escape").Items[0].State);
     }
 
     [Fact]
@@ -99,7 +99,7 @@ public sealed class R03Tests
         foreach (var image in library.Emojis)
         {
             Assert.Single(AssetUsage.Of(match)!.UsesOf(UseKind.EmojiImage, image.Key));
-            Assert.Equal(2, AssetRemoval.UsesOf(AssetRemoval.ForPicture(library, "이모지", null, image), match).Count);
+            Assert.Equal(2, AssetReferences.UsesOf(AssetReferences.ForPicture(library, null, image), match).Count);
         }
         var motion = new ScriptUse("motion", "nod", "scene", "game/script/scene.yarn", "ln", "motion");
         Assert.Null(AssetUsage.Of(Read(motion)));

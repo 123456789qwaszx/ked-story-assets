@@ -1,3 +1,6 @@
+using Avalonia.Controls;
+using Avalonia.VisualTree;
+using Avalonia.Interactivity;
 using Sa.Core;
 using Sa.Core.Tests;
 
@@ -44,71 +47,34 @@ public sealed class L08Tests
             try
             {
                 HeadlessUi.Pump(editor.Matching);
-                Assert.StartsWith("대본 참조", editor.MatchText);
-                Assert.Equal("배경 unused", Assert.Single(editor.FindingViews).Title);
-                editor.SelectTab(1);
-                editor.RemoveItem("그림 배경", "field");
-                HeadlessUi.Pump(editor.Asking);
-                Assert.Equal("그래도 휴지통으로", editor.RemovalSheet!.ConfirmText);
-                Assert.Equal("z_depart_room · game/script/z_depart_room.yarn · 줄 demo_001 (bg_spawn)", Assert.Single(editor.RemovalSheet.Uses));
-                editor.CloseSheet();
-
-                File.Delete(location);
-                editor.RemoveItem("그림 배경", "field");
-                HeadlessUi.Pump(editor.Asking);
-                Assert.Equal("확인 대기", editor.RemovalSheet!.ConfirmText);
-                editor.ConfirmRemoval();
-                Assert.True(File.Exists(field));
-                editor.CloseSheet();
-
-                File.WriteAllText(location, Environment.GetEnvironmentVariable("L08_ST"));
-                File.Move(field, field + ".bak");
-                editor.ReloadIfChanged();
-                HeadlessUi.Pump(editor.Matching);
-                int index = editor.FindingViews.ToList().FindIndex(f => f.Title == "배경 field");
-                editor.Act(index, AssetsView.StoryToolsAction);
+                Assert.True(editor.OpenAsset(field));
+                w.UpdateLayout();
+                w.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "CompactUses")
+                    .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                Button Link() => w.GetVisualDescendants().OfType<Button>()
+                    .Single(b => (b.Content as TextBlock)?.Text?.Contains("demo_001") == true);
+                w.UpdateLayout();
+                Link().RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 Assert.Equal(Path.Combine(project, "story", "staging"), Assert.Single(outside.Opened));
                 Assert.Equal("demo_001", outside.LastLine);
 
+                void Refresh()
+                {
+                    editor.Reload();
+                    HeadlessUi.Pump(editor.Matching);
+                    w.UpdateLayout();
+                }
+                File.Delete(location);
+                Refresh();
+                Assert.Contains(w.GetVisualDescendants().OfType<Button>(), b => b.Name == "RetryUsage");
+                File.WriteAllText(location, Environment.GetEnvironmentVariable("L08_ST"));
+                Refresh();
+                Assert.True(Link().IsEnabled);
                 File.Delete(yarn);
-                editor.ReloadIfChanged();
-                HeadlessUi.Pump(editor.Matching);
-                Assert.StartsWith("대본 검사 실패", editor.MatchText);
-                Assert.DoesNotContain(editor.FindingViews, f => f.Title == "배경 unused");
+                Refresh();
+                Assert.Contains(w.GetVisualDescendants().OfType<TextBlock>(), t => t.Text?.Contains("사용처 미확인") == true);
             }
             finally { w.Close(); }
-        });
-    }
-
-    [Fact]
-    public void ProjectSwitchClearsPendingRemovalAndUsage()
-    {
-        using Bench bench = new();
-        var a = FakeProject.Make(bench.Work, "첫 작품");
-        var b = FakeProject.Make(bench.Work, "둘째 작품");
-        foreach (string root in new[] { a, b }) FakeProject.AddPicture(root, "backgrounds", "field");
-        var scripts = FakeScripts.Uses(new ScriptUse("background", "field", "first", "game/script/first.yarn", "demo_001", "bg_spawn"));
-        HeadlessUi.Run(() =>
-        {
-            var w = new MainWindow(a, scripts, new FakeOutside());
-            w.Show();
-            var editor = w.Editor;
-            try
-            {
-                HeadlessUi.Pump(editor.Matching);
-                Assert.Equal("사용처 · first", Assert.Single(editor.PictureSections[0].Scenes));
-                scripts.Hold();
-                editor.RemoveItem("그림 배경", "field");
-                var pending = editor.Asking;
-                scripts.Answer = ScriptMatch.Of([], []);
-                editor.OpenProject(b);
-                Assert.Empty(Assert.Single(editor.PictureSections[0].Scenes));
-                scripts.Release();
-                HeadlessUi.Pump(Task.WhenAll(pending, editor.Matching));
-                Assert.Null(editor.RemovalSheet);
-                Assert.Equal("사용처 없음", Assert.Single(editor.PictureSections[0].Scenes));
-            }
-            finally { scripts.Release(); w.Close(); }
         });
     }
 }

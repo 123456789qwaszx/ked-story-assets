@@ -25,24 +25,16 @@ public sealed record ScriptUse(string Catalog, string Name, string? Scene, strin
 public sealed record ScriptProblem(string File, string Why);
 
 /// <summary>
-/// <b>대본과 맞댄 결과</b> — 맞댔다(대본이 부르는 것의 목록) 또는 맞대지 못했다(까닭). 던지지 않는다 — 맞대지 못해도 폴더만 보는 점검은 그대로 선다.
+/// <b>대본과 맞댄 결과</b> — 맞댔다(대본이 부르는 것의 목록) 또는 맞대지 못했다(까닭). 던지지 않는다.
 /// </summary>
 public sealed record ScriptMatch(IReadOnlyList<ScriptUse> Uses, IReadOnlyList<ScriptProblem> Problems, string? Why)
 {
-    /// <summary>점검 탭에 뜨는 한 줄 — 맞대는 동안.</summary>
-    public const string MatchingText = "대본 검사 중…";
-
     /// <summary>맞댔는가. 거짓이면 <see cref="Why"/>가 까닭이다.</summary>
     public bool Matched => Why is null;
 
     public static ScriptMatch Of(IReadOnlyList<ScriptUse> uses, IReadOnlyList<ScriptProblem> problems) => new(uses, problems, null);
 
     public static ScriptMatch Failed(string why) => new([], [], why);
-
-    /// <summary>점검 탭에 뜨는 한 줄 — 맞댔는지 · 못 맞댔으면 왜.</summary>
-    public string Describe() => Matched
-        ? $"대본 참조 {Uses.Count(u => u.Scene != null)}곳 · Story Tools · game/script"
-        : $"대본 검사 실패 · {Why}. 프로젝트 폴더만 검사했습니다.";
 }
 
 /// <summary>대본에 묻는 쪽 — 진짜는 <see cref="StScriptQuery"/>(<c>st</c>를 부른다), 시험은 가짜를 준다.</summary>

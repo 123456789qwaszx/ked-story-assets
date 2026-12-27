@@ -16,7 +16,7 @@ public enum IntakeKind
 }
 
 /// <summary>
-/// 넣을 곳 — 재료가 들어갈 폴더와 그 꼴. 탭이 정한다(그림 탭의 종류 칸 · 인물 탭의 옷 칸 · 소리 탭).
+/// 넣을 곳 — 재료가 들어갈 폴더와 그 꼴.
 /// </summary>
 /// <param name="Folder">들어갈 폴더(절대 경로) — 이 폴더 <b>안</b>만 가리킨다. 없으면 넣을 때 만든다.</param>
 /// <param name="Label">사람이 읽는 이름 — "배경" · "소리" · "maru의 옷 b".</param>
@@ -30,17 +30,6 @@ public sealed record IntakeTarget(IntakeKind Kind, string Folder, string Label, 
         IntakeKind.Popup => AssetKind.Popup, IntakeKind.CutInPanel => AssetKind.CutInPanel,
         _ => throw new ArgumentOutOfRangeException(nameof(Kind))
     };
-
-    internal string Prefix { get; private init; } = "";
-
-    public IntakeTarget InFolder(string folder)
-    {
-        if (folder.Length == 0) return this;
-        var prefix = folder.Normalize().ToLowerInvariant() + "/";
-        var existing = Existing.Where(e => e.Key.StartsWith(prefix, StringComparison.Ordinal))
-            .ToDictionary(e => e.Key[prefix.Length..], e => e.Value, StringComparer.Ordinal);
-        return this with { Folder = Path.Combine(Folder, folder), Existing = existing, Prefix = prefix };
-    }
 
     public string Project { get; private init; } = "";
 
@@ -69,27 +58,15 @@ public sealed record IntakeTarget(IntakeKind Kind, string Folder, string Label, 
             Keys(library.Sounds.Select(s => (s.Key, s.File)))) { Project = library.Project };
     }
 
-    /// <summary>
-    /// 인물의 옷 하나 — 있는 옷이면 그 폴더(이름의 대소문자 그대로), 없는 옷이면 새 폴더(소문자 — 플레이어가 소문자로 맞춘다).
-    /// </summary>
+    // 표정은 현재 목록에 있는 그림만 교체한다.
     public static IntakeTarget Outfit(Character character, string outfit)
     {
-        string key = outfit.Trim().Normalize().ToLowerInvariant();
-
-        if (character.Outfits.FirstOrDefault(o => o.Key == key) is { Expressions.Count: > 0 } found)
-        {
-            string folder = Path.GetDirectoryName(found.Expressions[0].File)!;
-            return new IntakeTarget(IntakeKind.Expression, folder, $"{character.Key}의 의상 {key}", Keys(found.Expressions.Select(e => (e.Code, e.File))))
-                { Prefix = $"{character.Key}/{key}/", Project = PortraitRoot(character.Folder) };
-        }
-
-        return New(character.Folder, character.Key, key);
+        var found = character.Outfits.First(o => o.Key == outfit);
+        string folder = Path.GetDirectoryName(found.Expressions[0].File)!;
+        return new IntakeTarget(IntakeKind.Expression, folder, $"{character.Key}의 의상 {outfit}",
+            Keys(found.Expressions.Select(e => (e.Code, e.File))))
+            { Project = PortraitRoot(character.Folder) };
     }
-
-    /// <summary>아직 없는 인물 · 옷의 폴더 — 새 인물을 만들 때.</summary>
-    public static IntakeTarget New(string characterFolder, string character, string outfit)
-        => new(IntakeKind.Expression, Path.Combine(characterFolder, outfit), $"{character}의 의상 {outfit}", new Dictionary<string, string>())
-            { Prefix = $"{character}/{outfit}/", Project = PortraitRoot(characterFolder) };
 
     private static string PortraitRoot(string characterFolder) => Path.GetFullPath(Path.Combine(characterFolder, "..", "..", ".."));
 
@@ -127,10 +104,8 @@ public enum IntakeState
 /// </summary>
 /// <param name="Destination">들어갈 파일의 절대 경로. 막혔으면 <c>null</c>일 수 있다.</param>
 /// <param name="Existing">같은 이름의 옛 파일 — <see cref="IntakeState.Exists"/>일 때.</param>
-/// <param name="Note">덧붙이는 말 — "빈칸을 _로 바꿨다" · "이름이 번호가 아니라 31번으로".</param>
 public sealed record IntakeItem(
-    string Source, string Name, IntakeState State, string? Why, string? Destination, string? Existing = null, string? Note = null,
-    bool Replace = false, int Width = 0, int Height = 0)
+    string Source, string Name, IntakeState State, string? Why, string? Destination, string? Existing = null, bool Replace = false)
 {
     /// <summary>넣는가 — 넣을 것이거나, 같은 이름이 있는데 바꿔 넣기로 골랐다.</summary>
     public string? PreviousHash { get; internal init; }
@@ -174,12 +149,8 @@ public sealed class IntakePlan
     /// <summary>넣을 수.</summary>
     public int PlaceCount => Items.Count(item => item.WillPlace);
 
-    /// <summary>확인의 머리 — "배경으로 넣기 — 4개 중 2개".</summary>
-    public string Title => $"{Target.Label} 가져오기 · {Items.Count}개 중 {PlaceCount}개";
-
-    /// <summary>확인에 덧붙이는 말 — 이모지 그림이면 움직임은 Character Rig에서 붙인다. 없으면 <c>null</c>.</summary>
     public string? Notice => Target.Kind == IntakeKind.Emoji
-        ? $"그림만으로는 이모지가 생기지 않는다 — 이모지의 이름과 움직임은 {AssetProject.GameFolder}/{AssetProject.EmojisFileName}(Character Rig에서 붙인다)에 있다. 이 툴은 그 파일을 쓰지 않는다"
+        ? "이미지만 추가합니다. 동작은 Character Rig에서 설정하세요. 중복은 건너뜁니다."
         : null;
 
     /// <summary>그 파일의 이름을 고친 새 장.</summary>
@@ -194,18 +165,6 @@ public sealed class IntakePlan
         var inputs = _inputs.ToArray();
         inputs[index] = inputs[index] with { Problem = reason, Hash = null };
         return new IntakePlan(Target, Sources, _names, _replaces, inputs);
-    }
-
-    // Keep the checked input bytes when changing a pose number, excluding a row or adding more files.
-    public IntakePlan MapFaces(IntakeTarget target, IReadOnlyList<(string Source, string Code, bool Replace)> rows)
-    {
-        if (Target.Kind != IntakeKind.Expression || target.Kind != Target.Kind || target.Project != Target.Project)
-            throw new InvalidOperationException();
-        var snapshots = Sources.Select((file, i) => (file, input: _inputs[i])).ToDictionary(p => p.file, p => p.input);
-        return new IntakePlan(target, rows.Select(r => r.Source).ToArray(),
-            rows.Select((row, i) => (row.Code, i)).ToDictionary(p => p.i, p => p.Code),
-            Enumerable.Range(0, rows.Count).Where(i => rows[i].Replace).ToHashSet(),
-            rows.Select(r => snapshots.GetValueOrDefault(r.Source) ?? AssetIntake.Inspect(target, r.Source)).ToArray());
     }
 
     public IntakePlan WithPictureKind(AssetLibrary library, IntakeKind kind)
@@ -255,17 +214,10 @@ public sealed record IntakeResult(IReadOnlyList<IntakeItem> Placed, IReadOnlyLis
     }
 }
 
-/// <summary>새 인물 — 이름 · 첫 옷 · 표정 그림들. <see cref="Problem"/>이 있으면 만들지 않는다.</summary>
-public sealed record NewCharacterPlan(string Name, string Outfit, string? Problem, IntakePlan Pictures, string Folder)
-{
-    public bool CanCreate => Problem is null && Pictures.PlaceCount > 0;
-}
-
 /// <summary>
 /// <b>재료를 넣는 셈과 일</b>(N2) — 무엇을 어디에 어떤 이름으로 넣는가. 규칙은 플레이어와 같다(docs/PLAN.md §9.1) — 넣었다고 하면 플레이어도 읽는다.
 ///   · 그림은 PNG만(머리가 읽히는 것) · 소리는 플레이어가 읽는 WAV만(<see cref="WavHeader"/>의 까닭 그대로) — 바꿔 주지 않는다.
 ///   · 이름은 대소문자를 가리지 않는다 — 같은 이름이 있으면 「바꿔 넣기」(옛 파일을 휴지통으로 먼저)나 건너뛰기.
-///   · 표정은 한두 자리 숫자의 이름이면 그 번호, 아니면 그 옷의 마지막 번호 다음부터 파일 이름 차례로.
 ///   · 이름에 빈칸 · 따옴표가 들면 대본(<c>&lt;&lt;bg 이름&gt;&gt;</c>)에 적을 수 없다 — 빈칸은 <c>_</c>로, 따옴표는 걷은 이름을 권한다.
 ///   · 갈 자리는 그 종류 폴더 <b>안</b>만이다 — <c>..</c> · 절대 경로를 막는다.
 /// 넣기는 복사다 — 원본은 그대로. 한 파일씩 <c>&lt;이름&gt;.png.tmp</c>로 복사한 뒤 이름을 바꿔 넣는다(플레이어 · 도감이 반쯤 쓴 파일을 읽지 않게).
@@ -293,48 +245,6 @@ public static class AssetIntake
     /// <summary>넣기 전의 한 장을 셈한다. 파일을 건드리지 않는다.</summary>
     public static IntakePlan Plan(IntakeTarget target, IEnumerable<string> sources)
         => new(target, [.. sources.Distinct(StringComparer.Ordinal).OrderBy(Path.GetFileName, StringComparer.OrdinalIgnoreCase)], new Dictionary<int, string>(), new HashSet<int>());
-
-    /// <summary>그 옷 다음에 지을 옷의 이름 — <c>a</c>가 있으면 <c>b</c>(알파벳 차례로 비어 있는 첫 것).</summary>
-    public static string NextOutfit(Character character)
-    {
-        for (char letter = 'a'; letter <= 'z'; letter++)
-        {
-            if (character.Outfits.All(outfit => outfit.Key != letter.ToString()))
-            {
-                return letter.ToString();
-            }
-        }
-
-        return "new";
-    }
-
-    /// <summary>
-    /// 새 인물의 한 장 — 이름 · 첫 옷은 소문자로(플레이어가 소문자로 맞춘다). 같은 이름의 인물이 있거나 이름이 폴더 이름이 될 수 없으면 <see cref="NewCharacterPlan.Problem"/>.
-    /// </summary>
-    public static NewCharacterPlan PlanCharacter(AssetLibrary library, string name, string outfit, IEnumerable<string> sources)
-    {
-        string key = name.Trim().Normalize().ToLowerInvariant();
-        string outfitKey = outfit.Trim().Normalize().ToLowerInvariant();
-        string portraits = Path.Combine(library.Project, AssetProject.AssetsFolder, AssetProject.PortraitsFolder);
-        string folder = Path.Combine(portraits, key);
-        IntakePlan pictures = Plan(IntakeTarget.New(folder, key, outfitKey.Length > 0 ? outfitKey : "?"), sources);
-
-        return PlanCharacter(library, key, outfitKey, pictures);
-    }
-
-    public static NewCharacterPlan PlanCharacter(AssetLibrary library, string key, string outfitKey, IntakePlan pictures)
-    {
-        string folder = Path.Combine(library.Project, AssetProject.AssetsFolder, AssetProject.PortraitsFolder, key);
-        string? problem =
-            FolderNameProblem(key, "인물의 이름") ??
-            FolderNameProblem(outfitKey, "옷의 이름") ??
-            (pictures.Target.Kind != IntakeKind.Expression || pictures.Target.Folder != Path.Combine(folder, outfitKey)
-                || pictures.Target.Project != library.Project ? "인물 저장 위치를 확인하세요." : null) ??
-            (library.Characters.Any(c => c.Key == key) || Directory.Exists(folder) ? $"같은 이름의 인물이 있다 — {key}" : null) ??
-            (pictures.PlaceCount == 0 ? "넣을 표정 그림이 없다 — PNG를 끌어 놓거나 고른다" : null);
-
-        return new NewCharacterPlan(key, outfitKey, problem, pictures, folder);
-    }
 
     /// <summary>
     /// 넣는다 — 한 장 그대로. 「바꿔 넣기」는 옛 파일을 휴지통으로 먼저 보낸다(보내지 못하면 넣지 않는다). 던지지 않는다.
@@ -371,36 +281,6 @@ public static class AssetIntake
         }
 
         return new IntakeResult(placed, skipped, failed);
-    }
-
-    /// <summary>
-    /// 새 인물을 만든다 — 표정 그림을 넣고, 첫 표정의 높이로 「화면 높이에 맞추기」를 한 인물 파일을 쓴다(쓰는 길은 <see cref="CharacterFile.Write"/> 하나 —
-    /// 이미 있으면 덮지 않는다). 만들 수 없으면 넣지 않고 까닭을 돌려준다.
-    /// </summary>
-    public static (IntakeResult? Pictures, CharacterWrite? File, string? Problem) CreateCharacter(NewCharacterPlan plan, IOutside outside, IReadOnlyDictionary<string, string>? names = null)
-    {
-        if (!plan.CanCreate)
-        {
-            return (null, null, plan.Problem ?? "넣을 표정 그림이 없다");
-        }
-
-        if (Directory.Exists(plan.Folder)) return (null, null, "같은 이름의 인물이 생겼습니다. 다시 확인하세요.");
-        IntakeResult result = Apply(plan.Pictures, outside);
-
-        if (result.Placed.Count == 0)
-        {
-            return (result, null, "표정 그림을 하나도 넣지 못했다");
-        }
-
-        IntakeItem first = result.Placed.OrderBy(item => item.Name, StringComparer.Ordinal).First();
-        Character made = new(plan.Name, plan.Folder,
-            [new Outfit(plan.Outfit, [new Expression(first.Name, first.Destination!, first.Width, first.Height)])],
-            CharacterFile.Read(Path.Combine(plan.Folder, AssetProject.CharacterFileName)));
-        ScreenFit? fit = CharacterFit.ToScreenHeight(made);
-        CharacterValues values = fit is null ? CharacterValues.Default : CharacterValues.Default with { Scale = fit.Scale, Offset = new Point2(0, fit.OffsetY) };
-        if (names != null) values = WithPlacedNames(values, result, names);
-        CharacterWrite write = CharacterFile.Write(Path.Combine(plan.Folder, AssetProject.CharacterFileName), null, values);
-        return (result, write, null);
     }
 
     /// <summary>
@@ -472,14 +352,14 @@ public static class AssetIntake
 
     // ── 셈 ──────────────────────────────────────────────────────────────────
 
-    internal sealed record Input(string? Problem, int Width, int Height, string? Hash);
+    internal sealed record Input(string? Problem, string? Hash);
 
     internal static Input Inspect(IntakeTarget target, string source)
     {
-        var problem = Check(target, source, out int width, out int height);
+        var problem = Check(target, source);
         string? hash = problem == null ? Digest(source) : null;
         if (hash == null) problem ??= "원본 파일을 읽을 수 없습니다.";
-        return new Input(problem, width, height, hash);
+        return new Input(problem, hash);
     }
 
     internal static IReadOnlyList<IntakeItem> Compute(IntakeTarget target, IReadOnlyList<string> sources, IReadOnlyDictionary<int, string> names, IReadOnlySet<int> replaces,
@@ -488,23 +368,13 @@ public static class AssetIntake
         List<IntakeItem> items = [];
         HashSet<string> claimed = new(StringComparer.OrdinalIgnoreCase);
 
-        // 표정 — 숫자가 아닌 이름에 매길 번호는 그 옷의 마지막 번호와 이 장에서 숫자로 든 번호 다음부터.
-        int next = target.Kind == IntakeKind.Expression
-            ? target.Existing.Keys.Concat(sources.Select((s, i) => names.GetValueOrDefault(i) ?? Path.GetFileNameWithoutExtension(s)))
-                .Select(code => AssetLibrary.NormalizeExpressionCode(code))
-                .Where(code => code.Length > 0)
-                .Select(int.Parse)
-                .DefaultIfEmpty(0)
-                .Max() + 1
-            : 0;
-
         for (int i = 0; i < sources.Count; i++)
         {
             string source = sources[i];
             var input = inputs[i];
             IntakeItem item = input.Problem is { } blocked
                 ? new IntakeItem(source, names.GetValueOrDefault(i) ?? Path.GetFileNameWithoutExtension(source), IntakeState.Blocked, blocked, null)
-                : Name(target, source, names.GetValueOrDefault(i), ref next, input.Width, input.Height) with { SourceHash = input.Hash };
+                : Name(target, source, names.GetValueOrDefault(i)) with { SourceHash = input.Hash };
 
             if (item.State != IntakeState.Blocked && !claimed.Add(item.Name))
             {
@@ -524,11 +394,9 @@ public static class AssetIntake
         return items;
     }
 
-    // 파일 자체가 넣을 수 있는 것인가 — 아니면 까닭. 그림이면 크기를 읽어 둔다.
-    private static string? Check(IntakeTarget target, string source, out int width, out int height)
+    // 파일 자체가 넣을 수 있는 것인가 — 아니면 까닭.
+    private static string? Check(IntakeTarget target, string source)
     {
-        width = height = 0;
-
         if (Directory.Exists(source))
         {
             return "폴더다 — 파일을 넣는다";
@@ -556,73 +424,36 @@ public static class AssetIntake
             return OtherPictures.Contains(extension) ? "PNG가 아니다 — 플레이어는 PNG만 읽는다" : "그림이 아니다 — PNG만 넣는다";
         }
 
-        return PngHeader.TryReadSize(source, out width, out height) ? null : "PNG로 읽히지 않는다 — 깨졌다";
+        return PngHeader.TryReadSize(source, out _, out _) ? null : "PNG로 읽히지 않는다 — 깨졌다";
     }
 
     // 들어갈 이름과 자리.
-    private static IntakeItem Name(IntakeTarget target, string source, string? written, ref int next, int width, int height)
+    private static IntakeItem Name(IntakeTarget target, string source, string? written)
     {
         string stem = Path.GetFileNameWithoutExtension(source);
 
         if (target.Kind == IntakeKind.Expression)
         {
-            string? note = null;
-            string code;
-
-            if (written is not null)
-            {
-                code = AssetLibrary.NormalizeExpressionCode(written);
-
-                if (code.Length == 0)
-                {
-                    return new IntakeItem(source, written, IntakeState.Blocked, "표정의 이름은 한두 자리 숫자다(01)", null, Width: width, Height: height);
-                }
-            }
-            else if ((code = AssetLibrary.NormalizeExpressionCode(stem)).Length == 0)
-            {
-                if (next > 99)
-                {
-                    return new IntakeItem(source, stem, IntakeState.Blocked, "표정 번호가 99를 넘는다", null, Width: width, Height: height);
-                }
-
-                code = next.ToString("00", System.Globalization.CultureInfo.InvariantCulture);
-                next++;
-                note = $"이름이 번호가 아니라 {code}번으로";
-            }
-
-            try
-            {
-                var portrait = AssetKey.Parse(AssetKind.Portrait, target.Prefix + code);
-                return new IntakeItem(source, code, IntakeState.Add, null, NewPath(target, portrait), Note: note, Width: width, Height: height);
-            }
-            catch (FormatException e) { return new(source, code, IntakeState.Blocked, e.Message, null); }
+            string code = AssetLibrary.NormalizeExpressionCode(written ?? stem);
+            if (!target.Existing.TryGetValue(code, out var file))
+                return new(source, code, IntakeState.Blocked, "교체할 표정이 없습니다.", null);
+            return new(source, code, IntakeState.Add, null, file);
         }
 
         string name = written ?? SuggestName(stem);
-        string? changed = written is null && name != stem ? "대본에 적을 수 없는 글자(빈칸 · 따옴표)를 바꿨다" : null;
 
         if (NameProblem(name) is { } problem)
         {
-            return new IntakeItem(source, name, IntakeState.Blocked, problem, null, Width: width, Height: height);
+            return new IntakeItem(source, name, IntakeState.Blocked, problem, null);
         }
 
         try
         {
-            var key = AssetKey.Parse(target.ResourceKind, target.Prefix + name);
-            return new(source, key.Value[target.Prefix.Length..], IntakeState.Add, null, NewPath(target, key), Note: changed, Width: width, Height: height);
+            var key = AssetKey.Parse(target.ResourceKind, name);
+            return new(source, key.Value, IntakeState.Add, null, Path.GetFullPath(key.NewProjectPath(), target.Project));
         }
         catch (FormatException e) { return new(source, name, IntakeState.Blocked, e.Message, null); }
 
-    }
-
-    private static string NewPath(IntakeTarget target, AssetKey key)
-    {
-        string relative = key.NewProjectPath();
-        if (target.Prefix.Length == 0)
-            return Path.GetFullPath(relative, target.Project);
-        // Keep the real spelling of the selected directory, including an existing portrait outfit.
-        var local = key.Value[target.Prefix.Length..] + Path.GetExtension(relative);
-        return Path.GetFullPath(local, target.Folder);
     }
 
     private static string? Digest(string file)
@@ -659,7 +490,7 @@ public static class AssetIntake
             }
             if (item.SourceHash == null || item.SourceHash != Digest(temporary))
                 return "원본이 잠겼거나 달라졌습니다. 파일을 다시 선택하세요.";
-            if (item.Width > 0 && !PngHeader.HasEnd(temporary))
+            if (target.Kind != IntakeKind.Sound && !PngHeader.HasEnd(temporary))
                 return "PNG가 끝까지 기록되지 않았습니다. 기존 파일을 유지합니다.";
             if (item.State == IntakeState.Exists && item.Existing is { } old)
             {
@@ -704,23 +535,4 @@ public static class AssetIntake
             }
         }
     }
-
-    public static CharacterValues WithPlacedNames(CharacterValues values, IntakeResult result, IReadOnlyDictionary<string, string> labels)
-    {
-        var names = new Dictionary<string, string>(values.ExpressionNames);
-        foreach (var item in result.Placed)
-        {
-            if (!labels.TryGetValue(item.Source, out var name)) continue;
-            if (string.IsNullOrWhiteSpace(name)) names.Remove(item.Name);
-            else names[item.Name] = name.Trim();
-        }
-        return values with { ExpressionNames = names };
-    }
-
-    // 인물 · 옷의 이름 — 폴더 하나의 이름이어야 한다.
-    public static string? FolderNameProblem(string name, string what)
-        => name.Length == 0 ? $"{what}이 비었다"
-            : name.Contains('/') ? $"{what}에 /를 쓸 수 없다"
-            : NameProblem(name) is { } problem ? $"{what} — {problem}"
-            : null;
 }

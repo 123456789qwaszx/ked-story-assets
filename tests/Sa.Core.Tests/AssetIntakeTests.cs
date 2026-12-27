@@ -1,7 +1,7 @@
 namespace Sa.Core.Tests;
 
 /// <summary>
-/// 재료 넣기(N2) — 무엇을 어디에 어떤 이름으로 넣는가 · 막는 것 · 같은 이름 · 표정 번호 · 새 인물.
+/// 재료 넣기(N2) — 무엇을 어디에 어떤 이름으로 넣는가 · 막는 것 · 같은 이름.
 /// 넣은 뒤 다시 훑어 <see cref="AssetLibrary"/>가 읽는지가 끝이다(넣었다고 하면 플레이어도 읽는다). 프로젝트 · 그림 · 소리는 지어낸 것이다.
 /// </summary>
 public sealed class AssetIntakeTests
@@ -48,7 +48,7 @@ public sealed class AssetIntakeTests
         Assert.Equal(IntakeState.Add, item.State);
         Assert.Equal("market_night", item.Name);
         Assert.Equal(Path.Combine(project, "assets", "backgrounds", "market_night.png"), item.Destination);
-        Assert.Equal("배경 가져오기 · 1개 중 1개", plan.Title);
+        Assert.Equal(IntakeKind.Background, plan.Target.Kind);
 
         IntakeResult result = AssetIntake.Apply(plan, new FakeBin(bench.Work).AsOutside());
 
@@ -96,7 +96,6 @@ public sealed class AssetIntakeTests
 
         Assert.Equal("old_well", plan.Items[0].Name);
         Assert.Equal(IntakeState.Add, plan.Items[0].State);
-        Assert.NotNull(plan.Items[0].Note);
 
         // 사람이 고친 이름 — 빈칸은 막고, 하위 폴더는 이름의 일부, 밖은 막는다.
         Assert.Equal("빈칸 · 따옴표는 대본에 적을 수 없다 — _로 바꾼다", plan.WithName(0, "old well").Items[0].Why);
@@ -190,52 +189,10 @@ public sealed class AssetIntakeTests
         Assert.StartsWith("플레이어가 읽지 못하는 WAV다 — ", plan.Items[1].Why);
         Assert.Equal(IntakeState.Exists, plan.Items[2].State);
         Assert.Equal("WAV가 아니다 — 플레이어는 WAV만 읽는다", plan.Items[3].Why);
-        Assert.Equal("오디오 가져오기 · 4개 중 1개", plan.Title);
+        Assert.Equal(IntakeKind.Sound, plan.Target.Kind);
 
         AssetIntake.Apply(plan, new FakeBin(bench.Work).AsOutside());
         Assert.Equal(["door", "step"], AssetLibrary.Read(project).Sounds.Select(s => s.Key));
-    }
-
-    [Fact]
-    public void 표정은_숫자_이름이면_그_번호_아니면_마지막_번호_다음부터_파일_이름_차례로()
-    {
-        using Bench bench = new();
-        string project = FakeProject.Make(bench.Work);
-        FakeProject.AddExpression(project, "maru", "a", "01");
-        FakeProject.AddExpression(project, "maru", "a", "05");
-        Character maru = AssetLibrary.Read(project).Characters[0];
-
-        IntakePlan plan = AssetIntake.Plan(IntakeTarget.Outfit(maru, "a"),
-            [Png(bench.Work, "smile.png", 166, 184), Png(bench.Work, "7.png", 166, 184), Png(bench.Work, "angry.png", 166, 184), Png(bench.Work, "1.png", 166, 184)]);
-
-        // 파일 이름 차례 — 1 · 7 · angry · smile. 숫자는 그 번호(01은 이미 있다), 아닌 것은 07 다음부터.
-        Assert.Equal(["01", "07", "08", "09"], plan.Items.Select(i => i.Name));
-        Assert.Equal([IntakeState.Exists, IntakeState.Add, IntakeState.Add, IntakeState.Add], plan.Items.Select(i => i.State));
-        Assert.Equal("이름이 번호가 아니라 08번으로", plan.Items[2].Note);
-        Assert.Equal("maru의 의상 a 가져오기 · 4개 중 3개", plan.Title);
-        Assert.Equal("표정의 이름은 한두 자리 숫자다(01)", plan.WithName(2, "big").Items[2].Why);
-
-        AssetIntake.Apply(plan, new FakeBin(bench.Work).AsOutside());
-        Assert.Equal(["01", "05", "07", "08", "09"], AssetLibrary.Read(project).Characters[0].Outfits[0].Expressions.Select(e => e.Code));
-    }
-
-    [Fact]
-    public void 새_옷은_소문자_폴더로_만들고_다음_옷의_이름은_알파벳_차례다()
-    {
-        using Bench bench = new();
-        string project = FakeProject.Make(bench.Work);
-        FakeProject.AddExpression(project, "maru", "a", "01");
-        FakeProject.AddExpression(project, "maru", "c", "01");
-        Character maru = AssetLibrary.Read(project).Characters[0];
-
-        Assert.Equal("b", AssetIntake.NextOutfit(maru));
-
-        IntakePlan plan = AssetIntake.Plan(IntakeTarget.Outfit(maru, "B"), [Png(bench.Work, "x.png", 166, 184)]);
-        Assert.Equal("01", plan.Items[0].Name);
-        Assert.Equal(Path.Combine(maru.Folder, "b", "01.png"), plan.Items[0].Destination);
-
-        AssetIntake.Apply(plan, new FakeBin(bench.Work).AsOutside());
-        Assert.Equal(["a", "b", "c"], AssetLibrary.Read(project).Characters[0].Outfits.Select(o => o.Key));
     }
 
     [Fact]
@@ -249,52 +206,4 @@ public sealed class AssetIntakeTests
         Assert.Null(AssetIntake.Plan(IntakeTarget.Sounds(AssetLibrary.Read(project)), []).Notice);
     }
 
-    [Fact]
-    public void 새_인물은_소문자_폴더와_화면_높이에_맞춘_인물_파일로_만든다()
-    {
-        using Bench bench = new();
-        string project = FakeProject.Make(bench.Work);
-        AssetLibrary library = AssetLibrary.Read(project);
-
-        NewCharacterPlan plan = AssetIntake.PlanCharacter(library, "  Kasha ", "a", [Png(bench.Work, "02.png", 1660, 1845), Png(bench.Work, "happy.png", 1660, 1845)]);
-
-        Assert.True(plan.CanCreate);
-        Assert.Equal("kasha", plan.Name);
-        Assert.Equal(["02", "03"], plan.Pictures.Items.Select(i => i.Name));
-
-        (IntakeResult? pictures, CharacterWrite? file, string? problem) = AssetIntake.CreateCharacter(plan, new FakeBin(bench.Work).AsOutside());
-
-        Assert.Null(problem);
-        Assert.Equal(2, pictures!.Placed.Count);
-        Assert.Equal(CharacterWriteOutcome.Written, file!.Outcome);
-
-        Character kasha = Assert.Single(AssetLibrary.Read(project).Characters);
-        Assert.Equal("kasha", kasha.Key);
-        Assert.Equal(["02", "03"], kasha.Outfits[0].Expressions.Select(e => e.Code));
-        Assert.True(kasha.File.Exists);
-        Assert.Null(kasha.File.Problem);
-        Assert.Equal(0.585366, kasha.File.Values.Scale);
-        Assert.Equal(new Point2(0, 223.9024), kasha.File.Values.Offset);
-        Assert.Null(kasha.File.Values.Emoji);
-    }
-
-    [Fact]
-    public void 같은_이름의_인물이나_그림이_없으면_새_인물을_만들지_않는다()
-    {
-        using Bench bench = new();
-        string project = FakeProject.Make(bench.Work);
-        FakeProject.AddExpression(project, "maru", "a", "01");
-        AssetLibrary library = AssetLibrary.Read(project);
-        string png = Png(bench.Work, "01.png", 166, 184);
-
-        Assert.Equal("같은 이름의 인물이 있다 — maru", AssetIntake.PlanCharacter(library, "MARU", "a", [png]).Problem);
-        Assert.Equal("넣을 표정 그림이 없다 — PNG를 끌어 놓거나 고른다", AssetIntake.PlanCharacter(library, "dain", "a", []).Problem);
-        Assert.Equal("인물의 이름이 비었다", AssetIntake.PlanCharacter(library, " ", "a", [png]).Problem);
-        Assert.Equal("인물의 이름에 /를 쓸 수 없다", AssetIntake.PlanCharacter(library, "a/b", "a", [png]).Problem);
-        Assert.Equal("옷의 이름 — 빈칸 · 따옴표는 대본에 적을 수 없다 — _로 바꾼다", AssetIntake.PlanCharacter(library, "dain", "a b", [png]).Problem);
-
-        (_, _, string? problem) = AssetIntake.CreateCharacter(AssetIntake.PlanCharacter(library, "maru", "a", [png]), new FakeBin(bench.Work).AsOutside());
-        Assert.NotNull(problem);
-        Assert.Single(AssetLibrary.Read(project).Characters);
-    }
 }

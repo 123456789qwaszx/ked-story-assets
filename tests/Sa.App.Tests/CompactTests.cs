@@ -62,14 +62,13 @@ public sealed class CompactTests
     {
         string[] files() => Directory.GetFiles(project, "*", SearchOption.AllDirectories).Order().ToArray();
         var before = files().ToDictionary(f => f, File.ReadAllBytes);
-        w.Editor.ChooseStand(expression: "02");
-        Click(w, "CompactMode");
+        Assert.Equal(320, w.Width);
+        Assert.True(w.Editor.OpenAsset("assets/portraits/lily/a/02.png"));
         w.Width = width;
         w.Height = width == 280 ? 420 : 700;
         Update(w);
-        Assert.True(w.Editor.IsCompact);
         Assert.Equal(280, w.MinWidth);
-        Assert.Equal("02", w.Editor.Stand!.Expression);
+        Assert.EndsWith("02.png", w.Editor.SelectedFile);
         Click(w, "CompactSection0");
         var search = Visible<TextBox>(w,"CompactSearch");
         search.Text = "없는 그림";
@@ -79,14 +78,14 @@ public sealed class CompactTests
         search.Focus();
         w.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
         Update(w);
-        Assert.EndsWith("밤.png", w.Editor.CurrentPicture);
+        Assert.EndsWith("밤.png", w.Editor.SelectedFile);
         Click(w, "CompactSection1");
-        Assert.Contains("popups", w.Editor.CurrentPicture);
+        Assert.Contains("popups", w.Editor.SelectedFile);
         Click(w, "CompactSection3");
-        Assert.Equal("effects/bell", w.Editor.SoundKey);
+        Assert.EndsWith("bell.wav", w.Editor.SelectedFile);
         Click(w, "CompactSection0");
         Assert.Equal("시장/밤", search.Text);
-        Assert.Contains("backgrounds", w.Editor.CurrentPicture);
+        Assert.Contains("backgrounds", w.Editor.SelectedFile);
         Assert.True(Visible<ListBox>(w,"CompactList").Bounds.Height > 50);
         RenderShots.Save(w, $"A01-{width}");
         var list = Visible<ListBox>(w, "CompactList");
@@ -94,12 +93,11 @@ public sealed class CompactTests
         Click(w, "CompactFold");
         Assert.True(list.Bounds.Height > height);
         Click(w, "CompactFold");
-        Click(w, "WideMode");
-        Assert.Equal(1, w.Editor.SelectedTab);
-        Assert.EndsWith("밤.png", w.Editor.CurrentPicture);
-        Click(w, "CompactMode");
+        w.Width = 1180;
+        Update(w);
+        Assert.Same(list, Visible<ListBox>(w, "CompactList"));
+        Assert.EndsWith("밤.png", w.Editor.SelectedFile);
         Assert.Equal("시장/밤", search.Text);
-        Assert.Empty(outside.Started);
         Assert.Empty(outside.Opened);
         Assert.Equal(before.Keys.Order(), files());
         foreach (var (path, bytes) in before) Assert.Equal(bytes, File.ReadAllBytes(path));
@@ -108,10 +106,9 @@ public sealed class CompactTests
     [Fact]
     public void 폴더를_접고_다른_분류에_다녀온다() => Browse((w, _, _) =>
     {
-        Click(w, "CompactMode");
         Click(w, "CompactSection0");
         var list = Visible<ListBox>(w, "CompactList");
-        var folder = list.GetVisualDescendants().OfType<Button>().Single(b => b.Content?.ToString()?.EndsWith("시장") == true);
+        var folder = list.GetVisualDescendants().OfType<Button>().Single(b => (b.Content as TextBlock)?.Text?.EndsWith("시장") == true);
         folder.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Update(w);
         Click(w, "CompactSection1");
@@ -123,15 +120,13 @@ public sealed class CompactTests
     [Fact]
     public void 통합_검색으로_다른_분류의_파일을_선택한다() => Browse((w, _, _) =>
     {
-        Click(w, "CompactMode");
         w.KeyPress(Key.K, RawInputModifiers.Control, PhysicalKey.K, null);
         Update(w);
         var box = Visible<TextBox>(w, "GlobalQuery");
         box.Text = "bell";
         w.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
         Update(w);
-        Assert.Equal(2, w.Editor.SelectedTab);
-        Assert.Equal("effects/bell", w.Editor.SoundKey);
+        Assert.EndsWith("bell.wav", w.Editor.SelectedFile);
         Assert.NotNull(Visible<ListBox>(w, "CompactList").SelectedItem);
     });
     private sealed class Device : IAudioOutput
@@ -144,48 +139,12 @@ public sealed class CompactTests
     }
 
     [Fact]
-    public void 저장_대기와_확인창을_지키고_점검_후에도_되돌린다() => Browse((w, project, outside) =>
-    {
-        var editor = w.Editor;
-        string file = Path.Combine(project, "assets/portraits/lily/character.json");
-        FakeProject.AddTunedCharacterFile(project, "lily");
-        editor.Reload();
-        HeadlessUi.Pump(editor.Matching);
-        editor.SetEditorNumber("배율", 0.7);
-        w.ChangeMode(true);
-        Assert.False(editor.IsCompact);
-        Assert.Equal(0.5, CharacterFile.Read(file).Values.Scale);
-        var frame = new DispatcherFrame();
-        using var timeout = DispatcherTimer.RunOnce(() => frame.Continue = false, TimeSpan.FromMilliseconds(600));
-        Dispatcher.UIThread.PushFrame(frame);
-        Assert.Equal(0.7, CharacterFile.Read(file).Values.Scale);
-        editor.ChooseStand(expression: "02", background: "시장/밤");
-        Click(w, "CompactMode");
-        Click(w, "CompactCheck");
-        Assert.Equal(3, editor.SelectedTab);
-        Click(w, "CompactMode");
-        Click(w, "WideMode");
-        Assert.Equal(0, editor.SelectedTab);
-        Assert.Equal("02", editor.Stand!.Expression);
-        Assert.Equal("시장/밤", editor.Stand.Background);
-        editor.TraverseHistory(false);
-        Assert.Equal(0.5, CharacterFile.Read(file).Values.Scale);
-        editor.StartNewCharacter();
-        w.ChangeMode(true);
-        Assert.False(editor.IsCompact);
-        editor.CloseSheet();
-        Click(w, "CompactMode");
-        Assert.Empty(outside.Started);
-    });
-
-    [Fact]
     public void 오디오는_직접_재생하고_숨기거나_떠날_때_해제한다()
     {
         List<Device> devices = [];
         Browse((w, _, _) =>
         {
             w.Editor.OpenAudio = _ => { var d = new Device(); devices.Add(d); return d; };
-            Click(w, "CompactMode");
             Click(w, "CompactSection3");
             Assert.Empty(devices);
             Click(w, "CompactPlay");
@@ -201,7 +160,7 @@ public sealed class CompactTests
             var list = Visible<ListBox>(w, "CompactList");
             list.SelectedIndex = list.ItemCount - 1;
             Update(w);
-            Assert.Equal("effects/wind", w.Editor.SoundKey);
+            Assert.EndsWith("wind.wav", w.Editor.SelectedFile);
             Assert.True(devices[1].Closed);
             Click(w, "CompactPlay");
             Click(w, "CompactFold");
@@ -212,9 +171,9 @@ public sealed class CompactTests
             Assert.True(devices[3].Closed);
             Click(w, "CompactSection3");
             Click(w, "CompactPlay");
-            Click(w, "WideMode");
+            Click(w, "CompactUses");
             Assert.True(devices[4].Closed);
-            Click(w, "CompactMode");
+            Click(w, "CompactUses");
             Click(w, "CompactPlay");
             Assert.False(devices[5].Closed);
         });
@@ -225,7 +184,6 @@ public sealed class CompactTests
     public void 출력_장치_오류를_좁은_창에_표시한다() => Browse((w, _, _) =>
     {
         w.Editor.OpenAudio = _ => throw new IOException("장치 없음");
-        Click(w, "CompactMode");
         Click(w, "CompactSection3");
         Click(w, "CompactPlay");
         Assert.Equal("장치 없음", Visible<TextBlock>(w, "CompactMessage").Text);
@@ -239,7 +197,6 @@ public sealed class CompactTests
             FakeProject.AddPicture(project, AssetProject.PopupsFolder, $"긴이름으로만든그림파일테스트화면_{i:D2}");
         w.Editor.Reload();
         HeadlessUi.Pump(w.Editor.Matching);
-        Click(w, "CompactMode");
         Click(w, "CompactSection1");
         var scroll = Visible<ListBox>(w, "CompactList").FindDescendantOfType<ScrollViewer>()!;
         scroll.Offset = new(0, 175);
@@ -252,4 +209,46 @@ public sealed class CompactTests
         Assert.Equal(offset, scroll.Offset.Y, 1);
         RenderShots.Save(w, "A02-long");
     });
+
+    [Fact]
+    public void 빈_창에서_작품을_열고_외부_파일_선택과_검색을_같은_목록에서_처리한다()
+    {
+        using var bench = new Bench();
+        string project = FakeProject.Make(bench.Work);
+        string actor = FakeProject.AddExpression(project, "actor_1", "a", "03");
+        string settings = FakeProject.AddCharacterFile(project, "actor_1",
+            """{"format":"ked-character/1","expressions":{"03":"놀람"},"custom":true}""");
+        var original = File.ReadAllBytes(settings);
+        FakeProject.AddPicture(project, "backgrounds", "room");
+        HeadlessUi.Run(() =>
+        {
+            var w = new MainWindow(null, FakeScripts.None);
+            w.Show();
+            try
+            {
+                Assert.Equal(320, w.Width);
+                w.Editor.OpenProject(project);
+                HeadlessUi.Pump(w.Editor.Matching);
+                Update(w);
+                Assert.EndsWith("room.png", w.Editor.SelectedFile);
+                Click(w, "CompactFold");
+                Assert.True(w.Editor.OpenAsset(actor));
+                Update(w);
+                Assert.NotNull(Visible<ContentControl>(w, "CompactPreview").Content);
+                var list = Visible<ListBox>(w, "CompactList");
+                Assert.Contains(list.GetVisualDescendants().OfType<TextBlock>(), b => b.Text?.Contains("actor_1") == true);
+                Assert.Contains(list.GetVisualDescendants().OfType<TextBlock>(), b => b.Text?.Contains("놀람") == true);
+                Click(w, "CompactSection0");
+                w.KeyPress(Key.K, RawInputModifiers.Control, PhysicalKey.K, null);
+                Update(w);
+                Visible<TextBox>(w, "GlobalQuery").Text = "놀람";
+                w.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
+                Update(w);
+                Assert.Equal(actor, w.Editor.SelectedFile);
+                Assert.NotNull(Visible<ListBox>(w, "CompactList").SelectedItem);
+                Assert.Equal(original, File.ReadAllBytes(settings));
+            }
+            finally { w.Close(); }
+        });
+    }
 }

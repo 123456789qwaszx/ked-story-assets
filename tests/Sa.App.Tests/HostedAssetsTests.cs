@@ -26,8 +26,15 @@ public sealed class HostedAssetsTests
             try
             {
                 HeadlessUi.Pump(view.Matching);
-                view.DropFiles("옷 a", [source]);
-                view.SetIntakeReplace(0, true);
+                Assert.True(view.OpenAsset(old));
+                view.IntakePicker = _ => Task.FromResult<IReadOnlyList<string>>([source]);
+                void Press(string name)
+                {
+                    owner.UpdateLayout();
+                    view.GetVisualDescendants().OfType<Button>().Single(b => b.Name == name)
+                        .RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+                }
+                Press("CompactReplace");
                 owner.UpdateLayout();
                 var cancel = view.GetVisualDescendants().OfType<Button>().Single(b => b.Content as string == "취소");
                 Assert.Same(owner, TopLevel.GetTopLevel(cancel));
@@ -35,19 +42,19 @@ public sealed class HostedAssetsTests
                 Assert.Null(view.IntakeSheet);
                 Assert.Equal(before, File.ReadAllBytes(old));
                 Assert.Empty(bin.Trashed);
-                view.DropFiles("옷 a", [source]);
-                view.SetIntakeReplace(0, true);
-                view.ConfirmIntake();
+                Press("CompactReplace");
+                owner.UpdateLayout();
+                HeadlessUi.Pump(Thumbnails.Pending);
+                Press("ConfirmReplacement");
                 HeadlessUi.Pump(view.Matching);
                 Assert.Equal([old], bin.Trashed);
                 Assert.Equal(File.ReadAllBytes(source), File.ReadAllBytes(old));
-                Assert.Equal("12", view.Stand!.Expression);
+                Assert.Equal(old, view.SelectedFile);
                 owner.Content = null;
                 File.WriteAllBytes(old, before);
                 owner.Content = view;
                 HeadlessUi.Pump(view.Matching);
-                Assert.Equal("12", view.Stand!.Expression);
-                Assert.Equal("mina", view.CharacterDetail!.Key);
+                Assert.Equal(old, view.SelectedFile);
             }
             finally { owner.Close(); }
         });

@@ -94,8 +94,8 @@ public sealed class R03Tests
         Assert.Equal(16, library.Backgrounds.Single(p => p.Key == "night/room").Width);
 
         var replacement = FakeProject.AddBytes(bench.Work, "Room.png", FakePng.Make(24, 16));
-        var target = IntakeTarget.Pictures(library, IntakeKind.Background).InFolder("School");
-        var plan = AssetIntake.Plan(target, [replacement]).WithReplace(0, true);
+        var target = IntakeTarget.Pictures(library, IntakeKind.Background);
+        var plan = AssetIntake.Plan(target, [replacement]).WithName(0, "school/room").WithReplace(0, true);
         var placed = Assert.Single(AssetIntake.Apply(plan, new FakeBin(bench.Work).AsOutside()).Placed);
         Assert.NotNull(placed.Destination);
         Assert.Equal("assets/backgrounds/School/Room.PNG", AssetProject.Relative(root, placed.Destination));
@@ -114,7 +114,10 @@ public sealed class R03Tests
                     Assert.True(w.Editor.OpenAsset("assets/backgrounds/School/Room.PNG"));
                     Dispatcher.UIThread.RunJobs();
                     w.UpdateLayout();
-                    var link = w.GetVisualDescendants().OfType<Button>().First(b => b.Content as string ==
+                    w.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "CompactUses")
+                        .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    w.UpdateLayout();
+                    var link = w.GetVisualDescendants().OfType<Button>().First(b => (b.Content as TextBlock)?.Text ==
                         $"{scene} · game/script/{scene}.yarn · {line} · bg_spawn");
                     link.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     Assert.Equal(stage, Assert.Single(outside.Opened));
@@ -124,17 +127,23 @@ public sealed class R03Tests
                     File.Delete(declaration);
                     w.Editor.Reload();
                     HeadlessUi.Pump(w.Editor.Matching);
-                    w.Editor.RemoveItem("그림 배경", "school/room");
-                    HeadlessUi.Pump(w.Editor.Asking);
-                    Assert.Equal("확인 대기", w.Editor.RemovalSheet!.ConfirmText);
-                    w.Editor.ConfirmRemoval();
-                    Assert.Empty(outside.Bin.Trashed);
+                    w.UpdateLayout();
+                    AssertIncomplete(w, outside);
                     File.WriteAllText(declaration, previous);
                 }
                 finally { w.Close(); }
             });
             HeadlessUi.Run(() => VerifyEditorLine(Path.Combine(bench.Work, "settings.json"),
                 outside.Opened[0], outside.LastLine!));
+        }
+
+        static void AssertIncomplete(MainWindow w, FakeOutside outside)
+        {
+            var uses = w.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "CompactUses");
+            if (uses.Content as string == "사용처") uses.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            w.UpdateLayout();
+            Assert.Contains(w.GetVisualDescendants().OfType<TextBlock>(), t => t.Text?.Contains("사용처 미확인") == true);
+            Assert.Empty(outside.Bin!.Trashed);
         }
 
         void Reject(string json)
@@ -150,11 +159,8 @@ public sealed class R03Tests
                 try
                 {
                     HeadlessUi.Pump(w.Editor.Matching);
-                    w.Editor.RemoveItem("그림 배경", "school/room");
-                    HeadlessUi.Pump(w.Editor.Asking);
-                    Assert.Equal("확인 대기", w.Editor.RemovalSheet!.ConfirmText);
-                    w.Editor.ConfirmRemoval();
-                    Assert.Empty(outside.Bin.Trashed);
+                    w.UpdateLayout();
+                    AssertIncomplete(w, outside);
                 }
                 finally { w.Close(); }
             });

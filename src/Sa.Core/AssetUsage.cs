@@ -27,7 +27,7 @@ public enum UseKind
 }
 
 /// <summary>
-/// <b>대본이 부르는 것과 폴더를 맞댄 모습</b> — 점검(§5의 1 · 7)과 화면(그림 · 소리 탭의 "사용 장면")이 함께 본다.
+/// <b>대본이 부르는 것과 폴더를 맞댄 모습</b>.
 /// 대본의 이름을 폴더의 키로 맞추는 규칙은 플레이어와 같다(docs/PLAN.md §9.1):
 ///   그림 · 소리 · 인물 · 옷은 대소문자를 가리지 않는다 · 표정 번호는 두 자리로 · 이모지의 이름은 대소문자를 가린다.
 /// 소리의 키는 assets/audio/ 기준이다.
@@ -88,16 +88,4 @@ public sealed class AssetUsage
     /// <summary>그 재료(폴더의 키)를 부르는 곳 — 대본의 차례.</summary>
     public IReadOnlyList<ScriptUse> UsesOf(UseKind kind, string key)
         => _byKey.TryGetValue((kind, key), out List<ScriptUse>? uses) ? uses : [];
-
-    /// <summary>그 재료를 사용처 · — 겹치지 않게 · 이름 순.</summary>
-    public IReadOnlyList<string> ScenesOf(UseKind kind, string key)
-        => UsesOf(kind, key).Select(use => use.Scene ?? (use.Resolved == null ? NoScene : use.File)).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList();
-
-    /// <summary>그 소리를 부르는 커맨드의 목록 — <c>bgm</c> · <c>sfx</c> · <c>voice</c> 가운데.</summary>
-    public IReadOnlySet<string> SoundCatalogsOf(string key)
-        => UsesOf(UseKind.Sound, key).Select(use => use.Catalog).ToHashSet(StringComparer.Ordinal);
-
-    /// <summary>화면의 한 줄 — "사용처 · dune_bazaar" · "사용처 없음".</summary>
-    public string ScenesText(UseKind kind, string key)
-        => ScenesOf(kind, key) is { Count: > 0 } scenes ? "사용처 · " + string.Join(" · ", scenes) : "사용처 없음";
 }

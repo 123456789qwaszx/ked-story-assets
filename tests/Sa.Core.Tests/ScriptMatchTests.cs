@@ -42,7 +42,6 @@ public sealed class ScriptMatchTests
         using Bench bench = new();
         var project = FakeProject.Make(bench.Work);
         FakeProject.AddSound(project, "theme");
-        Assert.DoesNotContain(AssetChecks.Run(AssetLibrary.Read(project), partial), f => f.Rule == CheckRule.NotCalled);
     }
 
     [Fact]
@@ -77,7 +76,6 @@ public sealed class ScriptMatchTests
         Assert.Equal("game/script/loose.yarn", match.Uses[2].Where);
         Assert.Equal("game/script/moon_01.yarn · 줄 mn01_001", match.Uses[0].Where);
         Assert.Equal(new ScriptProblem("game/script/broken.yarn", "UTF-8이 아니다"), Assert.Single(match.Problems));
-        Assert.StartsWith("대본 참조 4곳", match.Describe());
     }
 
     [Fact]
@@ -87,8 +85,6 @@ public sealed class ScriptMatchTests
 
         Assert.False(match.Matched);
         Assert.Contains("st가 assets를 모른다 — st-assets/3 지원 Story Tools", match.Why);
-        Assert.StartsWith("대본 검사 실패 · st가 assets를 모른다", match.Describe());
-        Assert.EndsWith("프로젝트 폴더만 검사했습니다.", match.Describe());
     }
 
     [Fact]
@@ -168,10 +164,7 @@ public sealed class ScriptMatchTests
         AssetUsage usage = AssetUsage.Of(match)!;
 
         Assert.Equal(3, usage.UsesOf(UseKind.Background, "night_lane").Count);
-        Assert.Equal(new[] { "(장면 미지정)", "moon", "sun" }, usage.ScenesOf(UseKind.Background, "night_lane").ToArray());
-        Assert.Equal("사용처 · (장면 미지정) · moon · sun", usage.ScenesText(UseKind.Background, "night_lane"));
-        Assert.Equal("사용처 없음", usage.ScenesText(UseKind.Background, "dune"));
-        Assert.Equal(new[] { "bgm", "sfx" }, usage.SoundCatalogsOf("theme").Order().ToArray());
+        Assert.Equal(new[] { "bgm", "sfx" }, usage.UsesOf(UseKind.Sound, "theme").Select(u => u.Catalog).Order().ToArray());
 
         // 이모지의 이름은 대소문자를 가린다(플레이어가 그렇다).
         Assert.Single(usage.UsesOf(UseKind.Emoji, "Star"));

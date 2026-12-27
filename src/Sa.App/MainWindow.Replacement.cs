@@ -10,19 +10,14 @@ namespace Sa.App;
 
 public sealed partial class AssetsView
 {
-    private RemovalTarget? _replacement;
+    private AssetTarget? _replacement;
     private bool _pickingReplacement;
     private ContentControl? _replacementUses;
 
-    private RemovalTarget? SelectedReplacement()
+    private AssetTarget? SelectedReplacement()
     {
         if (_library == null || _disposed || _sheet.IsVisible || _finder.IsVisible) return null;
-        var file = ActiveFile(_library);
-        if (file == null) return null;
-        if (IsCompact) return _browser?.SelectedTarget is { } entry && entry.Path == file ? entry : null;
-        if (SelectedTab == 1 && _pictures.Selected.Count > 1) return null;
-        return _removables.Values.FirstOrDefault(t => t.Path == file &&
-            t.Kind is RemovalKind.Sound or RemovalKind.Expression or RemovalKind.Picture);
+        return _browser?.SelectedTarget;
     }
 
     private static bool CanReplace(string file)
@@ -45,20 +40,20 @@ public sealed partial class AssetsView
     private async Task ReplaceAsset()
     {
         if (_pickingReplacement || SelectedReplacement() is not { } selected) return;
-        var project = _library!.Project;
+        var library = _library;
         if (!CanReplace(selected.Path)) { SetStatus("선택한 파일을 교체할 수 없습니다."); return; }
         _pickingReplacement = true;
         try
         {
-            bool sound = selected.Kind == RemovalKind.Sound;
+            bool sound = selected.Kind == AssetTargetKind.Sound;
             var files = await PickFilesAsync(sound ? "교체할 WAV 선택" : "교체할 PNG 선택", sound, multiple: false);
-            if (files.Count == 0 || _library?.Project != project || SelectedReplacement()?.Path != selected.Path) return;
+            if (files.Count == 0 || _library != library || SelectedReplacement()?.Path != selected.Path) return;
             PrepareReplacement(selected, files);
         }
         finally { _pickingReplacement = false; }
     }
 
-    // Only the selected file consumes a drop. Other rows keep their parent import route.
+    // 선택한 파일과 미리보기만 교체 요청을 받는다.
     private void ReplacementDrop(Control control, string? row = null)
     {
         DragDrop.SetAllowDrop(control, true);
@@ -79,7 +74,7 @@ public sealed partial class AssetsView
         control.AddHandler(DragDrop.DragOverEvent, (_, e) =>
         {
             Route(e, false);
-            if (e.Handled && IsCompact) _browser?.HighlightReplacement(e.DragEffects == DragDropEffects.Copy);
+            if (e.Handled) _browser?.HighlightReplacement(e.DragEffects == DragDropEffects.Copy);
         });
         control.AddHandler(DragDrop.DragLeaveEvent, (_, _) => _browser?.HighlightReplacement(null));
         control.AddHandler(DragDrop.DropEvent, (_, e) =>
@@ -89,7 +84,7 @@ public sealed partial class AssetsView
         });
     }
 
-    private void PrepareReplacement(RemovalTarget selected, IReadOnlyList<string> files)
+    private void PrepareReplacement(AssetTarget selected, IReadOnlyList<string> files)
     {
         if (_library is not { } library || _sheet.IsVisible) return;
         if (files.Count != 1) { SetStatus("교체할 파일 하나만 선택하세요."); return; }
@@ -101,9 +96,9 @@ public sealed partial class AssetsView
         }
         var target = selected.Kind switch
         {
-            RemovalKind.Sound => IntakeTarget.Sounds(library),
-            RemovalKind.Expression => IntakeTarget.Outfit(library.Characters.Single(c => c.Key == selected.Character), selected.Outfit!),
-            RemovalKind.Picture => IntakeTarget.Pictures(library, selected.Use switch
+            AssetTargetKind.Sound => IntakeTarget.Sounds(library),
+            AssetTargetKind.Expression => IntakeTarget.Outfit(library.Characters.Single(c => c.Key == selected.Character), selected.Outfit!),
+            AssetTargetKind.Picture => IntakeTarget.Pictures(library, selected.Use switch
             {
                 UseKind.Background => IntakeKind.Background, UseKind.Popup => IntakeKind.Popup,
                 UseKind.CutInPanel => IntakeKind.CutInPanel, _ => IntakeKind.Emoji
@@ -126,13 +121,10 @@ public sealed partial class AssetsView
         ShowReplacement(plan, selected);
     }
 
-    private void ShowReplacement(IntakePlan plan, RemovalTarget selected)
+    private void ShowReplacement(IntakePlan plan, AssetTarget selected)
     {
         var item = plan.Items[0];
-        bool narrow = Bounds.Width < 540;
         bool sound = plan.Target.Kind == IntakeKind.Sound;
-        IntakeSheet = new("자료 교체", null, null,
-            [new(item.SourceName, item.Name, item.State, null, null, true)], 1);
         var confirm = ActionButton("교체하기", () =>
         {
             if (_intake == plan) ConfirmIntake();
@@ -157,7 +149,7 @@ public sealed partial class AssetsView
             }
             else
             {
-                var image = Thumbnails.Create(file, narrow ? 88 : 218, narrow ? 68 : 136, 480, ok =>
+                var image = Thumbnails.Create(file, 88, 68, 480, ok =>
                 {
                     if (!incoming || _intake != plan) return;
                     confirm.IsEnabled = ok;
@@ -204,10 +196,11 @@ public sealed partial class AssetsView
         _sheet.Child = new Border
         {
             Background = SheetBrush, BorderBrush = LineBrush, BorderThickness = new Thickness(1),
-            Padding = new Thickness(narrow ? 10 : 18), Margin = new Thickness(narrow ? 6 : 22),
+            Padding = new Thickness(10), Margin = new Thickness(6),
             CornerRadius = new CornerRadius(8), MaxWidth = 560, VerticalAlignment = VerticalAlignment.Center, MaxHeight = sound ? 430 : 550,
             Child = panel
         };
+        _body.IsEnabled = false;
         _sheet.IsVisible = true;
         cancel.Focus();
     }

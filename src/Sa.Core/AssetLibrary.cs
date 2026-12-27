@@ -20,7 +20,7 @@ public sealed record Expression(string Code, string File, int Width, int Height)
 public sealed record Outfit(string Key, IReadOnlyList<Expression> Expressions);
 
 /// <summary>인물 하나 — <c>assets/portraits/&lt;인물&gt;/</c>. 이름은 폴더 이름(소문자), 옷은 이름 순.</summary>
-public sealed record Character(string Key, string Folder, IReadOnlyList<Outfit> Outfits, CharacterFileRead File)
+public sealed record Character(string Key, string Folder, IReadOnlyList<Outfit> Outfits, IReadOnlyDictionary<string, string> ExpressionNames)
 {
     public int ExpressionCount => Outfits.Sum(outfit => outfit.Expressions.Count);
 }
@@ -72,7 +72,7 @@ public sealed record EmojiMotions(bool Exists, IReadOnlyList<string> SpriteKeys,
 }
 
 /// <summary>
-/// <b>프로젝트의 재료를 훑은 모습</b> — 화면은 이것을 그리고, 점검(<see cref="AssetChecks"/>)은 이것을 본다.
+/// <b>프로젝트의 재료를 훑은 모습</b>.
 ///
 /// 폴더가 진실이다 — 따로 적어 두는 목록이 없다. <see cref="Read"/>를 다시 부르면 지금의 폴더가 나온다.
 /// 읽기만 한다. 아무것도 고치지 않는다.
@@ -193,23 +193,6 @@ public sealed record AssetLibrary(
         }
 
         return stamp.ToString();
-    }
-
-    // 다른 파일의 외부 변경은 다음 활성화 시 감지하도록 인물 파일의 표식만 바꾼다.
-    public static string AfterWrite(string stamp, string file)
-    {
-        string prefix = file + "|";
-        int start = stamp.IndexOf(prefix, StringComparison.Ordinal);
-        if (start < 0) return stamp; // 새 파일은 다음 활성화 시 전체 목록에 반영한다.
-        int end = stamp.IndexOf('\n', start);
-        if (end < 0) return stamp;
-        try
-        {
-            FileInfo info = new(file);
-            string line = info.Exists ? $"{prefix}{info.Length}|{info.LastWriteTimeUtc.Ticks}\n" : "";
-            return stamp[..start] + line + stamp[(end + 1)..];
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return stamp; }
     }
 
     /// <summary>표정 번호를 두 자리로 — "2" → "02", "02" → "02". 그 밖은 빈 글(표정 번호가 아니다). 런타임 <c>PortraitResolver.NormalizeEmotionCode</c>와 같다.</summary>
@@ -358,7 +341,7 @@ public sealed record AssetLibrary(
                 .OrderBy(pair => pair.Key, StringComparer.Ordinal)
                 .Select(pair => new Outfit(pair.Key, pair.Value.OrderBy(expression => expression.Code, StringComparer.Ordinal).ToList()))
                 .ToList(),
-            CharacterFile.Read(Path.Combine(folder, AssetProject.CharacterFileName)));
+            CharacterFile.ReadNames(Path.Combine(folder, AssetProject.CharacterFileName)));
     }
 
     private static EmojiMotions ReadEmojiMotions(string file)

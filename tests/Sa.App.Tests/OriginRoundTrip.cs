@@ -60,26 +60,22 @@ public sealed partial class OriginWindowTests
                 var detail = Select(w, path);
                 Assert.Contains("가져올 때 기록 · 나래", detail);
                 Assert.Contains("현재 파일 · " + state, detail);
-                w.ChangeMode(true);
-                Assert.True(w.Editor.IsCompact);
                 Assert.Contains("현재 파일 · " + state, Text(w));
                 if (RenderShots.Enabled)
                 {
                     using Bitmap expected = new(Fixture(color + ".png"));
                     Assert.Equal(Encode(expected), Encode(CompactImage(w)));
                 }
-                w.ChangeMode(false);
             }
 
-            void Replace(string path, string zone, byte[] bytes)
+            void Replace(string path, byte[] bytes)
             {
                 var input = FakeProject.AddBytes(bench.Work, Path.GetFileName(path), bytes);
                 var view = w.Editor;
-                view.DropFiles(zone, [input]);
-                Assert.Equal(IntakeState.Exists, Assert.Single(view.IntakeSheet!.Rows).State);
-                view.SetIntakeReplace(0, true);
+                Pick(w, "CompactReplace", input);
+                Assert.Equal(IntakeState.Exists, Assert.Single(view.IntakeSheet!.Items).State);
                 Assert.Equal(2, Text(w).Split("현재 파일 · 원본 일치").Length - 1);
-                view.ConfirmIntake();
+                Accept(w);
                 HeadlessUi.Pump(view.Matching);
                 Assert.Contains("현재 파일 · 변경됨", Text(w));
                 Assert.Equal(original, File.ReadAllBytes(ledger));
@@ -87,10 +83,10 @@ public sealed partial class OriginWindowTests
             }
 
             Check(Night, "Red", "원본 일치");
-            Replace(Night, "그림 배경", blue);
+            Replace(Night, blue);
             Check(Night, "Blue", "변경됨");
             Check(Two, "Blue", "원본 일치");
-            Replace(Two, "옷 a", red);
+            Replace(Two, red);
             Check(Two, "Red", "변경됨");
             Check(One, "Red", "원본 일치");
             Assert.Contains("이미지 1개 변경", Text(w));

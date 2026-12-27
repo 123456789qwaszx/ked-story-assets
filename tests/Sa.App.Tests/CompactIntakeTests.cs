@@ -36,7 +36,6 @@ public sealed partial class OriginWindowTests
         Click(w, "ConfirmAdd");
         HeadlessUi.Pump(w.Editor.Matching);
         Text(w);
-        Assert.True(w.Editor.IsCompact);
         Assert.Null(w.Editor.IntakeSheet);
         Assert.Equal(size, w.ClientSize);
     }
@@ -56,7 +55,6 @@ public sealed partial class OriginWindowTests
         var bin = new FakeBin(bench.Work);
         Show(project, bin, (w, _, _) =>
         {
-            w.ChangeMode(true);
             w.Width = width;
             w.Height = height;
             Text(w);
@@ -75,25 +73,25 @@ public sealed partial class OriginWindowTests
             Assert.Equal(2, audio ? library.Sounds.Count : library.Backgrounds.Count);
             if (audio)
             {
-                Assert.Equal("beach", w.Editor.SoundKey);
+                Assert.EndsWith("beach.wav", w.Editor.SelectedFile);
                 Assert.True(Visible<Button>(w, "CompactPlay").IsEnabled);
             }
             else
             {
-                Assert.EndsWith("beach.png", w.Editor.CurrentPicture);
+                Assert.EndsWith("beach.png", w.Editor.SelectedFile);
                 Assert.NotNull(CompactImage(w));
             }
             Drop(w, "CompactPreview", a, b);
             Assert.Null(w.Editor.IntakeSheet);
             Assert.Contains("하나만", w.Editor.StatusText);
             PickAdd(w, a, other);
-            Assert.Equal(IntakeState.Exists, w.Editor.IntakeSheet!.Rows[0].State);
-            Assert.False(w.Editor.IntakeSheet.Rows[0].Replace);
+            Assert.Equal(IntakeState.Exists, w.Editor.IntakeSheet!.Items[0].State);
+            Assert.False(w.Editor.IntakeSheet.Items[0].Replace);
             RenderShots.Save(w, $"R06-conflict-{width}");
             SubmitAdd(w);
             Assert.Contains("1개 건너뜀", w.Editor.StatusText);
-            if (audio) Assert.Equal("river", w.Editor.SoundKey);
-            else Assert.EndsWith("river.png", w.Editor.CurrentPicture);
+            if (audio) Assert.EndsWith("river.wav", w.Editor.SelectedFile);
+            else Assert.EndsWith("river.png", w.Editor.SelectedFile);
             Assert.Empty(bin.Trashed);
             RenderShots.Save(w, $"R06-result-{width}");
         });
@@ -102,7 +100,6 @@ public sealed partial class OriginWindowTests
     [Fact]
     public void R06_PictureKindsAndNestedKeys() => Run((w, project, bin) =>
     {
-        w.ChangeMode(true);
         Text(w);
         Click(w, "CompactSection2");
         Assert.DoesNotContain(w.GetVisualDescendants(), c => c is Button { Name: "CompactAdd", IsEffectivelyVisible: true });
@@ -111,13 +108,13 @@ public sealed partial class OriginWindowTests
         Visible<TextBox>(w, "AddName0").Text = "chapter/shore";
         Visible<ComboBox>(w, "AddKind").SelectedIndex = 1;
         Text(w);
-        Assert.Contains("컷인 판", w.Editor.IntakeSheet!.Title);
+        Assert.Equal(IntakeKind.CutInPanel, w.Editor.IntakeSheet!.Target.Kind);
         RenderShots.Save(w, "R06-picture");
         SubmitAdd(w);
         var library = AssetLibrary.Read(project);
         Assert.Contains(library.CutInPanels, p => p.Key == "chapter/shore");
         Assert.Contains(library.CutInPanels, p => p.Key == "red");
-        Assert.EndsWith("shore.png", w.Editor.CurrentPicture);
+        Assert.EndsWith("shore.png", w.Editor.SelectedFile);
         Assert.Empty(bin.Trashed);
     });
 
@@ -134,14 +131,13 @@ public sealed partial class OriginWindowTests
         var sound = FakeProject.AddBytes(work, "sound.wav", FakeWav.Make());
         var changed = FakeProject.AddBytes(work, "last.png", bytes);
         Select(w, Night);
-        w.ChangeMode(true);
         Text(w);
         Visible<TextBox>(w, "CompactSearch").Text = "night";
         Text(w);
         Drop(w, "CompactAddZone", bad, changed, a, duplicate, sound);
         var sheet = w.Editor.IntakeSheet!;
         Assert.Equal(1, sheet.PlaceCount);
-        Assert.Equal(3, sheet.Rows.Count(r => r.State == IntakeState.Blocked));
+        Assert.Equal(3, sheet.Items.Count(r => r.State == IntakeState.Blocked));
         var stamp = File.GetLastWriteTimeUtc(changed);
         File.Copy(Fixture("Red.png"), changed, true);
         File.SetLastWriteTimeUtc(changed, stamp);
@@ -153,16 +149,16 @@ public sealed partial class OriginWindowTests
         Assert.Contains("검색 해제", w.Editor.StatusText);
         Assert.Contains("1개 가져옴 · 1개 건너뜀 · 3개 실패", w.Editor.StatusText);
         Assert.Equal("", Visible<TextBox>(w, "CompactSearch").Text);
-        Assert.EndsWith("new.png", w.Editor.CurrentPicture);
-        Assert.Equal(bytes, File.ReadAllBytes(w.Editor.CurrentPicture!));
+        Assert.EndsWith("new.png", w.Editor.SelectedFile);
+        Assert.Equal(bytes, File.ReadAllBytes(w.Editor.SelectedFile!));
         Assert.Single(Directory.GetFiles(project, "*", SearchOption.AllDirectories).Except(before.Keys));
         foreach (var pair in before) Assert.Equal(pair.Value, File.ReadAllBytes(pair.Key));
         Assert.Equal(before[ledger], File.ReadAllBytes(ledger));
         Assert.Empty(bin.Trashed);
         RenderShots.Save(w, "R06-partial");
         Click(w, "RetryAdd");
-        Assert.Equal(3, w.Editor.IntakeSheet!.Rows.Count);
-        Assert.DoesNotContain(w.Editor.IntakeSheet.Rows, row => row.Source == "night.png");
+        Assert.Equal(3, w.Editor.IntakeSheet!.Items.Count);
+        Assert.DoesNotContain(w.Editor.IntakeSheet.Items, row => row.SourceName == "night.png");
         Assert.Equal(1, w.Editor.IntakeSheet.PlaceCount);
         SubmitAdd(w);
         Assert.Equal(3, AssetLibrary.Read(project).Backgrounds.Count);
@@ -173,7 +169,6 @@ public sealed partial class OriginWindowTests
     public void R06_DestinationCreatedDuringConfirmation() => Run((w, project, bin) =>
     {
         Select(w, Night);
-        w.ChangeMode(true);
         Text(w);
         PickAdd(w, Fixture("Blue.png"));
         var existing = FakeProject.AddPicture(project, AssetProject.BackgroundsFolder, "blue");
@@ -187,7 +182,7 @@ public sealed partial class OriginWindowTests
         Visible<TextBox>(w, "AddName0").Text = "blue_copy";
         Text(w);
         SubmitAdd(w);
-        Assert.EndsWith("blue_copy.png", w.Editor.CurrentPicture);
+        Assert.EndsWith("blue_copy.png", w.Editor.SelectedFile);
         Assert.Equal(original, File.ReadAllBytes(existing));
     });
 
@@ -196,7 +191,6 @@ public sealed partial class OriginWindowTests
     {
         var second = FakeProject.Make(Path.GetDirectoryName(project)!, "second");
         Select(w, Night);
-        w.ChangeMode(true);
         Text(w);
         var pending = new TaskCompletionSource<IReadOnlyList<string>>();
         w.Editor.IntakePicker = _ => pending.Task;

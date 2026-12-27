@@ -15,71 +15,10 @@ namespace Sa.App;
 
 public sealed partial class AssetsView
 {
-    // 좁은 창은 기존 편집기의 선택을 사용한다. 분류별로 마지막 탐색 위치만 기억한다.
-    private readonly Button _compactButton = new() { Name = "CompactMode", Content = "좁게 보기", IsVisible = false };
-    private readonly ContentControl _compactHost = new() { IsVisible = false };
-    private CompactBrowser? _browser;
-    internal bool IsCompact => _compactHost.IsVisible;
-    internal event Action<bool>? ModeRequested;
-
-    internal void EnableCompactMode()
-    {
-        _compactButton.IsVisible = true;
-        // 숫자 입력이 포커스를 잃고 자동 보정되기 전에 전환 여부를 판단한다.
-        _compactButton.Focusable = false;
-        _compactButton.Click += (_, _) => ModeRequested?.Invoke(true);
-    }
-
-    internal bool SetCompact(bool value)
-    {
-        if (_sheet.IsVisible || _finder.IsVisible || _library == null) return false;
-        if (value == IsCompact) return true;
-        if (value)
-        {
-            if (_editPending || _dragging)
-            {
-                SetStatus("인물 설정 저장이 끝나면 다시 눌러 주세요.");
-                return false;
-            }
-            foreach (var box in _editorBoxes.Values.Where(b => b.IsEffectivelyVisible && b.IsKeyboardFocusWithin))
-            {
-                if (decimal.TryParse(box.Text, out var number) && box.Value == number) continue;
-                SetStatus("입력 중인 숫자를 먼저 확인하세요.");
-                return false;
-            }
-            SetLive(false);
-            _browser ??= new CompactBrowser(this);
-            _compactHost.Content = _browser.Root;
-        }
-        ReleaseSound();
-        _shell.IsVisible = !value;
-        _compactHost.IsVisible = value;
-        if (value) _browser!.Enter(_library);
-        else
-        {
-            _browser!.Leave();
-            _compactHost.Content = null;
-            if (SelectedTab == 2 && !_voiceOpen) SelectSound(SoundKey, reveal: false);
-            else if (SelectedTab == 0) _refreshFaceOrigin?.Invoke();
-            else if (SelectedTab == 1) _refreshPictures?.Invoke();
-        }
-        return true;
-    }
-
-    private string? ActiveFile(AssetLibrary library) => SelectedTab switch
-    {
-        0 when Stand is { Outfit: { } outfit, Expression: { } code } =>
-            library.Characters.FirstOrDefault(c => c.Key == _selectedCharacter)?.Outfits
-                .FirstOrDefault(o => o.Key == outfit)?.Expressions.FirstOrDefault(e => e.Code == code)?.File,
-        1 => CurrentPicture,
-        2 => library.Sounds.FirstOrDefault(s => s.Key == SoundKey)?.File,
-        _ => null
-    };
-
-    private sealed class CompactBrowser
+    private sealed class AssetBrowser
     {
         private enum Section { Background, Picture, Character, Sound }
-        private sealed record Entry(Section Section, string Folder, string File, string Label, string Info, RemovalTarget Target);
+        private sealed record Entry(Section Section, string Folder, string File, string Label, string Info, AssetTarget Target);
         private sealed record Row(string Path, int Depth, Entry? Item);
         private sealed class Place
         {
@@ -99,8 +38,6 @@ public sealed partial class AssetsView
         private readonly ContentControl _preview = new() { Name = "CompactPreview" };
         private readonly Button _fold, _replace;
         private readonly Border _addZone;
-        private readonly Grid _portraitActions;
-        private readonly Button _moreFaces, _newOutfit;
         private readonly TextBlock _addHint = Hint("");
         public bool HasSearch => Here.Query.Length != 0;
         private readonly Button _uses;
@@ -117,7 +54,7 @@ public sealed partial class AssetsView
         private int _revision;
         public Control Root { get; }
 
-        public CompactBrowser(AssetsView view)
+        public AssetBrowser(AssetsView view)
         {
             _view = view;
             _list = CreateList();
@@ -137,47 +74,28 @@ public sealed partial class AssetsView
                 button.HorizontalAlignment = HorizontalAlignment.Stretch;
                 tabs.Children.Add(button);
             }
-            var wide = ActionButton("넓게 보기", () => view.ModeRequested?.Invoke(false));
-            wide.Name = "WideMode";
-            ToolTip.SetTip(wide, "선택한 항목 편집 · 가져오기 · 교체 · 출처 · 휴지통");
-            var check = ActionButton("점검", () =>
-            {
-                view.ModeRequested?.Invoke(false);
-                if (!view.IsCompact) view.SelectTab(3);
-            });
-            check.Name = "CompactCheck";
+            var reload = ActionButton("새로 고침", () => view.Reload());
+            reload.Name = "Reload";
+            var title = Caption("Story Assets", 15);
+            if (view._open.IsVisible) ToolTip.SetTip(title, "다른 작품 열기 (Ctrl+O)");
             var find = ActionButton("전체", view.ShowFinder);
             ToolTip.SetTip(find, "통합 검색 (Ctrl+K)");
             var add = ActionButton("추가…", async () =>
             {
                 var section = _section;
-                var project = view._library?.Project;
+                var library = view._library;
                 bool sound = section == Section.Sound;
                 var files = await view.PickFilesAsync(sound ? "WAV 여러 개 추가" : "PNG 여러 개 추가", sound);
-                if (_section == section && project == view._library?.Project) Add(files);
+                if (_section == section && library == view._library) Add(files);
             });
             add.Name = "CompactAdd";
             add.Classes.Add("accent");
-            _addZone = view.DropZone(null, add, Add);
+            _addZone = DropZone(add, Add);
             _addZone.Name = "CompactAddZone";
             _addZone.Padding = default;
             ToolTip.SetTip(_addZone, "여러 파일을 여기에 놓아 추가합니다. 기존 자료와 장면은 유지됩니다.");
-            var create = ActionButton("새 인물…", () => view.StartNewCharacter());
-            create.Name = "CompactNewCharacter";
-            create.Classes.Add("accent");
-            _moreFaces = ActionButton("표정 추가…", () => Register(false));
-            _moreFaces.Name = "CompactFaces";
-            _newOutfit = ActionButton("새 의상…", () => Register(true));
-            _newOutfit.Name = "CompactOutfit";
-            _portraitActions = Columns("*,*,*", create, _moreFaces, _newOutfit);
-            _portraitActions.ColumnSpacing = 4;
-            foreach (var b in new[] { create, _moreFaces, _newOutfit })
-            {
-                b.Padding = new Thickness(4, 3);
-                b.HorizontalAlignment = HorizontalAlignment.Stretch;
-            }
             var head = new StackPanel { Spacing = 7, Children =
-                { Columns("*,Auto,Auto", Caption("Story Assets", 15), check, wide), tabs, Columns("*,Auto,Auto", _search, find, _addZone), _addHint, _portraitActions } };
+                { Columns("*,Auto", title, reload), tabs, Columns("*,Auto,Auto", _search, find, _addZone), _addHint } };
             _search.TextChanging += (_, _) =>
             {
                 if (_changing) return;
@@ -228,7 +146,7 @@ public sealed partial class AssetsView
             Root = new DockPanel { Margin = new Thickness(8), LastChildFill = true, Children = { head, bottom, _listHost } };
             Root.SizeChanged += (_, e) =>
             {
-                _addHint.IsVisible = e.NewSize.Height >= 510;
+                _addHint.IsVisible = _addZone.IsVisible && e.NewSize.Height >= 510;
                 if (_preview.Content is StackPanel pane && pane.Children.FirstOrDefault() is Image)
                     pane.Children[0].MaxHeight = e.NewSize.Height < 510 ? 56 : 108;
             };
@@ -256,59 +174,44 @@ public sealed partial class AssetsView
                     Preview(null);
                     return;
                 }
-                if (_view.OpenAsset(entry.File))
-                {
-                    Here.File = entry.File;
-                    Preview(entry);
-                }
-                else
-                {
-                    string message = _view.StatusText;
-                    Preview(null);
-                    Message(message);
-                }
+                Here.File = entry.File;
+                Preview(entry);
             };
             list.Margin = new Thickness(0, 7, 0, 5);
             list.SizeChanged += (_, e) =>
             {
-                // The origin label and result message can shrink the viewport after selection.
+                // 출처와 처리 결과가 표시되어도 선택한 행을 보이게 한다.
                 if (_message.IsVisible && e.NewSize.Height < e.PreviousSize.Height && list.SelectedItem is Row { Item: not null } row)
                     list.ContainerFromItem(row)?.BringIntoView();
             };
             return list;
         }
 
-        public void Enter(AssetLibrary library, bool fromSearch = false)
+        public void Enter(AssetLibrary library, string? select)
         {
+            RememberOffset();
             _entries = Entries(library).ToList();
-            string? file = _view.ActiveFile(library);
-            var entry = _entries.FirstOrDefault(e => e.File == file);
-            if (entry != null)
-            {
-                _section = entry.Section;
-                if (fromSearch || Here.File != file)
-                {
-                    Here.File = file;
-                    Here.Query = "";
-                    Here.Closed.RemoveWhere(key => entry.Folder == key || entry.Folder.StartsWith(key + "/", StringComparison.Ordinal));
-                    Here.Offset = default;
-                }
-            }
-            Restore(reveal: entry != null && Here.Offset == default);
+            if (select == null || !SelectFile(select)) Restore(reveal: false);
         }
 
-        private void Register(bool newOutfit)
+        public bool SelectFile(string file)
         {
-            if (SelectedTarget is not { Character: { } key, Outfit: { } outfit } ||
-                _view._library?.Characters.FirstOrDefault(c => c.Key == key) is not { } actor) return;
-            _view.OpenPortraitForm(actor, newOutfit ? AssetIntake.NextOutfit(actor) : outfit, [], newOutfit);
+            var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+            var entry = _entries.FirstOrDefault(e => string.Equals(e.File, file, comparison));
+            if (entry == null || !File.Exists(entry.File)) return false;
+            ChangeSection(entry.Section);
+            RevealPreview();
+            Here.File = entry.File;
+            Here.Query = "";
+            Here.Closed.RemoveWhere(key => entry.Folder == key || entry.Folder.StartsWith(key + "/", StringComparison.Ordinal));
+            Here.Offset = default;
+            Restore(reveal: true);
+            return true;
         }
-
-        public void ReturnToCharacters() => Switch(Section.Character);
 
         private void Add(IReadOnlyList<string> files)
         {
-            if (_view._browser != this || !_view.IsCompact || _view._sheet.IsVisible ||
+            if (_view._browser != this || _view._disposed || _view._sheet.IsVisible ||
                 _section == Section.Character || _view._library is not { } library) return;
             var target = _section switch
             {
@@ -322,7 +225,7 @@ public sealed partial class AssetsView
                     _ => IntakeKind.Popup
                 })
             };
-            _view.OpenIntake(target, files);
+            if (files.Count > 0) _view.ShowIntake(AssetIntake.Plan(target, files));
         }
 
         public void HighlightReplacement(bool? valid)
@@ -340,21 +243,13 @@ public sealed partial class AssetsView
             }
         }
 
-        public RemovalTarget? SelectedTarget => (_list.SelectedItem as Row)?.Item?.Target;
+        public AssetTarget? SelectedTarget => (_list.SelectedItem as Row)?.Item?.Target;
 
         public void RevealPreview()
         {
-            RememberOffset();
             _showUses = _collapsed = false;
             _preview.IsVisible = true;
             _fold.Content = "접기";
-        }
-
-        public void Leave()
-        {
-            _showUses = false;
-            RememberOffset();
-            _revision++;
         }
 
         private void RememberOffset()
@@ -365,30 +260,39 @@ public sealed partial class AssetsView
         private void Switch(Section section)
         {
             if (_section == section) return;
+            ChangeSection(section);
+            Restore(reveal: false);
+        }
+
+        private void ChangeSection(Section section)
+        {
+            if (_section == section) return;
             RememberOffset();
-            // Do not reuse a virtualized row from another section after a resize.
+            // 크기 변경 후 다른 분류의 가상화된 행이 재사용되지 않게 한다.
+            _showUses = false;
             _section = section;
             _list = CreateList();
             _listHost.Content = _list;
-            Restore(reveal: false);
         }
 
         private void Restore(bool reveal)
         {
-            _portraitActions.IsVisible = _section == Section.Character;
             _addZone.IsVisible = _section != Section.Character;
-            _addHint.IsVisible = Root.Bounds.Height >= 510;
-            _addHint.Text = _section == Section.Character ? "‘새 인물…’에서 PNG 여러 장을 선택하세요."
-                : (_section == Section.Sound ? "WAV" : "PNG") + " 여러 개를 ‘추가…’ 버튼에 놓아 새로 추가하세요.";
-            for (int i = 0; i < _buttons.Length; i++) SilverStyle.Select(_buttons[i], i == (int)_section, tab: true);
+            _addHint.IsVisible = _addZone.IsVisible && Root.Bounds.Height >= 510;
+            _addHint.Text = (_section == Section.Sound ? "WAV" : "PNG") + " 여러 개를 ‘추가…’ 버튼에 놓아 새로 추가하세요.";
+            for (int i = 0; i < _buttons.Length; i++) SilverStyle.Select(_buttons[i], i == (int)_section);
             _changing = true;
             _search.Text = Here.Query;
             _changing = false;
             if (!_entries.Any(x => x.File == Here.File && x.Section == _section))
                 Here.File = _entries.FirstOrDefault(x => x.Section == _section)?.File;
-            if (Here.File != null && _view._library is { } library && _view.ActiveFile(library) != Here.File)
-                _view.OpenAsset(Here.File);
             Refresh(reveal);
+        }
+
+        private static string FolderOf(string path)
+        {
+            int i = path.LastIndexOf('/');
+            return i < 0 ? "" : path[..i];
         }
 
         private static IEnumerable<Entry> Entries(AssetLibrary library)
@@ -399,20 +303,20 @@ public sealed partial class AssetsView
             foreach (var picture in pictures)
                 yield return new(category == "배경" ? Section.Background : Section.Picture,
                     category + FolderOf("/" + picture.Key), picture.File, Path.GetFileName(picture.File),
-                    $"{picture.Width} × {picture.Height}", AssetRemoval.ForPicture(library, category, kind, picture));
+                    $"{picture.Width} × {picture.Height}", AssetReferences.ForPicture(library, kind, picture));
             foreach (var character in library.Characters)
             foreach (var outfit in character.Outfits)
             foreach (var face in outfit.Expressions)
             {
-                string name = character.File.Values.ExpressionNames.GetValueOrDefault(face.Code, "");
+                string name = character.ExpressionNames.GetValueOrDefault(face.Code, "");
                 yield return new(Section.Character, $"{character.Key}/{outfit.Key}", face.File,
                     $"{face.Code}  {name}".TrimEnd(), $"{face.Width} × {face.Height}",
-                    AssetRemoval.ForExpression(character, outfit, face));
+                    AssetReferences.ForExpression(character, outfit, face));
             }
             foreach (var sound in library.Sounds)
                 yield return new(Section.Sound, FolderOf(sound.Key), sound.File,
                     Path.GetFileName(sound.File), $"{sound.Info.LengthText} · {sound.Info.SampleRate} Hz",
-                    AssetRemoval.ForSound(sound));
+                    AssetReferences.ForSound(sound));
         }
 
         private void Refresh(bool reveal = false)
@@ -446,7 +350,7 @@ public sealed partial class AssetsView
             Preview(selected?.Item);
             Dispatcher.UIThread.Post(() =>
             {
-                if (revision != _revision || !_view.IsCompact) return;
+                if (revision != _revision || _view._browser != this) return;
                 if (_list.FindDescendantOfType<ScrollViewer>() is { } scroll) scroll.Offset = Here.Offset;
                 if (reveal && selected != null) _list.ScrollIntoView(selected);
             }, DispatcherPriority.Loaded);
@@ -465,10 +369,12 @@ public sealed partial class AssetsView
             if (row.Item is not { } entry)
             {
                 bool closed = Here.Closed.Contains(row.Path) && string.IsNullOrWhiteSpace(Here.Query);
-                var button = ActionButton((closed ? "▸  " : "▾  ") + Path.GetFileName(row.Path), () => ToggleFolder(row));
+                var button = ActionButton("", () => ToggleFolder(row));
+                button.Content = new TextBlock { Text = (closed ? "▸  " : "▾  ") + Path.GetFileName(row.Path),
+                    TextTrimming = TextTrimming.CharacterEllipsis };
+                AutomationProperties.SetName(button, row.Path);
                 button.IsHitTestVisible = button.Focusable = string.IsNullOrWhiteSpace(Here.Query);
                 button.Margin = indent;
-                button.Padding = new Thickness(3, 0);
                 button.HorizontalAlignment = HorizontalAlignment.Stretch;
                 button.HorizontalContentAlignment = HorizontalAlignment.Left;
                 SilverStyle.Quiet(button);
@@ -487,17 +393,16 @@ public sealed partial class AssetsView
 
         private void Preview(Entry? entry)
         {
+            _view.ReleaseSound();
             _play = null;
             _soundInfo = null;
             Message("");
-            _moreFaces.IsEnabled = _newOutfit.IsEnabled = entry?.Section == Section.Character;
             _replace.IsVisible = entry != null;
             _replace.IsEnabled = entry != null && CanReplace(entry.File);
             _uses.IsVisible = entry != null && !_collapsed;
             _uses.Content = _showUses ? "미리보기" : "사용처";
             if (entry == null || _collapsed)
             {
-                _view.ReleaseSound();
                 _preview.Content = null;
                 return;
             }
@@ -512,15 +417,14 @@ public sealed partial class AssetsView
             var name = Caption(path);
             ToolTip.SetTip(name, path + "\n도구 미리보기 · 게임 반영은 다시 재생해서 확인하세요.");
             pane.Children.Add(name);
-            pane.Children.Add(_view.OriginInfo(entry.File, compact: true));
+            pane.Children.Add(_view.OriginInfo(entry.File));
             if (_showUses)
             {
-                _view.ReleaseSound();
-                pane.Children.Add(_view.ReferenceList(entry.Target, compact: true));
+                pane.Children.Add(_view.ReferenceList(entry.Target, inPreview: true));
             }
             else if (entry.Section == Section.Sound)
             {
-                if (_view._audio == null) _view.SelectSound(_view.SoundKey, reveal: false);
+                _view.PrepareSound(entry.File);
                 _play = ActionButton("재생", () => { Message(""); _view.Listen(p => p.Toggle()); });
                 _play.Name = "CompactPlay";
                 var stop = ActionButton("정지", () => _view.Listen(p => p.Stop()));
@@ -550,7 +454,7 @@ public sealed partial class AssetsView
                 var errors = result.Failed.ToDictionary(f => f.Item.Source);
                 for (int i = 0; i < plan.Sources.Count; i++)
                     plan = plan.WithName(i, errors[plan.Sources[i]].Item.Name);
-                _view.ShowCompactIntake(plan, errors.ToDictionary(e => e.Key, e => e.Value.Why));
+                _view.ShowIntake(plan, errors.ToDictionary(e => e.Key, e => e.Value.Why));
             };
         }
 
@@ -563,6 +467,12 @@ public sealed partial class AssetsView
             _message.IsVisible = text.Length > 0;
         }
 
+        public void ResumeAudio()
+        {
+            if (_play != null && _view._audio == null && _list.SelectedItem is Row { Item: { } entry })
+                Preview(entry);
+        }
+
         public void UpdateAudio()
         {
             if (_play != null) _play.Content = _view._audio?.Playing == true ? "일시 정지" : "재생";
@@ -570,17 +480,19 @@ public sealed partial class AssetsView
 
         public void MatchFinished()
         {
-            if (_showUses) Preview((_list.SelectedItem as Row)?.Item);
+            if (_showUses && _preview.Content is StackPanel pane && SelectedTarget is { } target)
+                pane.Children[^1] = _view.ReferenceList(target, inPreview: true);
             else UpdateCatalogs();
         }
 
         private void UpdateCatalogs()
         {
             if (_soundInfo == null || _list.SelectedItem is not Row { Item: { } entry }) return;
-            var groups = string.Join(" / ", _view.SoundSections.Where(s => s.Keys.Contains(_view.SoundKey))
-                .Select(s => s.Label).Where(label => !string.IsNullOrWhiteSpace(label)));
-            _soundInfo.Text = groups.Length > 0 && !_view._matching && _view._match is { Matched: true, Problems.Count: 0 }
-                ? $"{entry.Info} · {groups}" : entry.Info;
+            var catalogs = _view._usage?.UsesOf(UseKind.Sound, entry.Target.Key).Select(u => u.Catalog).ToHashSet();
+            string groups = catalogs == null ? "" : catalogs.Count == 0 ? "미사용 오디오" :
+                string.Join(" / ", new[] { ("bgm", "배경 음악"), ("sfx", "효과음"), ("voice", "목소리"), ("audio", "템플릿") }
+                    .Where(pair => catalogs.Contains(pair.Item1)).Select(pair => pair.Item2));
+            _soundInfo.Text = groups.Length > 0 ? $"{entry.Info} · {groups}" : entry.Info;
             ToolTip.SetTip(_soundInfo, _soundInfo.Text);
         }
     }

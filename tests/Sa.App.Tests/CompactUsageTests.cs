@@ -36,7 +36,6 @@ public class CompactUsageTests
             try
             {
                 Assert.True(w.Editor.OpenAsset("assets/portraits/lily/a/06.png"));
-                w.ChangeMode(true);
                 w.Show();
                 Dispatcher.UIThread.RunJobs();
                 Click(Buttons(w).Single(b => b.Name == "CompactUses"));
@@ -102,7 +101,7 @@ public class CompactUsageTests
     [InlineData("missing")]
     [InlineData("partial")]
     [InlineData("old")]
-    public void 조회_불가를_미사용으로_보지_않고_삭제를_막는다(string reason)
+    public void 조회_불가를_미사용으로_보지_않는다(string reason)
     {
         var scripts = reason switch
         {
@@ -115,11 +114,6 @@ public class CompactUsageTests
             HeadlessUi.Pump(w.Editor.Matching);
             Assert.True(Shows(w, "사용처 미확인"));
             Assert.False(Shows(w, "사용처 없음"));
-            w.ChangeMode(false);
-            w.Editor.RemoveItem("표정", "a/06");
-            HeadlessUi.Pump(w.Editor.Asking);
-            Assert.Contains("미확인", w.Editor.RemovalSheet!.Line);
-            w.Editor.ConfirmRemoval();
             Assert.Empty(outside.Bin!.Trashed);
             Assert.True(File.Exists(Path.Combine(project,"assets/portraits/lily/a/06.png")));
             Assert.Empty(outside.Opened);
@@ -135,7 +129,7 @@ public class CompactUsageTests
             using var other = new Bench();
             string file = FakeProject.AddExpression(FakeProject.Make(other.Work),"lily","b","06");
             Assert.False(w.Editor.OpenAsset(file));
-            Assert.Equal("a", w.Editor.Stand!.Outfit);
+            Assert.Equal(Path.GetFullPath("assets/portraits/lily/a/06.png", project), w.Editor.SelectedFile);
             Assert.Empty(outside.Opened);
         });
 }

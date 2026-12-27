@@ -51,25 +51,6 @@ public sealed class WavPreview : IDisposable
         return frames;
     }
 
-    public float[] Peaks(CancellationToken token = default)
-    {
-        float[] peaks = new float[Math.Min(2048, Info.Frames)];
-        int step = Info.Bits / 8;
-        for (long pos = 0; pos < Info.Frames;)
-        {
-            token.ThrowIfCancellationRequested();
-            int n = Fill(pos, Info.Frames - pos);
-            for (int f = 0; f < n; f++)
-            {
-                int bin = (int)((pos + f) * peaks.Length / Info.Frames);
-                for (int c = 0; c < Info.Channels; c++)
-                    peaks[bin] = Math.Max(peaks[bin], Math.Abs(Sample(f * _stride + c * step)));
-            }
-            pos += n;
-        }
-        return peaks;
-    }
-
     public short[] ReadPcm(long start, int frames, double volume)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(start);
