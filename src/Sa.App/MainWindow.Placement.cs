@@ -27,6 +27,7 @@ public sealed partial class AssetsView
         stage.Children.AddRange(new Control[] { background, figure, vertical, horizontal, scaleGrip, marker });
         bool own = false;
         var target = ActionButton("", () => SetScope(own ? 0 : 1));
+        target.Name = "PlacementScope";
         target.Background = Active;
         var guides = new CheckBox { Content = "안내선", IsChecked = true, FontSize = 12 };
         var value = Caption("", 12);
@@ -35,6 +36,7 @@ public sealed partial class AssetsView
             if (own && _standOutfit?.SelectedItem is string key && _outfitRows.ContainsKey(key)) PressOutfitFit(key);
             else PressFit();
         });
+        fit.Name = "PlacementFit";
         var note = Hint("인물 이동 · 노란 사각형 배율 · 주황 점 이모지");
         note.TextTrimming = TextTrimming.CharacterEllipsis;
         note.TextWrapping = TextWrapping.NoWrap;
@@ -60,12 +62,12 @@ public sealed partial class AssetsView
             bool canOverride = _outfitRows.ContainsKey(outfit);
             own = canOverride && (_scope == 1 || (_scope == 2 && (edit.AnchorOf(outfit) != null || edit.OutfitEmoji.ContainsKey(outfit))));
             target.IsEnabled = canOverride;
-            target.Content = own ? $"의상 {outfit} 편집" : "기본값 편집";
+            target.Content = own ? $"의상 {outfit}만 ⇄" : "인물 공통 ⇄";
             ToolTip.SetTip(target, canOverride ? "인물 기본값 / 현재 의상 전환" : "인물 기본값에 적용");
             var offset = own ? edit.OffsetFor(outfit) : new Point2(edit.OffsetX, edit.OffsetY);
             double scale = own ? edit.ScaleFor(outfit) : edit.Scale;
             emoji = edit.EmojiFor(own ? outfit : null);
-            value.Text = $"{scale:0.##%}   X {offset.X:0.#}   Y {offset.Y:0.#}";
+            value.Text = $"저장 배율 {scale:0.##%}   X {offset.X:0.#}   Y {offset.Y:0.#}";
             ToolTip.SetTip(value, value.Text);
             bool overridden = !own && (edit.AnchorOf(key) != null || edit.OutfitEmoji.ContainsKey(key));
             note.Text = !edit.Editable ? "인물 파일 오류 · 읽기 전용" : overridden

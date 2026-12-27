@@ -92,8 +92,8 @@ public sealed partial class AssetsView
     {
         AssetLibrary library = _library!;
 
-        ComboBox outfitBox = new() { MinWidth = 70, ItemsSource = character.Outfits.Select(outfit => outfit.Key).ToList() };
-        ComboBox expressionBox = new() { MinWidth = 70 };
+        ComboBox outfitBox = new() { Name = "StandOutfit", MinWidth = 70, ItemsSource = character.Outfits.Select(outfit => outfit.Key).ToList() };
+        ComboBox expressionBox = new() { Name = "StandExpression", MinWidth = 70 };
 
         List<string> backgrounds = [NoBackground, .. library.Backgrounds.Select(picture => picture.Key)];
         ComboBox backgroundBox = new() { HorizontalAlignment = HorizontalAlignment.Stretch, ItemsSource = backgrounds };
@@ -112,6 +112,8 @@ public sealed partial class AssetsView
             {
                 expressionBox.ItemsSource = codes;
                 expressionBox.SelectedItem = previous != null && codes.Contains(previous) ? previous : codes.FirstOrDefault();
+                if (previous != null && !codes.Contains(previous))
+                    SetStatus($"의상 {outfit?.Key}에는 {previous}번이 없습니다. {expressionBox.SelectedItem}번을 표시합니다.");
             }
             finally { _changingOutfit = false; }
         }
@@ -128,7 +130,7 @@ public sealed partial class AssetsView
         _standBackground = backgroundBox.SelectedItem as string is { } b && b != NoBackground ? b : null;
         _standBeside = besideBox.SelectedItem as string is { } s && s != Alone ? s : null;
 
-        Button button = new() { Content = "Player에서 확인", HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Center, IsEnabled = character.Outfits.Count > 0 };
+        Button button = new() { Name = "StandPlayer", Content = "Player에서 확인", HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Center, IsEnabled = character.Outfits.Count > 0 };
         ToolTip.SetTip(button,
             "켜 둔 플레이어의 무대에 이 인물을 세운다 — 꺼져 있으면 켠다(플레이어 0.4부터). 세워 둔 동안 위의 값을 고치면 플레이어가 다시 세운다. " +
             "세워 보기는 플레이어의 이어하기 저장을 덮지 않는다");

@@ -196,6 +196,18 @@ public sealed class IntakePlan
         return new IntakePlan(Target, Sources, _names, _replaces, inputs);
     }
 
+    // Keep the checked input bytes when changing a pose number, excluding a row or adding more files.
+    public IntakePlan MapFaces(IntakeTarget target, IReadOnlyList<(string Source, string Code, bool Replace)> rows)
+    {
+        if (Target.Kind != IntakeKind.Expression || target.Kind != Target.Kind || target.Project != Target.Project)
+            throw new InvalidOperationException();
+        var snapshots = Sources.Select((file, i) => (file, input: _inputs[i])).ToDictionary(p => p.file, p => p.input);
+        return new IntakePlan(target, rows.Select(r => r.Source).ToArray(),
+            rows.Select((row, i) => (row.Code, i)).ToDictionary(p => p.i, p => p.Code),
+            Enumerable.Range(0, rows.Count).Where(i => rows[i].Replace).ToHashSet(),
+            rows.Select(r => snapshots.GetValueOrDefault(r.Source) ?? AssetIntake.Inspect(target, r.Source)).ToArray());
+    }
+
     public IntakePlan WithPictureKind(AssetLibrary library, IntakeKind kind)
     {
         if (library.Project != Target.Project || Target.Kind is IntakeKind.Sound or IntakeKind.Expression)
@@ -307,9 +319,17 @@ public static class AssetIntake
         string folder = Path.Combine(portraits, key);
         IntakePlan pictures = Plan(IntakeTarget.New(folder, key, outfitKey.Length > 0 ? outfitKey : "?"), sources);
 
+        return PlanCharacter(library, key, outfitKey, pictures);
+    }
+
+    public static NewCharacterPlan PlanCharacter(AssetLibrary library, string key, string outfitKey, IntakePlan pictures)
+    {
+        string folder = Path.Combine(library.Project, AssetProject.AssetsFolder, AssetProject.PortraitsFolder, key);
         string? problem =
             FolderNameProblem(key, "인물의 이름") ??
             FolderNameProblem(outfitKey, "옷의 이름") ??
+            (pictures.Target.Kind != IntakeKind.Expression || pictures.Target.Folder != Path.Combine(folder, outfitKey)
+                || pictures.Target.Project != library.Project ? "인물 저장 위치를 확인하세요." : null) ??
             (library.Characters.Any(c => c.Key == key) || Directory.Exists(folder) ? $"같은 이름의 인물이 있다 — {key}" : null) ??
             (pictures.PlaceCount == 0 ? "넣을 표정 그림이 없다 — PNG를 끌어 놓거나 고른다" : null);
 
@@ -357,13 +377,14 @@ public static class AssetIntake
     /// 새 인물을 만든다 — 표정 그림을 넣고, 첫 표정의 높이로 「화면 높이에 맞추기」를 한 인물 파일을 쓴다(쓰는 길은 <see cref="CharacterFile.Write"/> 하나 —
     /// 이미 있으면 덮지 않는다). 만들 수 없으면 넣지 않고 까닭을 돌려준다.
     /// </summary>
-    public static (IntakeResult? Pictures, CharacterWrite? File, string? Problem) CreateCharacter(NewCharacterPlan plan, IOutside outside)
+    public static (IntakeResult? Pictures, CharacterWrite? File, string? Problem) CreateCharacter(NewCharacterPlan plan, IOutside outside, IReadOnlyDictionary<string, string>? names = null)
     {
         if (!plan.CanCreate)
         {
             return (null, null, plan.Problem ?? "넣을 표정 그림이 없다");
         }
 
+        if (Directory.Exists(plan.Folder)) return (null, null, "같은 이름의 인물이 생겼습니다. 다시 확인하세요.");
         IntakeResult result = Apply(plan.Pictures, outside);
 
         if (result.Placed.Count == 0)
@@ -377,6 +398,7 @@ public static class AssetIntake
             CharacterFile.Read(Path.Combine(plan.Folder, AssetProject.CharacterFileName)));
         ScreenFit? fit = CharacterFit.ToScreenHeight(made);
         CharacterValues values = fit is null ? CharacterValues.Default : CharacterValues.Default with { Scale = fit.Scale, Offset = new Point2(0, fit.OffsetY) };
+        if (names != null) values = WithPlacedNames(values, result, names);
         CharacterWrite write = CharacterFile.Write(Path.Combine(plan.Folder, AssetProject.CharacterFileName), null, values);
         return (result, write, null);
     }
@@ -683,8 +705,20 @@ public static class AssetIntake
         }
     }
 
+    public static CharacterValues WithPlacedNames(CharacterValues values, IntakeResult result, IReadOnlyDictionary<string, string> labels)
+    {
+        var names = new Dictionary<string, string>(values.ExpressionNames);
+        foreach (var item in result.Placed)
+        {
+            if (!labels.TryGetValue(item.Source, out var name)) continue;
+            if (string.IsNullOrWhiteSpace(name)) names.Remove(item.Name);
+            else names[item.Name] = name.Trim();
+        }
+        return values with { ExpressionNames = names };
+    }
+
     // 인물 · 옷의 이름 — 폴더 하나의 이름이어야 한다.
-    private static string? FolderNameProblem(string name, string what)
+    public static string? FolderNameProblem(string name, string what)
         => name.Length == 0 ? $"{what}이 비었다"
             : name.Contains('/') ? $"{what}에 /를 쓸 수 없다"
             : NameProblem(name) is { } problem ? $"{what} — {problem}"

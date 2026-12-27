@@ -99,7 +99,8 @@ public sealed partial class AssetsView
         search.BorderBrush = SilverStyle.Brush("#535D65");
         search.Foreground = Brushes.White;
         search.PlaceholderForeground = SilverStyle.Brush("#BBC6CE");
-        add.Content = "＋";
+        add.Name = "NewCharacter";
+        add.Content = "새 인물…";
         var top = new StackPanel { Spacing = 14, Margin = new Thickness(13,15,13,13),
             Children = { Columns("*,Auto", title, add), new ThemeVariantScope { RequestedThemeVariant = Avalonia.Styling.ThemeVariant.Dark, Child = search } } };
         var folder = PlaceButton("인물", AssetsPath(AssetProject.PortraitsFolder));
@@ -175,6 +176,7 @@ public sealed partial class AssetsView
         var placement = BuildPlacement(character);
         var canvas = new ContentControl();
         var mode = new ComboBox { Name = "ViewMode", ItemsSource = new[] { "원본 보기", "배치 보기" }, SelectedIndex = _placementMode ? 1 : 0, FontSize = 12 };
+        ToolTip.SetTip(mode, "원본 보기의 확대는 저장되지 않습니다. 배치 보기의 배율과 위치는 인물 설정에 저장됩니다.");
         void ViewMode()
         {
             _placementMode = mode.SelectedIndex == 1;
@@ -190,7 +192,8 @@ public sealed partial class AssetsView
         var next = AssetIntake.NextOutfit(character);
         var add = PickButton("새 의상의 표정", false, TakeNew);
         void TakeNew(IReadOnlyList<string> files) => OpenIntake(IntakeTarget.Outfit(character, next), files, character);
-        add.Content = "＋ 의상";
+        add.Name = "NewOutfit";
+        add.Content = "새 의상…";
         add.ClearValue(BackgroundProperty);
         ToolTip.SetTip(add, "새 의상 추가 · PNG 끌어 놓기");
         var addZone = DropZone("새 옷", add, TakeNew);

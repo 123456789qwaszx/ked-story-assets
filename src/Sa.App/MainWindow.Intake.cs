@@ -42,11 +42,7 @@ public sealed partial class AssetsView
 
     internal Func<FilePickerOpenOptions, Task<IReadOnlyList<string>>>? IntakePicker { get; set; }
     private IntakePlan? _intake;
-    private Character? _intakeCharacter;   // 새 옷이면 그 인물 — 옷의 이름을 고치면 넣을 곳이 바뀐다
-    private string? _intakeOutfit;
-
-    private (string Name, string Outfit, List<string> Sources)? _newCharacter;
-
+    private PortraitForm? _portraitForm;
     private RemovalTarget? _removal;
     private ScriptMatch? _removalMatch;
     private string? _removalStamp;
@@ -81,6 +77,7 @@ public sealed partial class AssetsView
     {
         if (_intake is not null)
         {
+            if (_portraitForm != null) { _portraitForm.SetNumber(index, name); return; }
             _intake = _intake.WithName(index, name);
             ShowIntake();
         }
@@ -91,25 +88,19 @@ public sealed partial class AssetsView
     {
         if (_intake is not null)
         {
+            if (_portraitForm != null) { _portraitForm.SetReplace(index, replace); return; }
             _intake = _intake.WithReplace(index, replace);
             ShowIntake();
         }
     }
 
     /// <summary>새 의상 이름을 고친다 — 시험이 쓴다.</summary>
-    internal void SetIntakeOutfit(string outfit)
-    {
-        if (_intake is not null && _intakeCharacter is not null)
-        {
-            _intakeOutfit = outfit.Trim().ToLowerInvariant();
-            _intake = AssetIntake.Plan(IntakeTarget.Outfit(_intakeCharacter, _intakeOutfit), _intake.Sources);
-            ShowIntake();
-        }
-    }
+    internal void SetIntakeOutfit(string outfit) => _portraitForm?.SetOutfit(outfit);
 
     /// <summary>「넣기」 — 시험이 쓴다.</summary>
     internal void ConfirmIntake()
     {
+        if (_portraitForm != null) { _portraitForm.Save(); return; }
         if (_intake is not { PlaceCount: > 0 } plan)
         {
             return;
@@ -178,9 +169,8 @@ public sealed partial class AssetsView
         _replacement = null;
         _replacementUses = null;
         _intake = null;
-        _intakeCharacter = null;
-        _intakeOutfit = null;
-        _newCharacter = null;
+        _portraitForm = null;
+        _dropZones.Remove("새 인물");
         _removal = null;
         _removalMatch = null;
         _removalStamp = null;
@@ -193,65 +183,9 @@ public sealed partial class AssetsView
     }
 
     /// <summary>「새 인물…」을 연다 — 시험이 쓴다.</summary>
-    internal void StartNewCharacter(IReadOnlyList<string>? files = null)
-    {
-        CloseSheet();
-        _newCharacter = (string.Empty, "a", [.. files ?? []]);
-        ShowNewCharacter();
-    }
-
-    /// <summary>「새 인물…」의 이름 · 첫 옷을 적는다 — 시험이 쓴다.</summary>
-    internal void SetNewCharacter(string name, string outfit)
-    {
-        if (_newCharacter is { } now)
-        {
-            _newCharacter = (name, outfit, now.Sources);
-            ShowNewCharacter();
-        }
-    }
-
-    /// <summary>「새 인물…」에 표정 그림을 더한다(끌어 놓기 · 고르기) — 시험이 쓴다.</summary>
-    internal void AddNewCharacterFiles(IReadOnlyList<string> files)
-    {
-        if (_newCharacter is { } now)
-        {
-            now.Sources.AddRange(files.Where(file => !now.Sources.Contains(file)));
-            ShowNewCharacter();
-        }
-    }
-
-    /// <summary>「만들기」 — 시험이 쓴다.</summary>
-    internal void ConfirmNewCharacter()
-    {
-        if (_library is null || _newCharacter is not { } draft)
-        {
-            return;
-        }
-
-        NewCharacterPlan plan = AssetIntake.PlanCharacter(_library, draft.Name, draft.Outfit, draft.Sources);
-
-        if (!plan.CanCreate)
-        {
-            return;
-        }
-
-        FlushCharacterEdit();
-        (IntakeResult? pictures, CharacterWrite? file, string? problem) = AssetIntake.CreateCharacter(plan, _outside);
-        CloseSheet();
-
-        if (problem is not null)
-        {
-            SetStatus($"인물을 만들지 못했다 — {problem}");
-            return;
-        }
-
-        _selectedCharacter = plan.Name;
-        _castOpen = false;
-        _tabIndex = 0;
-        string where = AssetProject.Relative(_library.Project, Path.Combine(plan.Folder, AssetProject.CharacterFileName));
-        string made = file?.Outcome == CharacterWriteOutcome.Written ? $"높이 맞춤 완료 ({where})" : file?.Describe(where) ?? string.Empty;
-        Reload($"인물 생성 · {plan.Name} · {pictures!.Describe("표정")} · {made}");
-    }
+    internal void StartNewCharacter(IReadOnlyList<string>? files = null) => OpenPortraitForm(null, "a", files ?? [], true);
+    internal void SetNewCharacter(string name, string outfit) => _portraitForm?.SetCharacter(name, outfit);
+    internal void ConfirmNewCharacter() => _portraitForm?.Save();
 
     /// <summary>그 (자리, 이름)을 빼려 한다 — 오른쪽 클릭 메뉴의 「휴지통으로 보내기…」와 같다. 시험이 쓴다.</summary>
     internal void RemoveItem(string zone, string key) => StartRemoval(_removables[(zone, key)]);
@@ -391,10 +325,14 @@ public sealed partial class AssetsView
     {
         if (files.Count == 0 || _disposed || _library?.Project != target.Project) return;
 
+        if (target.Kind == IntakeKind.Expression)
+        {
+            var actor = newOutfitOf ?? _library.Characters.FirstOrDefault(c => c.Folder == Path.GetDirectoryName(target.Folder));
+            if (actor != null) OpenPortraitForm(actor, Path.GetFileName(target.Folder), files, newOutfitOf != null);
+            return;
+        }
         CloseSheet();
         _intake = AssetIntake.Plan(target, files);
-        _intakeCharacter = newOutfitOf;
-        _intakeOutfit = newOutfitOf is null ? null : target.Folder[(target.Folder.TrimEnd(Path.DirectorySeparatorChar).LastIndexOf(Path.DirectorySeparatorChar) + 1)..];
         ShowIntake();
     }
 
@@ -412,7 +350,7 @@ public sealed partial class AssetsView
         }
 
         List<IntakeRowView> rows = [.. plan.Items.Select(item => new IntakeRowView(item.SourceName, item.Name, item.State, item.Why, item.Note, item.Replace))];
-        IntakeSheet = new IntakeSheetView(plan.Title, plan.Notice, _intakeOutfit, rows, plan.PlaceCount);
+        IntakeSheet = new IntakeSheetView(plan.Title, plan.Notice, null, rows, plan.PlaceCount);
 
         StackPanel body = new() { Spacing = 8 };
         body.Children.Add(SheetTitle(plan.Title));
@@ -421,18 +359,6 @@ public sealed partial class AssetsView
         if (plan.Notice is { } notice)
         {
             body.Children.Add(new TextBlock { Text = notice, FontSize = 12, Foreground = LookBrush, TextWrapping = TextWrapping.Wrap });
-        }
-
-        if (_intakeOutfit is not null)
-        {
-            TextBox outfit = new() { Text = _intakeOutfit, Width = 120, FontSize = 13 };
-            Commit(outfit, SetIntakeOutfit);
-            body.Children.Add(new StackPanel
-            {
-                Orientation = Orientation.Horizontal,
-                Spacing = 8,
-                Children = { new TextBlock { Text = "새 의상 이름", FontSize = 12, VerticalAlignment = VerticalAlignment.Center }, outfit, Hint("폴더 이름은 소문자로 저장됩니다.") },
-            });
         }
 
         body.Children.Add(IntakeRows(plan, editable: true));
@@ -530,59 +456,6 @@ public sealed partial class AssetsView
         }
 
         return new ScrollViewer { MaxHeight = 360, Content = grid };
-    }
-
-    // ── 새 인물 ─────────────────────────────────────────────────────────────
-
-    private void ShowNewCharacter()
-    {
-        if (_library is null || _newCharacter is not { } draft)
-        {
-            return;
-        }
-
-        NewCharacterPlan plan = AssetIntake.PlanCharacter(_library, draft.Name, draft.Outfit, draft.Sources);
-        bool named = draft.Name.Trim().Length > 0;
-        string? problem = named ? plan.Problem : "인물의 이름을 적는다";
-        NewCharacterSheet = new NewCharacterView(
-            draft.Name, draft.Outfit, problem,
-            [.. plan.Pictures.Items.Select(item => new IntakeRowView(item.SourceName, item.Name, item.State, item.Why, item.Note, item.Replace))],
-            plan.CanCreate);
-
-        StackPanel body = new() { Spacing = 8 };
-        body.Children.Add(SheetTitle("새 인물"));
-
-        TextBox name = new() { Text = draft.Name, Width = 180, FontSize = 13, PlaceholderText = "maru" };
-        Commit(name, text => SetNewCharacter(text, _newCharacter?.Outfit ?? "a"));
-        TextBox outfit = new() { Text = draft.Outfit, Width = 80, FontSize = 13 };
-        Commit(outfit, text => SetNewCharacter(_newCharacter?.Name ?? string.Empty, text));
-
-        body.Children.Add(Field("이름", name, "대본에서 사용할 이름입니다. 폴더는 소문자로 생성됩니다."));
-        body.Children.Add(Field("첫 의상", outfit, "의상 폴더 이름 (기본 a)"));
-
-        Button pick = PickButton("표정 이미지", sounds: false, AddNewCharacterFiles);
-        pick.Content = "고르기…";
-        body.Children.Add(Field("표정 이미지", pick, draft.Sources.Count == 0 ? "PNG를 이 창에 끌어 놓으세요." : $"{draft.Sources.Count}개 선택 · PNG 추가 가능"));
-
-        if (draft.Sources.Count > 0)
-        {
-            body.Children.Add(IntakeRows(plan.Pictures, editable: false));
-        }
-
-        body.Children.Add(Hint("첫 표정을 화면 높이에 맞추고 이모지는 Player 기본 위치를 사용합니다."));
-
-        if (problem is not null)
-        {
-            body.Children.Add(new TextBlock { Text = problem, FontSize = 12, Foreground = LookBrush, TextWrapping = TextWrapping.Wrap });
-        }
-
-        Button cancel = new() { Content = "취소" };
-        cancel.Click += (_, _) => CloseSheet();
-        Button create = new() { Content = "만들기", IsEnabled = plan.CanCreate, Classes = { "accent" } };
-        create.Click += (_, _) => ConfirmNewCharacter();
-        body.Children.Add(Footer(cancel, create));
-
-        ShowSheet(DropZone("새 인물", body, AddNewCharacterFiles));
     }
 
     // ── 빼기 ────────────────────────────────────────────────────────────────
@@ -720,14 +593,6 @@ public sealed partial class AssetsView
 
     private static Control Footer(Button cancel, Button confirm)
         => new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 6, 0, 0), Children = { cancel, confirm } };
-
-    private static Control Field(string label, Control editor, string hint)
-        => new StackPanel
-        {
-            Orientation = Orientation.Horizontal,
-            Spacing = 10,
-            Children = { new TextBlock { Text = label, Width = 80, FontSize = 12, VerticalAlignment = VerticalAlignment.Center }, editor, Hint(hint) },
-        };
 
     // 글 칸 — Enter를 치거나 떠날 때 알린다. 같은 글이면 알리지 않는다(칸을 다시 지으면 포커스가 떠나서다).
     private static void Commit(TextBox box, Action<string> commit)

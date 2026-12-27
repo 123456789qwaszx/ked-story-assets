@@ -38,7 +38,15 @@ public sealed partial class MainWindow : Window
         if (compact) _wide = Math.Max(760, Width);
         else _compact = Math.Clamp(Width, 280, 759);
         MinWidth = compact ? 280 : 760;
-        Width = compact ? _compact : _wide;
+        double width = compact ? _compact : _wide;
+        if (Screens.ScreenFromWindow(this) is { } screen)
+        {
+            var area = screen.WorkingArea;
+            int span = (int)Math.Round(width * screen.Scaling);
+            int x = Position.X + (int)Math.Round((Width - width) * screen.Scaling / 2);
+            Position = new Avalonia.PixelPoint(Math.Clamp(x, area.X, Math.Max(area.X, area.Right - span)), Position.Y);
+        }
+        Width = width;
     }
 
     internal static void RegisterLocation()

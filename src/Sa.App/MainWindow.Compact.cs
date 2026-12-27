@@ -99,6 +99,8 @@ public sealed partial class AssetsView
         private readonly ContentControl _preview = new() { Name = "CompactPreview" };
         private readonly Button _fold, _replace;
         private readonly Border _addZone;
+        private readonly Grid _portraitActions;
+        private readonly Button _moreFaces, _newOutfit;
         private readonly TextBlock _addHint = Hint("");
         public bool HasSearch => Here.Query.Length != 0;
         private readonly Button _uses;
@@ -160,8 +162,22 @@ public sealed partial class AssetsView
             _addZone.Name = "CompactAddZone";
             _addZone.Padding = default;
             ToolTip.SetTip(_addZone, "여러 파일을 여기에 놓아 추가합니다. 기존 자료와 장면은 유지됩니다.");
+            var create = ActionButton("새 인물…", () => view.StartNewCharacter());
+            create.Name = "CompactNewCharacter";
+            create.Classes.Add("accent");
+            _moreFaces = ActionButton("표정 추가…", () => Register(false));
+            _moreFaces.Name = "CompactFaces";
+            _newOutfit = ActionButton("새 의상…", () => Register(true));
+            _newOutfit.Name = "CompactOutfit";
+            _portraitActions = Columns("*,*,*", create, _moreFaces, _newOutfit);
+            _portraitActions.ColumnSpacing = 4;
+            foreach (var b in new[] { create, _moreFaces, _newOutfit })
+            {
+                b.Padding = new Thickness(4, 3);
+                b.HorizontalAlignment = HorizontalAlignment.Stretch;
+            }
             var head = new StackPanel { Spacing = 7, Children =
-                { Columns("*,Auto,Auto", Caption("Story Assets", 15), check, wide), tabs, Columns("*,Auto,Auto", _search, find, _addZone), _addHint } };
+                { Columns("*,Auto,Auto", Caption("Story Assets", 15), check, wide), tabs, Columns("*,Auto,Auto", _search, find, _addZone), _addHint, _portraitActions } };
             _search.TextChanging += (_, _) =>
             {
                 if (_changing) return;
@@ -212,7 +228,7 @@ public sealed partial class AssetsView
             Root = new DockPanel { Margin = new Thickness(8), LastChildFill = true, Children = { head, bottom, _listHost } };
             Root.SizeChanged += (_, e) =>
             {
-                _addHint.IsVisible = _section != Section.Character && e.NewSize.Height >= 510;
+                _addHint.IsVisible = e.NewSize.Height >= 510;
                 if (_preview.Content is StackPanel pane && pane.Children.FirstOrDefault() is Image)
                     pane.Children[0].MaxHeight = e.NewSize.Height < 510 ? 56 : 108;
             };
@@ -280,6 +296,15 @@ public sealed partial class AssetsView
             }
             Restore(reveal: entry != null && Here.Offset == default);
         }
+
+        private void Register(bool newOutfit)
+        {
+            if (SelectedTarget is not { Character: { } key, Outfit: { } outfit } ||
+                _view._library?.Characters.FirstOrDefault(c => c.Key == key) is not { } actor) return;
+            _view.OpenPortraitForm(actor, newOutfit ? AssetIntake.NextOutfit(actor) : outfit, [], newOutfit);
+        }
+
+        public void ReturnToCharacters() => Switch(Section.Character);
 
         private void Add(IReadOnlyList<string> files)
         {
@@ -350,9 +375,11 @@ public sealed partial class AssetsView
 
         private void Restore(bool reveal)
         {
+            _portraitActions.IsVisible = _section == Section.Character;
             _addZone.IsVisible = _section != Section.Character;
-            _addHint.IsVisible = _addZone.IsVisible && Root.Bounds.Height >= 510;
-            _addHint.Text = (_section == Section.Sound ? "WAV" : "PNG") + " 여러 개를 ‘추가…’ 버튼에 놓아 새로 추가하세요.";
+            _addHint.IsVisible = Root.Bounds.Height >= 510;
+            _addHint.Text = _section == Section.Character ? "‘새 인물…’에서 PNG 여러 장을 선택하세요."
+                : (_section == Section.Sound ? "WAV" : "PNG") + " 여러 개를 ‘추가…’ 버튼에 놓아 새로 추가하세요.";
             for (int i = 0; i < _buttons.Length; i++) SilverStyle.Select(_buttons[i], i == (int)_section, tab: true);
             _changing = true;
             _search.Text = Here.Query;
@@ -463,6 +490,7 @@ public sealed partial class AssetsView
             _play = null;
             _soundInfo = null;
             Message("");
+            _moreFaces.IsEnabled = _newOutfit.IsEnabled = entry?.Section == Section.Character;
             _replace.IsVisible = entry != null;
             _replace.IsEnabled = entry != null && CanReplace(entry.File);
             _uses.IsVisible = entry != null && !_collapsed;

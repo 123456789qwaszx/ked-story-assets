@@ -46,6 +46,8 @@ public sealed partial class AssetsView
         {
             if (outfits.SelectedItem is string key) OpenIntake(IntakeTarget.Outfit(character, key), files);
         });
+        add.Name = "AddExpressions";
+        add.Content = "표정 추가…";
         var options = ActionButton("썸네일 ▾");
         options.Flyout = new Flyout { Content = new StackPanel { Spacing = SilverStyle.Gap,
             Children = { Columns("*,Auto", Caption("크기"), size), crop } } };
