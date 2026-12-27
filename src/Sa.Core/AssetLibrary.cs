@@ -1,3 +1,4 @@
+using Ked.AssetKeys;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
@@ -8,7 +9,7 @@ namespace Sa.Core;
 public sealed record Picture(string Key, string File, int Width, int Height);
 
 /// <summary>소리 하나 — 배경 음악 · 효과음 · 목소리. 폴더는 셋을 가르지 않는다(대본이 어느 커맨드로 부르는지가 가른다).</summary>
-/// <param name="Key">대본이 부르는 이름 — <c>assets/</c>에서 본 경로(<c>audio/&lt;이름&gt;</c> · 확장자 없음 · <c>/</c>로 잇는다 · 소문자).</param>
+/// <param name="Key">대본이 부르는 이름 — <c>assets/audio/</c>에서 본 경로(<c>&lt;이름&gt;</c> · 확장자 없음 · <c>/</c>로 잇는다 · 소문자).</param>
 public sealed record Sound(string Key, string File, WavInfo Info);
 
 /// <summary>표정 하나 — <c>&lt;표정 번호&gt;.png</c>.</summary>
@@ -108,6 +109,8 @@ public sealed record AssetLibrary(
         ".ogg", ".mp3", ".flac", ".m4a", ".aac", ".wma", ".aif", ".aiff", ".opus",
     };
 
+    internal ProjectAssets Index { get; private init; } = null!;
+
     public int PictureCount => Backgrounds.Count + CutInPanels.Count + Popups.Count + Emojis.Count;
 
     /// <summary>프로젝트 폴더(뿌리)의 재료를 훑는다. 던지지 않는다 — 막힌 곳은 <see cref="Problems"/>에 적는다.</summary>
@@ -115,21 +118,22 @@ public sealed record AssetLibrary(
     {
         string assets = Path.Combine(project, AssetProject.AssetsFolder);
         List<Stray> strays = [];
-        List<string> problems = [];
+        var index = new ProjectAssets(project);
+        var problems = index.Problems;
 
         return new AssetLibrary(
             project,
             AssetProject.ReadName(project),
             Directory.Exists(assets),
-            ReadCharacters(Path.Combine(assets, AssetProject.PortraitsFolder), project, strays, problems),
-            ReadPictures(Path.Combine(assets, AssetProject.BackgroundsFolder), project, strays, problems),
-            ReadPictures(Path.Combine(assets, AssetProject.CutInPanelsFolder), project, strays, problems),
-            ReadPictures(Path.Combine(assets, AssetProject.PopupsFolder), project, strays, problems),
-            ReadPictures(Path.Combine(assets, AssetProject.EmojisFolder), project, strays, problems),
-            ReadSounds(assets, project, strays, problems),
+            ReadCharacters(Path.Combine(assets, AssetProject.PortraitsFolder), project, strays, problems, index),
+            ReadPictures(Path.Combine(assets, AssetProject.BackgroundsFolder), project, strays, problems, index),
+            ReadPictures(Path.Combine(assets, AssetProject.CutInPanelsFolder), project, strays, problems, index),
+            ReadPictures(Path.Combine(assets, AssetProject.PopupsFolder), project, strays, problems, index),
+            ReadPictures(Path.Combine(assets, AssetProject.EmojisFolder), project, strays, problems, index),
+            ReadSounds(assets, project, strays, problems, index),
             ReadEmojiMotions(Path.Combine(project, AssetProject.GameFolder, AssetProject.EmojisFileName)),
             strays.OrderBy(stray => stray.File, StringComparer.Ordinal).ToList(),
-            problems);
+            problems) { Index = index };
     }
 
     /// <summary>
@@ -147,6 +151,9 @@ public sealed record AssetLibrary(
                      (Path.Combine(project, AssetProject.FileName), "*", true),
                      (Path.Combine(project, AssetProject.AssetsFolder), "*", false),
                      (Path.Combine(project, AssetProject.GameFolder, AssetProject.EmojisFileName), "*", true),
+                     (Path.Combine(project, "game", "template-assets.json"), "*", true),
+                     (Path.Combine(project, "game", "motions.json"), "*", true),
+                     (scripts, "*.motions.json", true),
                      (scripts, "*.yarn", true),
                      (scripts, "*.progression.json", true),
                      (Path.Combine(scripts, "index.json"), "*", true),
@@ -162,7 +169,8 @@ public sealed record AssetLibrary(
                 }
                 else if (Directory.Exists(root))
                 {
-                    files.AddRange(Directory.EnumerateFiles(root, pattern, root == scripts ? SearchOption.TopDirectoryOnly : SearchOption.AllDirectories));
+                    ProjectAssets.CheckPath(root);
+                    files.AddRange(root == scripts ? Directory.EnumerateFiles(root, pattern) : ProjectAssets.Files(root));
                 }
 
                 foreach (string file in files.OrderBy(file => file, StringComparer.Ordinal))
@@ -170,6 +178,7 @@ public sealed record AssetLibrary(
                     FileInfo info = new(file);
                     if (hash)
                     {
+                        ProjectAssets.CheckPath(file);
                         using var input = File.OpenRead(file);
                         stamp.Append(Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(input)));
                     }
@@ -204,19 +213,9 @@ public sealed record AssetLibrary(
     }
 
     /// <summary>표정 번호를 두 자리로 — "2" → "02", "02" → "02". 그 밖은 빈 글(표정 번호가 아니다). 런타임 <c>PortraitResolver.NormalizeEmotionCode</c>와 같다.</summary>
-    public static string NormalizeExpressionCode(string name)
-    {
-        string trimmed = name.Trim();
+    public static string NormalizeExpressionCode(string name) => AssetKey.NormalizeFace(name) ?? string.Empty;
 
-        return trimmed.Length switch
-        {
-            2 when char.IsAsciiDigit(trimmed[0]) && char.IsAsciiDigit(trimmed[1]) => trimmed,
-            1 when char.IsAsciiDigit(trimmed[0]) => "0" + trimmed,
-            _ => string.Empty,
-        };
-    }
-
-    private static List<Picture> ReadPictures(string folder, string project, List<Stray> strays, List<string> problems)
+    private static List<Picture> ReadPictures(string folder, string project, List<Stray> strays, List<string> problems, ProjectAssets index)
     {
         List<Picture> pictures = [];
 
@@ -233,14 +232,14 @@ public sealed record AssetLibrary(
                 continue;
             }
 
-            pictures.Add(new Picture(KeyOf(folder, file), file, width, height));
+            if (index.Key(project, file) is { } key) pictures.Add(new Picture(key.Value, file, width, height));
         }
 
         return pictures.OrderBy(picture => picture.Key, StringComparer.Ordinal).ToList();
     }
 
-    // assets/audio/ 아래(하위 폴더까지)의 WAV — 키는 assets/에서 본 경로(audio/<이름>). 런타임 ProjectSounds와 같다.
-    private static List<Sound> ReadSounds(string assets, string project, List<Stray> strays, List<string> problems)
+    // 소리 키의 기준은 assets/audio/다.
+    private static List<Sound> ReadSounds(string assets, string project, List<Stray> strays, List<string> problems, ProjectAssets index)
     {
         List<Sound> sounds = [];
 
@@ -264,13 +263,13 @@ public sealed record AssetLibrary(
                 continue;
             }
 
-            sounds.Add(new Sound(KeyOf(assets, file), file, info!));
+            if (index.Key(project, file) is { } key) sounds.Add(new Sound(key.Value, file, info!));
         }
 
         return sounds.OrderBy(sound => sound.Key, StringComparer.Ordinal).ToList();
     }
 
-    private static List<Character> ReadCharacters(string portraits, string project, List<Stray> strays, List<string> problems)
+    private static List<Character> ReadCharacters(string portraits, string project, List<Stray> strays, List<string> problems, ProjectAssets index)
     {
         List<Character> characters = [];
 
@@ -281,6 +280,7 @@ public sealed record AssetLibrary(
 
         try
         {
+            ProjectAssets.CheckPath(portraits);
             // 초상 폴더 바로 아래의 파일은 어느 인물의 것도 아니다.
             foreach (string file in Directory.EnumerateFiles(portraits))
             {
@@ -292,7 +292,10 @@ public sealed record AssetLibrary(
 
             foreach (string folder in Directory.EnumerateDirectories(portraits))
             {
-                characters.Add(ReadCharacter(folder, project, strays, problems));
+                ProjectAssets.CheckPath(folder);
+                try { AssetKey.Parse(AssetKind.Portrait, $"{Path.GetFileName(folder)}/a/01"); }
+                catch (FormatException e) { problems.Add(e.Message); continue; }
+                characters.Add(ReadCharacter(folder, project, strays, problems, index));
             }
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
@@ -303,7 +306,7 @@ public sealed record AssetLibrary(
         return characters.OrderBy(character => character.Key, StringComparer.Ordinal).ToList();
     }
 
-    private static Character ReadCharacter(string folder, string project, List<Stray> strays, List<string> problems)
+    private static Character ReadCharacter(string folder, string project, List<Stray> strays, List<string> problems, ProjectAssets index)
     {
         Dictionary<string, List<Expression>> outfits = new(StringComparer.Ordinal);
 
@@ -337,7 +340,8 @@ public sealed record AssetLibrary(
                 continue;
             }
 
-            string outfit = parts[0].Trim().ToLowerInvariant();
+            if (index.Key(project, file) is not { } key) continue;
+            string outfit = key.Value.Split('/')[1];
 
             if (!outfits.TryGetValue(outfit, out List<Expression>? expressions))
             {
@@ -348,7 +352,7 @@ public sealed record AssetLibrary(
         }
 
         return new Character(
-            Path.GetFileName(folder).Trim().ToLowerInvariant(),
+            Path.GetFileName(folder).Normalize().ToLowerInvariant(),
             folder,
             outfits
                 .OrderBy(pair => pair.Key, StringComparer.Ordinal)
@@ -366,69 +370,73 @@ public sealed record AssetLibrary(
                 return new EmojiMotions(false, [], null, []);
             }
 
+            ProjectAssets.CheckPath(file);
             SortedSet<string> sprites = new(StringComparer.Ordinal);
             SortedSet<string> names = new(StringComparer.Ordinal);
             Dictionary<string, IReadOnlyList<string>> byName = new(StringComparer.Ordinal);
 
-            if (JsonNode.Parse(File.ReadAllText(file)) is JsonObject root && root["emojis"] is JsonArray emojis)
+            if (JsonNode.Parse(File.ReadAllBytes(file), documentOptions: new() { AllowDuplicateProperties = false }) is not JsonObject root
+                || root["schema"]?.GetValue<string>() != "emojis/2" || root["emojis"] is not JsonArray emojis)
+                throw new JsonException("game/emojis.json 형식을 확인하세요.");
+            foreach (JsonObject definition in Objects(emojis))
             {
-                foreach (JsonObject definition in emojis.OfType<JsonObject>())
+                SortedSet<string> own = new(StringComparer.Ordinal);
+                string? named = null;
+
+                if (definition["name"] is JsonValue nameValue && nameValue.TryGetValue(out string? emojiName) && !string.IsNullOrEmpty(emojiName))
                 {
-                    SortedSet<string> own = new(StringComparer.Ordinal);
-                    string? named = null;
+                    if (!names.Add(emojiName)) throw new JsonException($"중복 이모지 — {emojiName}");
+                    named = emojiName;
+                }
 
-                    if (definition["name"] is JsonValue nameValue && nameValue.TryGetValue(out string? emojiName) && !string.IsNullOrEmpty(emojiName))
-                    {
-                        names.Add(emojiName);
-                        named = emojiName;
-                    }
+                if (named == null || definition["rigs"] is not JsonArray { Count: > 0 }) throw new JsonException("이모지 이름 또는 리그가 없습니다.");
+                // 리그의 기본 그림.
+                foreach (JsonObject rig in Objects(definition["rigs"]))
+                {
+                    AddSprite(own, rig["sprite"]);
+                }
 
-                    // 리그의 기본 그림.
-                    foreach (JsonObject rig in Objects(definition["rigs"]))
+                // 클립이 바꿔 끼우는 그림 — sprite 채널의 키마다 s. 이것을 빼면 바꿔 끼우는 그림을 "안 쓴다"고 잘못 말한다.
+                foreach (JsonObject clip in Objects(definition["clips"] ?? new JsonArray()))
+                {
+                    foreach (JsonObject track in Objects(clip["tracks"]))
                     {
-                        AddSprite(own, rig["sprite"]);
-                    }
-
-                    // 클립이 바꿔 끼우는 그림 — sprite 채널의 키마다 s. 이것을 빼면 바꿔 끼우는 그림을 "안 쓴다"고 잘못 말한다.
-                    foreach (JsonObject clip in Objects(definition["clips"]))
-                    {
-                        foreach (JsonObject track in Objects(clip["tracks"]))
+                        if (track["channel"]?.GetValue<string>() is not { Length: > 0 } channel) throw new JsonException("트랙 채널이 없습니다.");
+                        if (channel == "sprite")
                         {
-                            if (track["channel"] is JsonValue channel && channel.TryGetValue(out string? name) && name == "sprite")
+                            if (track["keys"] is not JsonArray { Count: > 0 }) throw new JsonException("sprite 프레임 누락");
+                            foreach (JsonObject key in Objects(track["keys"]))
                             {
-                                foreach (JsonObject key in Objects(track["keys"]))
-                                {
-                                    AddSprite(own, key["s"]);
-                                }
+                                AddSprite(own, key["s"]);
                             }
                         }
                     }
-
-                    sprites.UnionWith(own);
-
-                    if (named is not null)
-                    {
-                        byName.TryAdd(named, own.ToList());
-                    }
                 }
+
+                sprites.UnionWith(own);
+
+                byName.Add(named, own.ToList());
             }
 
             return new EmojiMotions(true, sprites.ToList(), null, names.ToList()) { SpritesByName = byName };
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException)
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException or InvalidOperationException or FormatException)
         {
             return new EmojiMotions(true, [], exception.Message, []);
         }
     }
 
-    private static IEnumerable<JsonObject> Objects(JsonNode? node) => node is JsonArray array ? array.OfType<JsonObject>() : [];
+    private static IEnumerable<JsonObject> Objects(JsonNode? node) => node is JsonArray array
+        ? array.Select(n => n as JsonObject ?? throw new JsonException("이모지 항목 오류"))
+        : throw new JsonException("이모지 배열 누락");
 
     private static void AddSprite(SortedSet<string> sprites, JsonNode? node)
     {
         if (node is JsonValue value && value.TryGetValue(out string? sprite) && !string.IsNullOrWhiteSpace(sprite))
         {
-            sprites.Add(sprite.Trim().Replace('\\', '/').ToLowerInvariant());
+            sprites.Add(AssetKey.Parse(AssetKind.EmojiImage, sprite).Value);
         }
+        else throw new JsonException("이모지 그림 키 누락");
     }
 
     // PNG면 참. 다른 그림 형식이면 "PNG가 아니다"로 적고 거짓. 그 밖의 파일은 조용히 거짓.
@@ -449,15 +457,13 @@ public sealed record AssetLibrary(
         return false;
     }
 
-    private static string KeyOf(string folder, string file)
-        => Path.ChangeExtension(Path.GetRelativePath(folder, file), null).Replace('\\', '/').ToLowerInvariant();
-
     private static List<string> FilesUnder(string folder, string project, List<string> problems)
     {
         try
         {
+            ProjectAssets.CheckPath(folder);
             return Directory.Exists(folder)
-                ? Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories).OrderBy(file => file, StringComparer.Ordinal).ToList()
+                ? ProjectAssets.Files(folder).OrderBy(file => file, StringComparer.Ordinal).ToList()
                 : [];
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)

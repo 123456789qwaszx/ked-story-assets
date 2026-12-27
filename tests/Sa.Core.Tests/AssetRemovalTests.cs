@@ -14,7 +14,7 @@ public sealed class AssetRemovalTests
         Use("background", "Dune_Day", "l1", "bg_spawn"),
         Use("background", "dune_dusk", "l2", "bg_spawn"),
         Use("cutin_panel", "dune_day", "l3", "cutin_open"),
-        Use("sfx", "audio/Step", "l4", "sfx"),
+        Use("sfx", "Step", "l4", "sfx"),
         Use("character", "Maru", "l5", "cast"),
         Use("pose", "B", "l5", "cast", "maru"),
         Use("face", "3", "l5", "cast", "maru", "b"),

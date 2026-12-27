@@ -114,7 +114,8 @@ public sealed class AssetChecksTests
         FakeProject.AddPicture(project, AssetProject.EmojisFolder, "leftover");
         FakeProject.AddEmojiMotions(project, "spark", "drop");
 
-        IReadOnlyList<Finding> findings = Check(project);
+        Assert.DoesNotContain(Check(project), f => f.Rule == CheckRule.UnusedEmojiPicture);
+        IReadOnlyList<Finding> findings = AssetChecks.Run(AssetLibrary.Read(project), ScriptMatch.Of([], []));
 
         Assert.Equal(2, findings.Count);
         Assert.Equal((CheckRule.MissingEmojiPicture, Severity.Wrong, "drop", "assets/emojis/drop.png"), (findings[0].Rule, findings[0].Severity, findings[0].Name, findings[0].Where));

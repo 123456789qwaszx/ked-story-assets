@@ -88,10 +88,11 @@ public static class AssetChecks
     {
         List<Finding> findings = [];
 
+        if (scripts is { Matched: true }) CalledButMissing(library, scripts, findings);
         if (AssetUsage.Of(scripts) is { } usage)
         {
-            CalledButMissing(library, scripts!, findings);
             NotCalled(library, usage, findings);
+            UnusedEmojiPictures(library, usage, findings);
         }
 
         Strays(library, findings);
@@ -99,7 +100,6 @@ public static class AssetChecks
         MissingEmojiPictures(library, findings);
         ExpressionSizes(library, findings);
         UntunedCharacters(library, findings);
-        UnusedEmojiPictures(library, findings);
 
         return findings.OrderBy(finding => finding.Severity).ThenBy(finding => finding.Rule).ToList();
     }
@@ -117,7 +117,7 @@ public static class AssetChecks
 
             // 초상 폴더 안의 파일이면 그 인물 — 인물 화면에서 볼 수 있다.
             string[] parts = Path.GetRelativePath(portraits, stray.File).Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-            string? character = parts.Length > 1 && parts[0] != ".." ? parts[0].Trim().ToLowerInvariant() : null;
+            string? character = parts.Length > 1 && parts[0] != ".." ? parts[0].Normalize().ToLowerInvariant() : null;
 
             Finding finding = stray.Kind switch
             {
@@ -151,6 +151,7 @@ public static class AssetChecks
 
         foreach (ScriptUse use in scripts.Uses)
         {
+            if (use.Scene == null && use.Resolved != null) continue;
             if (Miss(library, use) is not { } miss)
             {
                 continue;
@@ -187,16 +188,14 @@ public static class AssetChecks
             UseKind.Popup => new FolderSpot(Path.Combine(assets, AssetProject.PopupsFolder), false),
             UseKind.Character => new FolderSpot(Path.Combine(assets, AssetProject.PortraitsFolder), false),
             UseKind.Face when use.Character is { } character
-                => new FolderSpot(Path.Combine(assets, AssetProject.PortraitsFolder, character.Trim().ToLowerInvariant(), (use.Pose ?? "a").Trim().ToLowerInvariant()), false),
-            UseKind.Sound when key.StartsWith(AssetProject.AudioFolder + "/", StringComparison.Ordinal)
-                => new FolderSpot(Path.GetDirectoryName(Path.Combine(assets, key.Replace('/', Path.DirectorySeparatorChar)))!, false),
-            UseKind.Sound => new FolderSpot(Path.Combine(assets, AssetProject.AudioFolder), false),
+                => new FolderSpot(Path.Combine(assets, AssetProject.PortraitsFolder, character.Normalize().ToLowerInvariant(), (use.Pose ?? "a").Normalize().ToLowerInvariant()), false),
+            UseKind.Sound => new FolderSpot(Path.GetDirectoryName(Path.Combine(assets, AssetProject.AudioFolder, key.Replace('/', Path.DirectorySeparatorChar)))!, false),
             UseKind.Emoji when library.EmojiMotions.Exists
                 => new FolderSpot(Path.Combine(library.Project, AssetProject.GameFolder, AssetProject.EmojisFileName), true),
             _ => null,
         };
 
-        string? shown = kind == UseKind.Face && use.Character is { } who ? who.Trim().ToLowerInvariant() : null;
+        string? shown = kind == UseKind.Face && use.Character is { } who ? who.Normalize().ToLowerInvariant() : null;
 
         return finding with { Folder = folder, Character = shown, Scene = use.Scene, Line = use.Line, MissingUse = use };
     }
@@ -234,20 +233,16 @@ public static class AssetChecks
             case UseKind.Sound:
                 string what = use.Catalog switch { "bgm" => "배경 음악", "sfx" => "효과음", _ => "목소리" };
 
-                if (!key.StartsWith(AssetProject.AudioFolder + "/", StringComparison.Ordinal))
-                {
-                    return (what, key, $"대본이 부르는데 없다 — 소리의 키는 {AssetProject.AudioFolder}/로 시작해야 한다(소리는 {assets}/{AssetProject.AudioFolder}/ 아래에 둔다)");
-                }
-
                 if (library.Sounds.Any(sound => sound.Key == key))
                 {
                     return null;
                 }
 
-                return (what, key, StrayOf(library, key) is { } stray
+                return (what, key, StrayOf(library, $"audio/{key}") is { } stray
                     ? $"대본이 부르는데 플레이어가 읽지 못한다 — {Path.GetFileName(stray.File)}은 있지만 읽을 수 있는 소리가 아니다(아래 '소리' 줄)"
-                    : $"대본이 부르는데 없다 — {assets}/{key}{AssetProject.SoundExtension}가 없다. 틀면 소리 없이 넘어간다");
+                    : $"대본이 부르는데 없다 — {assets}/audio/{key}{AssetProject.SoundExtension}가 없다. 틀면 소리 없이 넘어간다");
 
+            case UseKind.EmojiImage: return null; // 정의 누락은 별도로 표시한다.
             default:   // 이모지 — 움직임 파일의 이름. 파일을 못 읽었으면 견줄 것이 없다.
                 if (library.EmojiMotions.Problem is not null)
                 {
@@ -286,12 +281,12 @@ public static class AssetChecks
     private static (string What, string Name, string Why)? MissingFace(AssetLibrary library, ScriptUse use)
     {
         if (use.Character is not { Length: > 0 } written
-            || library.Characters.FirstOrDefault(character => character.Key == written.Trim().ToLowerInvariant()) is not { } character)
+            || library.Characters.FirstOrDefault(character => character.Key == written.Normalize().ToLowerInvariant()) is not { } character)
         {
             return null;
         }
 
-        string outfit = (use.Pose ?? "a").Trim().ToLowerInvariant();
+        string outfit = (use.Pose ?? "a").Normalize().ToLowerInvariant();
         string code = AssetLibrary.NormalizeExpressionCode(use.Name);
         string name = $"{character.Key} · 옷 {outfit} · {use.Name.Trim()}";
         string folder = $"{AssetProject.AssetsFolder}/{AssetProject.PortraitsFolder}/{character.Key}/{outfit}";
@@ -445,7 +440,7 @@ public static class AssetChecks
         }
     }
 
-    private static void UnusedEmojiPictures(AssetLibrary library, List<Finding> findings)
+    private static void UnusedEmojiPictures(AssetLibrary library, AssetUsage usage, List<Finding> findings)
     {
         // 움직임 파일이 없거나 못 읽었으면 견줄 것이 없다 — 모든 그림을 "안 쓴다"고 하지 않는다.
         if (!library.EmojiMotions.Exists || library.EmojiMotions.Problem is not null)
@@ -457,7 +452,7 @@ public static class AssetChecks
 
         foreach (Picture picture in library.Emojis)
         {
-            if (!used.Contains(picture.Key))
+            if (!used.Contains(picture.Key) && usage.UsesOf(UseKind.EmojiImage, picture.Key).Count == 0)
             {
                 findings.Add(new Finding(CheckRule.UnusedEmojiPicture, Severity.Look, "이모지 그림", picture.Key,
                     "그림은 있는데 어느 이모지의 움직임도 쓰지 않는다",

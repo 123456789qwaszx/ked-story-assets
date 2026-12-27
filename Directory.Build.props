@@ -6,4 +6,13 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <LangVersion>latest</LangVersion>
   </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="Ked.AssetKeys" HintPath="$(MSBuildThisFileDirectory)lib/Ked.AssetKeys/Ked.AssetKeys.dll" Private="true" />
+  </ItemGroup>
+  <Target Name="VerifyAssetKeys" BeforeTargets="ResolveAssemblyReferences">
+    <GetFileHash Files="$(MSBuildThisFileDirectory)lib/Ked.AssetKeys/Ked.AssetKeys.dll" Algorithm="SHA256">
+      <Output TaskParameter="Hash" PropertyName="AssetKeysHash" />
+    </GetFileHash>
+    <Error Condition="'$(AssetKeysHash)' != 'DDDF8B7461A3942EADA58F76D7F54BA0BA4B3AD30D648BF899905B12FFE33D38'" Text="R03 Ked.AssetKeys.dll SHA-256 불일치" />
+  </Target>
 </Project>

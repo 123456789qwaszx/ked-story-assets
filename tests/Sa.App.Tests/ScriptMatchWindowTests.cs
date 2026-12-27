@@ -35,7 +35,7 @@ public sealed class ScriptMatchWindowTests
                 Assert.StartsWith("대본 참조", window.Editor.MatchText);
                 Assert.Equal("오류 1 · 경고 0 · 정보 1", window.Editor.CheckSummary);
                 Assert.Contains(window.Editor.FindingViews, view => view.Title == "배경 dune_day" && view.Where == $"{Scene} · 줄 mn01_007");
-                Assert.Contains(window.Editor.FindingViews, view => view.Title == "오디오 audio/spare_theme" && view.Why == "대본 사용처 없음");
+                Assert.Contains(window.Editor.FindingViews, view => view.Title == "오디오 spare_theme" && view.Why == "대본 사용처 없음");
                 Assert.Equal(new[] { "인물 1", "그림 2", "오디오 2", "점검 1" }, window.Editor.TabTitles.ToArray());
 
                 window.Editor.SelectTab(3);
@@ -70,7 +70,7 @@ public sealed class ScriptMatchWindowTests
                 Assert.Equal(
                     new[] { "배경 음악 1", "효과음 0", "목소리 0", "미사용 오디오 1" },
                     window.Editor.SoundSections.Select(section => section.Title).ToArray());
-                Assert.Equal(new[] { "audio/night_theme" }, window.Editor.SoundSections[0].Keys.ToArray());
+                Assert.Equal(new[] { "night_theme" }, window.Editor.SoundSections[0].Keys.ToArray());
                 Assert.Equal(new[] { "사용처 · moon" }, window.Editor.SoundSections[0].Scenes.ToArray());
 
                 window.Editor.SelectTab(2);
@@ -217,7 +217,7 @@ public sealed class ScriptMatchWindowTests
         Use("background", "night_lane", "mn01_001"),
         Use("character", "hana", "mn01_001"),
         Use("face", "01", "mn01_002", character: "hana", pose: "a"),
-        Use("bgm", "audio/night_theme", "mn01_001"),
+        Use("bgm", "night_theme", "mn01_001"),
         Use("cutin_panel", "panel_rain", null),
     ];
 

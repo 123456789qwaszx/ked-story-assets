@@ -29,7 +29,7 @@ public sealed class EditorTests
             new("face", "03", "morning", "arrival.yarn", "m_003", "face", "maru", "b"),
             new("background", "market/stall", "morning", "arrival.yarn", "m_002", "bg_spawn"),
             new("background", "river", "morning", "arrival.yarn", "m_004", "bg_spawn"),
-            new("sfx", "audio/steps", "morning", "arrival.yarn", "m_005", "sfx"));
+            new("sfx", "steps", "morning", "arrival.yarn", "m_005", "sfx"));
         HeadlessUi.Run(() =>
         {
             MainWindow w = new(project, scripts, new FakeOutside());

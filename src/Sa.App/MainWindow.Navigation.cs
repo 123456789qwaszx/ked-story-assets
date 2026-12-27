@@ -49,11 +49,4 @@ public sealed partial class AssetsView
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return []; }
     }
 
-    private static IntakeTarget InFolder(IntakeTarget root, string folder)
-    {
-        if (folder.Length == 0) return root;
-        var existing = root.Existing.Where(e => e.Key.StartsWith(folder + "/", StringComparison.OrdinalIgnoreCase))
-            .ToDictionary(e => e.Key[(folder.Length + 1)..], e => e.Value, StringComparer.OrdinalIgnoreCase);
-        return root with { Folder = Path.Combine(root.Folder, folder), Existing = existing };
-    }
 }

@@ -1,10 +1,11 @@
+using Ked.AssetKeys;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
 namespace Sa.Core;
 
 /// <summary>
-/// 대본이 부르는 재료 하나 — Story Tools의 <c>st assets</c>(꼴 <c>st-assets/2</c>)가 낸 <c>uses</c>의 한 칸. 이 툴은 yarn을 읽지 않는다 —
+/// 대본이 부르는 재료 하나 — Story Tools의 <c>st assets</c>(꼴 <c>st-assets/3</c>)가 낸 <c>uses</c>의 한 칸. 이 툴은 yarn을 읽지 않는다 —
 /// 대본이 무엇을 부르는지는 이 목록으로만 안다(docs/PLAN.md §2의 4).
 /// </summary>
 /// <param name="Catalog">명세 표의 목록 — <c>background</c> · <c>cutin_panel</c> · <c>popup</c> · <c>character</c> · <c>face</c> · <c>emoji</c> · <c>bgm</c> · <c>sfx</c> · <c>voice</c> …. 모르는 목록은 넘어간다.</param>
@@ -14,7 +15,7 @@ namespace Sa.Core;
 /// <param name="Line">그 커맨드가 딸린 줄의 ID. 줄에 딸리지 않으면 <c>null</c>.</param>
 /// <param name="Character">표정 · 포즈일 때 그 슬롯의 인물 — <c>st</c>가 알 때만.</param>
 /// <param name="Pose">표정일 때 그 인물의 옷 — <c>st</c>가 알 때만.</param>
-public sealed record ScriptUse(string Catalog, string Name, string? Scene, string File, string? Line, string Command, string? Character = null, string? Pose = null)
+public sealed record ScriptUse(string Catalog, string Name, string? Scene, string File, string? Line, string Command, string? Character = null, string? Pose = null, AssetKey? Resolved = null)
 {
     /// <summary>"어디서"의 글 — "game/script/x.yarn · 줄 db01_003". 줄이 없으면 파일만.</summary>
     public string Where => Line is null ? File : $"{File} · 줄 {Line}";
@@ -40,7 +41,7 @@ public sealed record ScriptMatch(IReadOnlyList<ScriptUse> Uses, IReadOnlyList<Sc
 
     /// <summary>점검 탭에 뜨는 한 줄 — 맞댔는지 · 못 맞댔으면 왜.</summary>
     public string Describe() => Matched
-        ? $"대본 참조 {Uses.Count}곳 · Story Tools · game/script"
+        ? $"대본 참조 {Uses.Count(u => u.Scene != null)}곳 · Story Tools · game/script"
         : $"대본 검사 실패 · {Why}. 프로젝트 폴더만 검사했습니다.";
 }
 
@@ -52,21 +53,30 @@ public interface IScriptQuery
 }
 
 /// <summary>
-/// <c>st assets &lt;프로젝트&gt; --json --utf8</c>의 출력을 읽는다 — 꼴은 Story Tools <c>docs/CLI.md</c> 「재료의 목록」이고, 그 꼴이 두 저장소의 약속이다.
+/// <c>st assets &lt;프로젝트&gt; --json</c>의 출력을 읽는다 — 꼴은 Story Tools <c>docs/CLI.md</c> 「재료의 목록」이고, 그 꼴이 두 저장소의 약속이다.
 /// 프로세스 없이 시험한다(종료 코드와 두 출력만 받는다).
 /// </summary>
 public static class StAssetsOutput
 {
     /// <summary>이 툴이 읽는 꼴 — Story Tools가 뜻을 바꾸면 수를 올린다.</summary>
-    public const string Format = "st-assets/2";
+    public const string Format = "st-assets/3";
 
     /// <summary><c>st</c>의 종료 코드와 출력으로 맞댄 결과를 짓는다. 던지지 않는다.</summary>
     public static ScriptMatch Read(int exitCode, string stdout, string stderr, string? expectedProject = null)
     {
+        try { return Parse(exitCode, stdout, stderr, expectedProject); }
+        catch (Exception e) when (e is FormatException or JsonException or InvalidDataException or IOException or InvalidOperationException or UnauthorizedAccessException or ArgumentException)
+        {
+            return ScriptMatch.Failed($"사용처 검사 실패 — {e.Message}");
+        }
+    }
+
+    private static ScriptMatch Parse(int exitCode, string stdout, string stderr, string? expectedProject)
+    {
         // 2는 쓰는 법이 틀렸다는 뜻이다 — 이 툴이 넘기는 인자는 정해져 있으니, 옛 st가 assets를 모르는 것이다.
         if (exitCode == 2)
         {
-            return ScriptMatch.Failed("st가 assets를 모른다 — st-assets/2 지원 Story Tools가 필요하다(런처에서 새 판을 받는다)");
+            return ScriptMatch.Failed("st가 assets를 모른다 — st-assets/3 지원 Story Tools가 필요하다(런처에서 새 판을 받는다)");
         }
 
         JsonObject? root;
@@ -102,11 +112,22 @@ public static class StAssetsOutput
             return ScriptMatch.Failed("st의 출력을 읽지 못했다 — uses가 없다");
         }
 
-        if (root["ok"] is not JsonValue result || !result.TryGetValue(out bool accepted) || !accepted
-            || root["problems"] is not JsonArray errors || Required(root["project"]) is not { } project || root.Count != 5)
+        if (root.ContainsKey("ok") && (root["ok"] is not JsonValue result || !result.TryGetValue(out bool accepted) || !accepted)
+            || root["problems"] is not JsonArray errors || Required(root["project"]) is not { } project
+            || Required(root["projectId"]) is not { Length: 32 } id || !id.All(char.IsAsciiHexDigitLower) || id.All(c => c == '0')
+            || Required(root["fingerprint"]) is not { Length: 64 } digest || !digest.All(char.IsAsciiHexDigitLower) || digest.All(c => c == '0')
+            || root["scripts"] is not JsonValue count || !count.TryGetValue(out int scripts) || scripts < 1
+            || root.Count != (root.ContainsKey("ok") ? 8 : 7))
             return ScriptMatch.Failed("st의 검사 결과가 불완전합니다.");
-        if (expectedProject != null && !SameProject(project, expectedProject))
-            return ScriptMatch.Failed("st가 요청한 프로젝트와 다른 결과를 보냈습니다.");
+        UsageSnapshot? snapshot = null;
+        if (expectedProject != null)
+        {
+            if (!SameProject(project, expectedProject))
+                return ScriptMatch.Failed("st가 요청한 프로젝트와 다른 결과를 보냈습니다.");
+            snapshot = UsageSnapshot.Read(expectedProject);
+            if (snapshot.ProjectId != id || snapshot.Fingerprint != digest || snapshot.Scripts.Count != scripts)
+                return ScriptMatch.Failed("작품 ID, 재생본 지문 또는 대본 수가 다릅니다. 다시 검사하세요.");
+        }
 
         List<ScriptUse> read = [];
         foreach (var item in uses)
@@ -117,12 +138,17 @@ public static class StAssetsOutput
                 || scene.IndexOfAny(['/', '\\', ':', '\0']) >= 0
                 || Text(use["file"]) is not { } file || file != $"game/script/{scene}.yarn"
                 || !use.ContainsKey("line") || use["line"] != null && Required(use["line"]) == null
-                || use.ContainsKey("character") && Required(use["character"]) == null
-                || use.ContainsKey("pose") && Required(use["pose"]) == null
-                || use.Any(p => p.Key is not ("catalog" or "name" or "command" or "scene" or "file" or "line" or "character" or "pose")))
+                || !use.ContainsKey("resolved") || snapshot != null && !snapshot.Scripts.Contains(scene + ".yarn")
+                || use["character"] != null && Required(use["character"]) == null
+                || use["pose"] != null && Required(use["pose"]) == null
+                || use.Any(p => p.Key is not ("catalog" or "name" or "command" or "scene" or "file" or "line" or "character" or "pose" or "resolved")))
                 return ScriptMatch.Failed("st의 사용처 일부를 읽을 수 없습니다.");
 
-            read.Add(new(catalog, name, scene, file, Text(use["line"]), command, Text(use["character"]), Text(use["pose"])));
+            var entry = new ScriptUse(catalog, name, scene, file, Text(use["line"]), command,
+                Text(use["character"]), Text(use["pose"]), use["resolved"] == null ? null : UsageSnapshot.Key(use["resolved"]));
+            if (entry.Resolved != UsageSnapshot.Expected(entry) || catalog is "audio" or "emoji_image")
+                return ScriptMatch.Failed($"명령과 자료 키가 다릅니다 — {entry.Where}");
+            read.Add(entry);
         }
 
         List<ScriptProblem> problems = [];
@@ -133,14 +159,15 @@ public static class StAssetsOutput
                 return ScriptMatch.Failed("st의 오류 목록을 읽을 수 없습니다.");
             problems.Add(new(file, why));
         }
-        return ScriptMatch.Of(read, problems);
+        return snapshot == null ? ScriptMatch.Of(read, problems)
+            : ProjectUsage.Complete(expectedProject!, snapshot, read, problems);
     }
 
     private static bool SameProject(string actual, string expected)
     {
         try
         {
-            return Path.IsPathFullyQualified(actual) && string.Equals(
+            return Path.IsPathFullyQualified(actual) && actual == Path.GetFullPath(actual) && string.Equals(
                 Path.TrimEndingDirectorySeparator(Path.GetFullPath(actual)),
                 Path.TrimEndingDirectorySeparator(Path.GetFullPath(expected)),
                 OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);

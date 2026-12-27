@@ -5,7 +5,7 @@ namespace Sa.Core;
 
 /// <summary>
 /// <b>진짜 <c>st</c>에게 묻는다</b> — PC의 자리 파일(<c>%LOCALAPPDATA%\Ked\programs\st.txt</c> — 런처와 Story Tools가 적는다)로
-/// <c>st.exe</c>를 찾아 <c>st assets &lt;프로젝트&gt; --json --utf8</c>로 부르고 기다린다(<see cref="TimeLimit"/>).
+/// <c>st.exe</c>를 찾아 <c>st assets &lt;프로젝트&gt; --json</c>로 부르고 기다린다(<see cref="TimeLimit"/>).
 /// 출력을 읽는 일은 <see cref="StAssetsOutput"/>이 한다 — 여기는 찾고 · 켜고 · 기다리는 얇은 껍데기다.
 ///
 /// 자리 파일을 읽기만 한다 — 쓰지 않는다. 시험은 이것을 쓰지 않고 가짜(<see cref="IScriptQuery"/>)를 준다.
@@ -89,13 +89,14 @@ public sealed class StScriptQuery : IScriptQuery
         };
 
         // 인자는 하나씩 넘긴다 — 빈칸이 든 경로를 따옴표로 싸는 일은 운영체제에 맞게 해 준다.
-        foreach (string argument in new[] { "assets", project, "--json", "--utf8" })
+        foreach (string argument in new[] { "assets", project, "--json" })
         {
             info.ArgumentList.Add(argument);
         }
 
         try
         {
+            var before = AssetLibrary.StampOf(project);
             using Process process = Process.Start(info) ?? throw new InvalidOperationException("프로세스가 시작되지 않았다");
             Task<string> stdout = process.StandardOutput.ReadToEndAsync();
             Task<string> stderr = process.StandardError.ReadToEndAsync();
@@ -107,7 +108,9 @@ public sealed class StScriptQuery : IScriptQuery
             }
 
             process.WaitForExit();   // 출력을 다 받을 때까지
-            return StAssetsOutput.Read(process.ExitCode, stdout.GetAwaiter().GetResult(), stderr.GetAwaiter().GetResult(), project);
+            var result = StAssetsOutput.Read(process.ExitCode, stdout.GetAwaiter().GetResult(), stderr.GetAwaiter().GetResult(), project);
+            return result.Matched && (before.Contains("|?\n", StringComparison.Ordinal) || before != AssetLibrary.StampOf(project))
+                ? ScriptMatch.Failed("검사 중 프로젝트가 변경되었습니다. 다시 검사하세요.") : result;
         }
         catch (Exception exception) when (exception is InvalidOperationException or System.ComponentModel.Win32Exception or IOException)
         {

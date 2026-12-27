@@ -23,13 +23,14 @@ public enum UseKind
 
     /// <summary>이모지 — <c>game/emojis.json</c>의 이름.</summary>
     Emoji,
+    EmojiImage,
 }
 
 /// <summary>
 /// <b>대본이 부르는 것과 폴더를 맞댄 모습</b> — 점검(§5의 1 · 7)과 화면(그림 · 소리 탭의 "사용 장면")이 함께 본다.
 /// 대본의 이름을 폴더의 키로 맞추는 규칙은 플레이어와 같다(docs/PLAN.md §9.1):
-///   그림 · 소리 · 인물 · 옷은 대소문자를 가리지 않는다(<c>\</c>는 <c>/</c>로) · 표정 번호는 두 자리로 · 이모지의 이름은 대소문자를 가린다.
-/// 소리의 키는 <c>assets/</c>에서 본 경로 그대로다(<c>audio/&lt;이름&gt;</c>) — <c>audio/</c>로 시작하지 않으면 플레이어는 찾지 않는다.
+///   그림 · 소리 · 인물 · 옷은 대소문자를 가리지 않는다 · 표정 번호는 두 자리로 · 이모지의 이름은 대소문자를 가린다.
+/// 소리의 키는 assets/audio/ 기준이다.
 /// </summary>
 public sealed class AssetUsage
 {
@@ -43,6 +44,8 @@ public sealed class AssetUsage
         ["popup"] = UseKind.Popup,
         ["character"] = UseKind.Character,
         ["face"] = UseKind.Face,
+        ["audio"] = UseKind.Sound,
+        ["emoji_image"] = UseKind.EmojiImage,
         ["bgm"] = UseKind.Sound,
         ["sfx"] = UseKind.Sound,
         ["voice"] = UseKind.Sound,
@@ -55,9 +58,12 @@ public sealed class AssetUsage
     {
         foreach (ScriptUse use in uses)
         {
-            if (KindOf(use.Catalog) is { } kind && kind != UseKind.Face)
+            if (KindOf(use.Catalog) is { } kind)
             {
-                (UseKind, string) key = (kind, KeyOf(kind, use.Name));
+                if (kind == UseKind.Face && use.Character == null) continue;
+                (UseKind, string) key = kind == UseKind.Face
+                    ? (UseKind.Character, KeyOf(UseKind.Character, use.Character!))
+                    : (kind, use.Resolved?.Value ?? KeyOf(kind, use.Name));
 
                 if (!_byKey.TryGetValue(key, out List<ScriptUse>? list))
                 {
@@ -69,7 +75,7 @@ public sealed class AssetUsage
         }
     }
 
-    /// <summary>맞댄 결과로 짓는다. 맞대지 못했으면 <c>null</c> — 화면은 "사용 장면"를 보이지 않는다.</summary>
+    /// <summary>맞댄 결과로 짓는다. 맞대지 못했으면 <c>null</c> — 화면은 "사용 장면"을 보이지 않는다.</summary>
     public static AssetUsage? Of(ScriptMatch? match) => match is { Matched: true, Problems.Count: 0 } ? new AssetUsage(match.Uses) : null;
 
     /// <summary>그 목록(catalog)이 무엇과 맞대는가 — 모르는 목록(<c>motion</c> · <c>stage</c> · 프리셋 …)이면 <c>null</c>.</summary>
@@ -77,7 +83,7 @@ public sealed class AssetUsage
 
     /// <summary>대본의 이름을 폴더의 키로 — 이모지만 적힌 그대로, 그 밖은 소문자 · <c>/</c>.</summary>
     public static string KeyOf(UseKind kind, string name)
-        => kind == UseKind.Emoji ? name.Trim() : name.Trim().Replace('\\', '/').ToLowerInvariant();
+        => kind == UseKind.Emoji ? name : name.Normalize().ToLowerInvariant();
 
     /// <summary>그 재료(폴더의 키)를 부르는 곳 — 대본의 차례.</summary>
     public IReadOnlyList<ScriptUse> UsesOf(UseKind kind, string key)
@@ -85,7 +91,7 @@ public sealed class AssetUsage
 
     /// <summary>그 재료를 사용처 · — 겹치지 않게 · 이름 순.</summary>
     public IReadOnlyList<string> ScenesOf(UseKind kind, string key)
-        => UsesOf(kind, key).Select(use => use.Scene ?? NoScene).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList();
+        => UsesOf(kind, key).Select(use => use.Scene ?? (use.Resolved == null ? NoScene : use.File)).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList();
 
     /// <summary>그 소리를 부르는 커맨드의 목록 — <c>bgm</c> · <c>sfx</c> · <c>voice</c> 가운데.</summary>
     public IReadOnlySet<string> SoundCatalogsOf(string key)

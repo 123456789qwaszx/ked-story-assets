@@ -1,3 +1,5 @@
+using Ked.AssetKeys;
+
 namespace Sa.Core;
 
 /// <summary>넣을 재료의 갈래 — 어느 폴더에 어떤 꼴의 이름으로 가는가.</summary>
@@ -21,6 +23,27 @@ public enum IntakeKind
 /// <param name="Existing">이미 있는 이름(이 꼴의 키 — 그림 · 소리는 폴더에서 본 경로, 표정은 두 자리 번호)과 그 파일. 대소문자를 가리지 않는다.</param>
 public sealed record IntakeTarget(IntakeKind Kind, string Folder, string Label, IReadOnlyDictionary<string, string> Existing)
 {
+    internal AssetKind ResourceKind => Kind switch
+    {
+        IntakeKind.Sound => AssetKind.Audio, IntakeKind.Expression => AssetKind.Portrait,
+        IntakeKind.Background => AssetKind.Background, IntakeKind.Emoji => AssetKind.EmojiImage,
+        IntakeKind.Popup => AssetKind.Popup, IntakeKind.CutInPanel => AssetKind.CutInPanel,
+        _ => throw new ArgumentOutOfRangeException(nameof(Kind))
+    };
+
+    internal string Prefix { get; private init; } = "";
+
+    public IntakeTarget InFolder(string folder)
+    {
+        if (folder.Length == 0) return this;
+        var prefix = folder.Normalize().ToLowerInvariant() + "/";
+        var existing = Existing.Where(e => e.Key.StartsWith(prefix, StringComparison.Ordinal))
+            .ToDictionary(e => e.Key[prefix.Length..], e => e.Value, StringComparer.Ordinal);
+        return this with { Folder = Path.Combine(Folder, folder), Existing = existing, Prefix = prefix };
+    }
+
+    public string Project { get; private init; } = "";
+
     /// <summary>그림 탭의 종류 하나 — <c>assets/&lt;종류&gt;/</c>.</summary>
     public static IntakeTarget Pictures(AssetLibrary library, IntakeKind kind)
     {
@@ -33,18 +56,17 @@ public sealed record IntakeTarget(IntakeKind Kind, string Folder, string Label, 
             _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "그림의 종류가 아니다"),
         };
 
-        return new IntakeTarget(kind, Path.Combine(library.Project, AssetProject.AssetsFolder, folder), label, Keys(pictures.Select(p => (p.Key, p.File))));
+        return new IntakeTarget(kind, Path.Combine(library.Project, AssetProject.AssetsFolder, folder), label, Keys(pictures.Select(p => (p.Key, p.File)))) { Project = library.Project };
     }
 
     /// <summary>소리 탭 — <c>assets/audio/</c> 바로 아래. 쓰임(배경 음악 · 효과음 · 목소리)은 폴더가 가르지 않는다(C8).</summary>
     public static IntakeTarget Sounds(AssetLibrary library)
     {
-        string prefix = AssetProject.AudioFolder + "/";
         return new IntakeTarget(
             IntakeKind.Sound,
             Path.Combine(library.Project, AssetProject.AssetsFolder, AssetProject.AudioFolder),
             "오디오",
-            Keys(library.Sounds.Select(s => (s.Key.StartsWith(prefix, StringComparison.Ordinal) ? s.Key[prefix.Length..] : s.Key, s.File))));
+            Keys(library.Sounds.Select(s => (s.Key, s.File)))) { Project = library.Project };
     }
 
     /// <summary>
@@ -52,12 +74,13 @@ public sealed record IntakeTarget(IntakeKind Kind, string Folder, string Label, 
     /// </summary>
     public static IntakeTarget Outfit(Character character, string outfit)
     {
-        string key = outfit.Trim().ToLowerInvariant();
+        string key = outfit.Trim().Normalize().ToLowerInvariant();
 
         if (character.Outfits.FirstOrDefault(o => o.Key == key) is { Expressions.Count: > 0 } found)
         {
             string folder = Path.GetDirectoryName(found.Expressions[0].File)!;
-            return new IntakeTarget(IntakeKind.Expression, folder, $"{character.Key}의 의상 {key}", Keys(found.Expressions.Select(e => (e.Code, e.File))));
+            return new IntakeTarget(IntakeKind.Expression, folder, $"{character.Key}의 의상 {key}", Keys(found.Expressions.Select(e => (e.Code, e.File))))
+                { Prefix = $"{character.Key}/{key}/", Project = PortraitRoot(character.Folder) };
         }
 
         return New(character.Folder, character.Key, key);
@@ -65,7 +88,10 @@ public sealed record IntakeTarget(IntakeKind Kind, string Folder, string Label, 
 
     /// <summary>아직 없는 인물 · 옷의 폴더 — 새 인물을 만들 때.</summary>
     public static IntakeTarget New(string characterFolder, string character, string outfit)
-        => new(IntakeKind.Expression, Path.Combine(characterFolder, outfit), $"{character}의 의상 {outfit}", new Dictionary<string, string>());
+        => new(IntakeKind.Expression, Path.Combine(characterFolder, outfit), $"{character}의 의상 {outfit}", new Dictionary<string, string>())
+            { Prefix = $"{character}/{outfit}/", Project = PortraitRoot(characterFolder) };
+
+    private static string PortraitRoot(string characterFolder) => Path.GetFullPath(Path.Combine(characterFolder, "..", "..", ".."));
 
     /// <summary>파일의 확장자 — 그림은 PNG, 소리는 WAV.</summary>
     public string Extension => Kind == IntakeKind.Sound ? AssetProject.SoundExtension : AssetProject.PictureExtension;
@@ -257,8 +283,8 @@ public static class AssetIntake
     /// </summary>
     public static NewCharacterPlan PlanCharacter(AssetLibrary library, string name, string outfit, IEnumerable<string> sources)
     {
-        string key = name.Trim().ToLowerInvariant();
-        string outfitKey = outfit.Trim().ToLowerInvariant();
+        string key = name.Trim().Normalize().ToLowerInvariant();
+        string outfitKey = outfit.Trim().Normalize().ToLowerInvariant();
         string portraits = Path.Combine(library.Project, AssetProject.AssetsFolder, AssetProject.PortraitsFolder);
         string folder = Path.Combine(portraits, key);
         IntakePlan pictures = Plan(IntakeTarget.New(folder, key, outfitKey.Length > 0 ? outfitKey : "?"), sources);
@@ -281,6 +307,7 @@ public static class AssetIntake
         List<IntakeItem> skipped = [];
         List<(IntakeItem, string)> failed = [];
 
+        var index = new ProjectAssets(plan.Target.Project);
         foreach (IntakeItem item in plan.Items)
         {
             if (item.State == IntakeState.Blocked)
@@ -295,7 +322,7 @@ public static class AssetIntake
                 continue;
             }
 
-            if (Place(item, outside) is { } why)
+            if (Place(plan.Target, index, item, outside) is { } why)
             {
                 failed.Add((item, why));
             }
@@ -366,6 +393,8 @@ public static class AssetIntake
             return "폴더를 거슬러 오르거나 빈 폴더를 쓸 수 없다";
         }
 
+        try { AssetKey.Parse(AssetKind.Background, name); }
+        catch (FormatException e) { return e.Message; }
         return null;
     }
 
@@ -510,7 +539,12 @@ public static class AssetIntake
                 note = $"이름이 번호가 아니라 {code}번으로";
             }
 
-            return new IntakeItem(source, code, IntakeState.Add, null, Inside(target, code), Note: note, Width: width, Height: height);
+            try
+            {
+                var portrait = AssetKey.Parse(AssetKind.Portrait, target.Prefix + code);
+                return new IntakeItem(source, code, IntakeState.Add, null, NewPath(target, portrait), Note: note, Width: width, Height: height);
+            }
+            catch (FormatException e) { return new(source, code, IntakeState.Blocked, e.Message, null); }
         }
 
         string name = written ?? SuggestName(stem);
@@ -521,17 +555,23 @@ public static class AssetIntake
             return new IntakeItem(source, name, IntakeState.Blocked, problem, null, Width: width, Height: height);
         }
 
-        return Inside(target, name) is { } destination
-            ? new IntakeItem(source, name, IntakeState.Add, null, destination, Note: changed, Width: width, Height: height)
-            : new IntakeItem(source, name, IntakeState.Blocked, "그 폴더 밖을 가리킨다", null, Width: width, Height: height);
+        try
+        {
+            var key = AssetKey.Parse(target.ResourceKind, target.Prefix + name);
+            return new(source, key.Value[target.Prefix.Length..], IntakeState.Add, null, NewPath(target, key), Note: changed, Width: width, Height: height);
+        }
+        catch (FormatException e) { return new(source, name, IntakeState.Blocked, e.Message, null); }
+
     }
 
-    // 그 폴더 안의 파일 — 밖을 가리키면 null(런처의 "받은 것을 믿지 않는다"와 같은 뜻).
-    private static string? Inside(IntakeTarget target, string name)
+    private static string NewPath(IntakeTarget target, AssetKey key)
     {
-        string folder = Path.GetFullPath(target.Folder);
-        string file = Path.GetFullPath(Path.Combine(folder, name.Replace('/', Path.DirectorySeparatorChar) + target.Extension));
-        return file.StartsWith(Path.TrimEndingDirectorySeparator(folder) + Path.DirectorySeparatorChar, StringComparison.Ordinal) ? file : null;
+        string relative = key.NewProjectPath();
+        if (target.Prefix.Length == 0)
+            return Path.GetFullPath(relative, target.Project);
+        // Keep the real spelling of the selected directory, including an existing portrait outfit.
+        var local = key.Value[target.Prefix.Length..] + Path.GetExtension(relative);
+        return Path.GetFullPath(local, target.Folder);
     }
 
     private static string? Digest(string file)
@@ -546,7 +586,7 @@ public static class AssetIntake
     }
 
     // 한 파일을 넣는다 — 바꿔 넣기면 옛 파일을 휴지통으로 먼저. 못 하면 까닭.
-    private static string? Place(IntakeItem item, IOutside outside)
+    private static string? Place(IntakeTarget target, ProjectAssets index, IntakeItem item, IOutside outside)
     {
         string destination = item.Destination!;
 
@@ -554,6 +594,12 @@ public static class AssetIntake
         string temporary = destination + "." + Guid.NewGuid().ToString("N") + TemporarySuffix;
         try
         {
+            ProjectAssets.CheckPath(destination);
+            string relative = AssetProject.Relative(target.Project, destination);
+            var key = AssetKey.FromProjectPath(target.ResourceKind, relative);
+            if (index.Conflict != null) return index.Conflict;
+            if (index.Resolve(key) is { } existing && (item.State != IntakeState.Exists || existing != relative))
+                return "같은 이름의 파일이 그 사이에 생겼다 — 덮지 않았다";
             Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
             File.Copy(item.Source, temporary, overwrite: false);
             if (item.State == IntakeState.Exists && item.Existing is { } old)
@@ -589,7 +635,7 @@ public static class AssetIntake
             else File.Move(temporary, destination, overwrite: false);
             return null;
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or FormatException)
         {
             return File.Exists(destination) ? "같은 이름의 파일이 그 사이에 생겼다 — 덮지 않았다" : $"넣지 못했다 — {exception.Message}";
         }

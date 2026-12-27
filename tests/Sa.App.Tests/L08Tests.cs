@@ -26,6 +26,7 @@ public sealed class L08Tests
             Directory.CreateDirectory(Path.GetDirectoryName(copy)!);
             File.Copy(file, copy);
         }
+        FakeProject.AddFile(project, "game/template-assets.json", """{"format":"ked-template-assets/1","templateId":"ked-template-classic","assets":[]}""");
         string yarn = Path.Combine(project, "game", "script", "z_depart_room.yarn");
         File.WriteAllText(yarn, File.ReadAllText(yarn).Replace("<<at in shot_reset_all 0fr>>", "<<at in bg_spawn bg field>>"));
         var field = FakeProject.AddPicture(project, "backgrounds", "field");

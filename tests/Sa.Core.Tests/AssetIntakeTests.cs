@@ -184,7 +184,7 @@ public sealed class AssetIntakeTests
 
         IntakePlan plan = AssetIntake.Plan(IntakeTarget.Sounds(AssetLibrary.Read(project)), sources);
 
-        Assert.Equal(["door", "packed", "Step", "theme"], plan.Items.Select(i => i.Name));
+        Assert.Equal(["door", "packed", "step", "theme"], plan.Items.Select(i => i.Name));
         Assert.Equal(IntakeState.Add, plan.Items[0].State);
         Assert.Equal(Path.Combine(project, "assets", "audio", "door.wav"), plan.Items[0].Destination);
         Assert.StartsWith("플레이어가 읽지 못하는 WAV다 — ", plan.Items[1].Why);
@@ -193,7 +193,7 @@ public sealed class AssetIntakeTests
         Assert.Equal("오디오 가져오기 · 4개 중 1개", plan.Title);
 
         AssetIntake.Apply(plan, new FakeBin(bench.Work).AsOutside());
-        Assert.Equal(["audio/door", "audio/step"], AssetLibrary.Read(project).Sounds.Select(s => s.Key));
+        Assert.Equal(["door", "step"], AssetLibrary.Read(project).Sounds.Select(s => s.Key));
     }
 
     [Fact]

@@ -77,7 +77,8 @@ public sealed partial class AssetsView
             foreach (var use in uses.Skip(shown).Take(30))
             {
                 bool located = !string.IsNullOrWhiteSpace(use.Scene) && !string.IsNullOrWhiteSpace(use.Line);
-                string label = $"{use.Scene ?? AssetUsage.NoScene} · {use.File} · {use.Line ?? "줄 미지정"} · {use.Command}";
+                string label = use.Scene == null && use.Resolved != null ? AssetRemoval.Where(use)
+                    : $"{use.Scene ?? AssetUsage.NoScene} · {use.File} · {use.Line ?? "줄 미지정"} · {use.Command}";
                 var link = ActionButton(label, () =>
                 {
                     if (!located || _disposed) return;

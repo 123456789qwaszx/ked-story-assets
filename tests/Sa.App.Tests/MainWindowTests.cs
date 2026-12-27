@@ -148,7 +148,7 @@ public sealed class MainWindowTests
 
                 SoundSectionView section = Assert.Single(window.Editor.SoundSections);
                 Assert.Equal("오디오 1", section.Title);
-                Assert.Equal(new[] { "audio/harbor_theme" }, section.Keys.ToArray());
+                Assert.Equal(new[] { "harbor_theme" }, section.Keys.ToArray());
 
                 RenderShots.Save(window, "sounds");
             }

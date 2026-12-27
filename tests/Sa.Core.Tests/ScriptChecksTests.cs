@@ -52,21 +52,21 @@ public sealed class ScriptChecksTests
             Use("cutin_panel", "panel_snow"),
             Use("popup", "letter"),
             Use("character", "Zeno"),
-            Use("bgm", "audio/missing_theme"),
-            Use("sfx", "door_knock"),            // audio/로 시작하지 않는다
-            Use("voice", "audio/voice/mn01_009"),
+            Use("bgm", "missing_theme"),
+            Use("sfx", "door_knock"),
+            Use("voice", "voice/mn01_009"),
             Use("emoji", "Sweat"),               // 대소문자가 다르다 — 플레이어는 가린다
         ];
 
         IReadOnlyList<Finding> findings = Check(project, uses).Where(finding => finding.Rule == CheckRule.CalledButMissing).ToList();
 
         Assert.Equal(
-            new[] { "컷인 판 panel_snow", "팝업 letter", "인물 zeno", "배경 음악 audio/missing_theme", "효과음 door_knock", "목소리 audio/voice/mn01_009", "이모지 Sweat" },
+            new[] { "컷인 판 panel_snow", "팝업 letter", "인물 zeno", "배경 음악 missing_theme", "효과음 door_knock", "목소리 voice/mn01_009", "이모지 Sweat" },
             findings.Select(finding => $"{finding.What} {finding.Name}").ToArray());
 
         Assert.Contains("assets/portraits/zeno/ 폴더가 없다", Why(findings, "zeno"));
-        Assert.Contains("assets/audio/missing_theme.wav가 없다", Why(findings, "audio/missing_theme"));
-        Assert.Contains("소리의 키는 audio/로 시작해야 한다", Why(findings, "door_knock"));
+        Assert.Contains("assets/audio/missing_theme.wav가 없다", Why(findings, "missing_theme"));
+        Assert.Contains("assets/audio/door_knock.wav가 없다", Why(findings, "door_knock"));
         Assert.Contains("game/emojis.json에 이 이름의 이모지가 없다", Why(findings, "Sweat"));
     }
 
@@ -103,10 +103,10 @@ public sealed class ScriptChecksTests
         FakeProject.AddFile(project, "assets/popups/letter.jpg", "jpg인 척");
         FakeProject.AddSound(project, "wind", FakeWav.Make(format: 2, bits: 4));
 
-        IReadOnlyList<Finding> findings = Check(project, [.. AllUses(), Use("popup", "letter"), Use("sfx", "audio/wind")]);
+        IReadOnlyList<Finding> findings = Check(project, [.. AllUses(), Use("popup", "letter"), Use("sfx", "wind")]);
 
         Assert.Contains("letter.jpg은 있지만 읽을 수 있는 PNG가 아니다", Why(findings, "letter"));
-        Assert.Contains("wind.wav은 있지만 읽을 수 있는 소리가 아니다", Why(findings, "audio/wind"));
+        Assert.Contains("wind.wav은 있지만 읽을 수 있는 소리가 아니다", Why(findings, "wind"));
     }
 
     [Fact]
@@ -133,7 +133,7 @@ public sealed class ScriptChecksTests
         IReadOnlyList<Finding> unused = Check(project, AllUses()).Where(finding => finding.Rule == CheckRule.NotCalled).ToList();
 
         Assert.Equal(
-            new[] { "컷인 판 panel_spare", "팝업 map", "소리 audio/spare_theme", "인물 juno" },
+            new[] { "컷인 판 panel_spare", "팝업 map", "소리 spare_theme", "인물 juno" },
             unused.Select(finding => $"{finding.What} {finding.Name}").ToArray());
         Assert.All(unused, finding => Assert.Equal(Severity.Look, finding.Severity));
         Assert.Contains(unused, finding => finding.Where == "assets/portraits/juno/");
@@ -180,7 +180,7 @@ public sealed class ScriptChecksTests
             .. AllUses(),
             Use("background", "dune_day", line: "mn01_009"),
             Use("face", "09", character: "Hana", pose: "B"),
-            Use("bgm", "audio/themes/rain"),
+            Use("bgm", "themes/rain"),
             Use("emoji", "Sweat"),
         ]);
 
@@ -195,7 +195,7 @@ public sealed class ScriptChecksTests
         Assert.Equal(new FolderSpot(Path.Combine(assets, "portraits", "hana", "b"), false), face.Folder);
         Assert.Equal("hana", face.Character);
 
-        Assert.Equal(new FolderSpot(Path.Combine(assets, "audio", "themes"), false), Single(findings, "배경 음악 audio/themes/rain").Folder);
+        Assert.Equal(new FolderSpot(Path.Combine(assets, "audio", "themes"), false), Single(findings, "배경 음악 themes/rain").Folder);
         Assert.Equal(new FolderSpot(Path.Combine(project, "game", "emojis.json"), true), Single(findings, "이모지 Sweat").Folder);
 
         // 폴더만 보고 아는 줄 — 그 파일을 고르고, 인물의 것이면 그 인물.
@@ -240,7 +240,7 @@ public sealed class ScriptChecksTests
         Use("character", "hana"),
         Use("face", "03", character: "hana", pose: "b"),
         Use("face", "7", character: "hana", pose: "b"),
-        Use("bgm", "audio/Night_Theme"),
+        Use("bgm", "Night_Theme"),
         Use("emoji", "sweat"),
         Use("background", "night_lane", line: "mn01_004"),
         Use("cutin_panel", "panel_rain", line: null),

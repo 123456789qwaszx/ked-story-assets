@@ -600,7 +600,7 @@ public sealed partial class AssetsView
         IReadOnlyList<ScriptUse> uses = asking ? [] : AssetRemoval.UsesOf(target, _removalMatch!);
         string line = asking ? "대본 검사 중…" : AssetRemoval.Describe(uses, _removalMatch!);
         if (!asking && !CanRemove)
-            line = "사용처 미확인 · " + (_removalMatch!.Why ?? "일부 대본을 검사하지 못했습니다.");
+            line = "사용처 미확인 · " + (_removalMatch!.Why ?? (_removalMatch.Problems.FirstOrDefault() is { } error ? $"{error.File} · {error.Why}" : "일부 대본을 검사하지 못했습니다."));
         string confirm = !CanRemove ? "확인 대기" : uses.Count > 0 ? "그래도 휴지통으로" : "휴지통으로";
         string place = AssetProject.Relative(_library.Project, target.Path);
         RemovalSheet = new RemovalSheetView($"휴지통으로 — {target.Title}", place, line, [.. uses.Select(AssetRemoval.Where)], confirm, asking);

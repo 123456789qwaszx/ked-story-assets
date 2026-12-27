@@ -78,12 +78,15 @@ public static class AssetRemoval
     /// <summary>확인 창의 한 줄 — "대본이 아직 부른다 — 3곳" · "대본이 부르지 않는다" · "대본이 부르는지 모른다 — 까닭".</summary>
     public static string Describe(IReadOnlyList<ScriptUse> uses, ScriptMatch match)
         => !match.Matched ? $"대본이 부르는지 모른다 — {match.Why}"
+            : match.Problems.Count > 0 ? "사용처 미확인 · " + match.Problems[0].Why
+            : uses.Any(use => use.Scene == null && use.Resolved != null) ? $"사용 중 — {uses.Count}곳"
             : uses.Count > 0 ? $"대본이 아직 부른다 — {uses.Count}곳"
             : "대본이 부르지 않는다";
 
     /// <summary>곳 하나의 글 — "dune_bazaar · game/script/x.yarn · 줄 db01_001 (bg_spawn)".</summary>
     public static string Where(ScriptUse use)
-        => $"{use.Scene ?? AssetUsage.NoScene} · {use.Where}{(use.Command.Length > 0 ? $" ({use.Command})" : string.Empty)}";
+        => use.Scene == null && use.Resolved != null ? $"{use.Command} · {use.File}"
+            : $"{use.Scene ?? AssetUsage.NoScene} · {use.Where}{(use.Command.Length > 0 ? $" ({use.Command})" : string.Empty)}";
 
     private static bool Calls(RemovalTarget target, ScriptUse use)
     {
@@ -93,7 +96,8 @@ public static class AssetRemoval
         switch (target.Kind)
         {
             case RemovalKind.Picture when target.Use is null:
-                return use.Catalog == "emoji" && target.EmojiNames is { } names && names.Contains(AssetUsage.KeyOf(UseKind.Emoji, use.Name));
+                return use.Catalog == "emoji_image" && use.Name == target.Key
+                    || use.Catalog == "emoji" && target.EmojiNames is { } names && names.Contains(AssetUsage.KeyOf(UseKind.Emoji, use.Name));
 
             case RemovalKind.Picture or RemovalKind.Sound:
                 return AssetUsage.KindOf(use.Catalog) == target.Use && AssetUsage.KeyOf(target.Use!.Value, use.Name) == target.Key;

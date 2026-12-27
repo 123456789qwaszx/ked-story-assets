@@ -104,7 +104,7 @@ public sealed partial class AssetsView
                     ToolTip.SetTip(button, folder);
                     categories[(kind.Label, folder)] = button;
                     var zoneFolder = DropZone($"그림 {kind.Label}/{folder}", button, files =>
-                        OpenIntake(InFolder(IntakeTarget.Pictures(library, kind.Intake), folder), files));
+                        OpenIntake(IntakeTarget.Pictures(library, kind.Intake).InFolder(folder), files));
                     zoneFolder.Padding = new Thickness(0);
                     var child = new StackPanel { Spacing = 4, Margin = new Thickness(12, 0, 0, 0) };
                     container.Children.Add(child);
@@ -145,7 +145,7 @@ public sealed partial class AssetsView
         {
             var target = _removables[($"그림 {item.Category}", item.Picture.Key)];
             return target.Use is { } kind ? usage!.UsesOf(kind, target.Key).Count > 0
-                : target.EmojiNames!.Any(name => usage!.UsesOf(UseKind.Emoji, name).Count > 0);
+                : usage!.UsesOf(UseKind.EmojiImage, target.Key).Count > 0 || target.EmojiNames!.Any(name => usage!.UsesOf(UseKind.Emoji, name).Count > 0);
         }
         void ShowDetails()
         {
@@ -203,7 +203,7 @@ public sealed partial class AssetsView
             if (entry.Intake == IntakeKind.Background && _standBackgroundBox != null)
                 info.Children.Add(ActionButton("인물 미리보기 배경으로 선택", () => { ChooseStand(background: p.Key); _selectPlacement?.Invoke(); SelectTab(0); }));
             if (state.Selected.Count == 1)
-                info.Children.Add(Tools(ActionButton("교체…", async () => await ReplaceImage(IntakeTarget.Pictures(library, entry.Intake), p.Key)),
+                info.Children.Add(Tools(ActionButton("교체…", async () => await ReplaceAsset(IntakeTarget.Pictures(library, entry.Intake), p.Key)),
                     ActionButton("삭제…", () => StartRemoval(target))));
             inspector.Content = Scroll(info);
             if (expanded) preview.ShowImage(p.File, p.Width, p.Height);
@@ -294,7 +294,7 @@ public sealed partial class AssetsView
         void Filter()
         {
             var matches = entries.Where(e => (state.Category == "전체" || e.Category == state.Category) &&
-                (state.Folder == "" || e.Picture.Key.StartsWith(state.Folder + "/", StringComparison.OrdinalIgnoreCase)) &&
+                (state.Folder == "" || e.Picture.Key.StartsWith(state.Folder.Normalize() + "/", StringComparison.OrdinalIgnoreCase)) &&
                 e.Picture.Key.Contains(state.Query.Trim(), StringComparison.OrdinalIgnoreCase));
             bool unknown = state.Filter >= 3 && (_matching || usage == null || _match!.Problems.Count > 0);
             matches = state.Filter switch
@@ -328,8 +328,8 @@ public sealed partial class AssetsView
             ShowDetails();
         }
 
-        IntakeTarget CurrentTarget() => InFolder(IntakeTarget.Pictures(library,
-            kinds.First(k => k.Label == state.Category).Intake), state.Folder);
+        IntakeTarget CurrentTarget() => IntakeTarget.Pictures(library,
+            kinds.First(k => k.Label == state.Category).Intake).InFolder(state.Folder);
 
         void Go(Location location, bool remember = true)
         {

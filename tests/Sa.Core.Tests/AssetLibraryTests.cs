@@ -145,7 +145,7 @@ public sealed class AssetLibraryTests
     [Theory]
     [InlineData("2", "02")]
     [InlineData("02", "02")]
-    [InlineData(" 7 ", "07")]
+    [InlineData(" 7 ", "")]
     [InlineData("123", "")]
     [InlineData("a1", "")]
     [InlineData("", "")]
@@ -184,7 +184,7 @@ public sealed class AssetLibraryTests
 
         AssetLibrary library = AssetLibrary.Read(project);
 
-        Assert.Equal(new[] { "audio/harbor_theme", "audio/voice/mina_001" }, library.Sounds.Select(sound => sound.Key).ToArray());
+        Assert.Equal(new[] { "harbor_theme", "voice/mina_001" }, library.Sounds.Select(sound => sound.Key).ToArray());
         Assert.Equal(2.0, library.Sounds[0].Info.Seconds, 3);
         Assert.Equal(2, library.Sounds[0].Info.Channels);
         Assert.Empty(library.Strays);

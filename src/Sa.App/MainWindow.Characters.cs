@@ -188,7 +188,7 @@ public sealed partial class AssetsView
         var replace = ActionButton("표정 교체…", async () =>
         {
             if (outfits.SelectedItem is string o && faces.SelectedItem is string code)
-                await ReplaceImage(IntakeTarget.Outfit(character, o), code);
+                await ReplaceAsset(IntakeTarget.Outfit(character, o), code);
         });
         var next = AssetIntake.NextOutfit(character);
         var add = PickButton("새 의상의 표정", false, TakeNew);
@@ -347,15 +347,16 @@ public sealed partial class AssetsView
         _characterDetail.Content = body;
     }
 
-    private async Task ReplaceImage(IntakeTarget target, string name)
+    private async Task ReplaceAsset(IntakeTarget target, string name)
     {
-        var files = await PickFilesAsync("교체할 PNG 선택", false, multiple: false);
-        if (files.Count == 0) return;
+        bool sound = target.Kind == IntakeKind.Sound;
+        var files = await PickFilesAsync(sound ? "교체할 WAV 선택" : "교체할 PNG 선택", sound, multiple: false);
+        if (files.Count == 0 || _library?.Project != target.Project) return;
         CloseSheet();
         if (target.Existing.TryGetValue(name, out var existing) && string.Equals(Path.GetFullPath(existing),
             Path.GetFullPath(files[0]), StringComparison.OrdinalIgnoreCase))
         {
-            SetStatus("같은 파일을 선택했습니다. 교체할 다른 PNG를 선택하세요.");
+            SetStatus("같은 파일을 선택했습니다. 교체할 다른 파일를 선택하세요.");
             return;
         }
         _intake = AssetIntake.Plan(target, files).WithName(0, name).WithReplace(0, true);

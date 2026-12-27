@@ -83,7 +83,7 @@ public sealed class CompactTests
         Click(w, "CompactSection1");
         Assert.Contains("popups", w.Editor.CurrentPicture);
         Click(w, "CompactSection3");
-        Assert.Equal("audio/effects/bell", w.Editor.SoundKey);
+        Assert.Equal("effects/bell", w.Editor.SoundKey);
         Click(w, "CompactSection0");
         Assert.Equal("시장/밤", search.Text);
         Assert.Contains("backgrounds", w.Editor.CurrentPicture);
@@ -131,7 +131,7 @@ public sealed class CompactTests
         w.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
         Update(w);
         Assert.Equal(2, w.Editor.SelectedTab);
-        Assert.Equal("audio/effects/bell", w.Editor.SoundKey);
+        Assert.Equal("effects/bell", w.Editor.SoundKey);
         Assert.NotNull(Visible<ListBox>(w, "CompactList").SelectedItem);
     });
     private sealed class Device : IAudioOutput
@@ -201,7 +201,7 @@ public sealed class CompactTests
             var list = Visible<ListBox>(w, "CompactList");
             list.SelectedIndex = list.ItemCount - 1;
             Update(w);
-            Assert.Equal("audio/effects/wind", w.Editor.SoundKey);
+            Assert.Equal("effects/wind", w.Editor.SoundKey);
             Assert.True(devices[1].Closed);
             Click(w, "CompactPlay");
             Click(w, "CompactFold");

@@ -60,7 +60,9 @@ Story Assets는 KED 프로젝트의 인물, 이미지, 오디오를 관리하는
 
 오류와 경고만 탭에 집계합니다. 사용하지 않은 파일은 접힌 정보 목록에서 확인합니다. 누락된 이미지·오디오는 **누락 정보**에서 필요한 경로와 대본 위치를 확인합니다. **누락 파일 가져오기…**를 누르면 대본 키가 미리 입력됩니다. 점검 자체는 파일을 수정하지 않습니다.
 
-대본 참조는 st-assets/2를 지원하는 Story Tools의 `st assets`에서 받습니다. 대본을 읽지 못하면 검사 범위와 이유가 표시됩니다. 검사가 불완전하면 대본 미사용 판정과 휴지통 이동을 보류합니다.
+오디오 키는 `assets/audio/` 아래의 상대 경로에서 확장자를 뺍니다. `assets/audio/Se/Bell.wav`는 `se/bell`입니다. 가져오기에서 하위 경로를 입력할 수 있고 **음원 교체…**는 선택한 파일의 경로와 키를 유지합니다.
+
+대본 참조는 `st-assets/3`을 지원하는 Story Tools의 `st assets`에서 받습니다. 대본을 읽지 못하면 검사 범위와 이유가 표시됩니다. 검사가 불완전하면 대본 미사용 판정과 휴지통 이동을 보류합니다.
 
 ## 재료의 자리
 
@@ -74,10 +76,11 @@ Story Assets는 KED 프로젝트의 인물, 이미지, 오디오를 관리하는
     cutin-panels/<이름>.png                  컷인 판
     popups/<이름>.png                        팝업
     emojis/<이름>.png                        이모지의 그림
-    audio/<이름>.wav                         소리 — 대본에는 audio/<이름>으로 적는다
+    audio/<이름>.wav                         소리 — 대본에는 <이름>만 적는다
   game/emojis.json                           이모지의 움직임(Character Rig가 쓴다)
   story/staging/                             연출 도구에 전달할 폴더
-  game/script/*.yarn                 플레이어가 트는 대본 — 이 툴은 읽지 않고 Story Tools(st)에게 묻는다
+  game/template-assets.json                 템플릿 고유 자료 선언. 참조가 없어도 assets 배열 필요
+  game/script/*.yarn                 재생 대본 — Assets가 지문을 확인하고 Story Tools(st)가 사용처를 분석한다
 ```
 
 그림은 PNG만, 소리는 WAV만 읽는다(PCM 8 · 16 · 24 · 32비트 · 부동소수 32비트). 이름은 대소문자를 가리지 않는다(이모지의 이름만 가린다).

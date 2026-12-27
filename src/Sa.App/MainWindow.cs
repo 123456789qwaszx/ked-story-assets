@@ -452,7 +452,7 @@ public sealed partial class AssetsView : UserControl, IDisposable
             return string.Empty;
         }
 
-        string problems = string.Concat(_match.Problems.Select(problem => $"\n대본 읽기 실패 · {problem.File} · {problem.Why}"));
+        string problems = string.Concat(_match.Problems.Select(problem => $"\n사용처 미확인 · {problem.File} · {problem.Why}"));
         return _match.Describe() + problems;
     }
 

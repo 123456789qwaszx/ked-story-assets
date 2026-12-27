@@ -1,6 +1,6 @@
 # ked-story-assets — 계획
 
-> L08 적용 이후의 실행 기준은 [README](../README.md)와 [검증 보고서](L08-REPORT.ko.md)를 따른다. 아래 이전 단계의 경로와 출력 형식은 당시 구현 기록이다. 제작 루트는 `ked-project/2`, 재생본은 `game/script/`, 사용처는 `st-assets/2`, 연출 편집 대상은 `story/staging/`이다.
+> 현재 기준은 [README](../README.md)와 [R03 검증 보고서](L09-R03-4-REPORT.ko.md)다. 아래 이전 단계의 경로와 출력 형식은 당시 구현 기록이다. 제작 루트는 `ked-project/2`, 사용처는 `st-assets/3`, 오디오 키는 `assets/audio/` 기준이다.
 
 **작품의 재료(인물 · 그림 · 소리)를 한곳에서 보고 · 맞추고 · 점검하는 툴.** ked 툴 셋의 넷째 툴이다.
 

@@ -35,10 +35,10 @@ public sealed class PreviewTests
         var scripts = FakeScripts.Uses(
             new("face", "03", "morning", "arrival.yarn", "m_003", "face", "maru", "b"),
             new("background", "dune_dusk", "morning", "arrival.yarn", "m_005", "bg_spawn"),
-            new("bgm", "audio/harbor_theme", "morning", "arrival.yarn", "m_001", "bgm"),
-            new("bgm", "audio/harbor_theme", "morning", "arrival.yarn", "m_008", "bgm"),
-            new("sfx", "audio/footsteps", "morning", "arrival.yarn", "m_005", "sfx"),
-            new("voice", "audio/maru_002", "morning", "arrival.yarn", "m_002", "voice"));
+            new("bgm", "harbor_theme", "morning", "arrival.yarn", "m_001", "bgm"),
+            new("bgm", "harbor_theme", "morning", "arrival.yarn", "m_008", "bgm"),
+            new("sfx", "footsteps", "morning", "arrival.yarn", "m_005", "sfx"),
+            new("voice", "maru_002", "morning", "arrival.yarn", "m_002", "voice"));
         HeadlessUi.Run(() =>
         {
             var outside = new FakeOutside();
@@ -137,7 +137,7 @@ public sealed class PreviewTests
         RenderShots.Save(window, "P08-References");
         Assert.True(Open(AssetProject.AudioFolder + "/harbor_theme.wav"));
         Assert.Equal(2, window.Editor.SelectedTab);
-        Assert.Equal("audio/harbor_theme", window.Editor.SoundKey);
+        Assert.Equal("harbor_theme", window.Editor.SoundKey);
         HeadlessUi.Pump(window.Editor.Scanning);
         Click(window, "morning · arrival.yarn · m_008 · bgm");
         Assert.Equal("m_008", outside.LastLine);

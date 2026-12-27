@@ -66,7 +66,7 @@ public class L09Tests
         string project = FakeProject.Make(bench.Work);
         FakeProject.AddSound(project, "spoken");
         var uses = Enumerable.Range(0,10000).Select(i => new ScriptUse("voice",
-            i == 8000 ? "audio/lost" : "AUDIO/SPOKEN", "morning", "intro.yarn", $"m_{i:0000}", "voice")).ToArray();
+            i == 8000 ? "lost" : "SPOKEN", "morning", "intro.yarn", $"m_{i:0000}", "voice")).ToArray();
         HeadlessUi.Run(() =>
         {
             var w = new MainWindow(project, FakeScripts.Uses(uses), new FakeOutside());
@@ -94,7 +94,7 @@ public class L09Tests
                 w.UpdateLayout();
                 Visible<Button>().First(b => b.Content as string == "오디오 열기").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 Assert.Equal(2, w.Editor.SelectedTab);
-                Assert.Equal("audio/spoken", w.Editor.SoundKey);
+                Assert.Equal("spoken", w.Editor.SoundKey);
                 HeadlessUi.Pump(w.Editor.Scanning);
             }
             finally { w.Close(); }

@@ -21,8 +21,8 @@ public sealed class NavigationTests
         FakeProject.AddSound(project, "waves");
         FakeProject.AddSound(project, "spoken");
         var scripts = FakeScripts.Uses(
-            new ScriptUse("voice", "audio/spoken", "morning", "intro.yarn", "m_001", "voice"),
-            new ScriptUse("voice", "audio/lost", "morning", "intro.yarn", "m_002", "voice"));
+            new ScriptUse("voice", "spoken", "morning", "intro.yarn", "m_001", "voice"),
+            new ScriptUse("voice", "lost", "morning", "intro.yarn", "m_002", "voice"));
         HeadlessUi.Run(() =>
         {
             var w = new MainWindow(project, scripts, new FakeOutside());
@@ -86,7 +86,7 @@ public sealed class NavigationTests
     {
         Click(w, "Section2");
         Query(w, "AudioQuery").Text = "waves";
-        w.Editor.SelectSound("audio/waves");
+        w.Editor.SelectSound("waves");
         Click(w, "AudioVoices");
         Query(w, "VoiceQuery").Text = "morning";
         Visible<CheckBox>(w).Single(c => c.Content as string == "누락만").IsChecked = true;
@@ -95,7 +95,7 @@ public sealed class NavigationTests
         Assert.Equal("morning", Query(w, "VoiceQuery").Text);
         Click(w, "AudioFiles");
         Assert.Equal("waves", Query(w, "AudioQuery").Text);
-        Assert.Equal("audio/waves", w.Editor.SoundKey);
+        Assert.Equal("waves", w.Editor.SoundKey);
         Click(w, "AudioVoices");
         ScriptUse OnlyVoice() => Assert.IsType<ScriptUse>(Assert.Single(
             Visible<ListBox>(w).Single(c => c.Name == "VoiceList").Items.Cast<object>()));
@@ -112,7 +112,7 @@ public sealed class NavigationTests
         Visible<Button>(w).Single(b => b.Content as string == "오디오 열기")
             .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Update(w);
-        Assert.Equal("audio/spoken", w.Editor.SoundKey);
+        Assert.Equal("spoken", w.Editor.SoundKey);
         Assert.Equal("", Query(w, "AudioQuery").Text);
         HeadlessUi.Pump(w.Editor.Scanning);
     });

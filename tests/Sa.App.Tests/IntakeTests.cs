@@ -119,7 +119,7 @@ public sealed class IntakeTests
                 IntakeSheetView sheet = window.Editor.IntakeSheet!;
                 Assert.Equal("배경 가져오기 · 3개 중 1개", sheet.Title);
                 Assert.Equal(
-                    [("Field", IntakeState.Exists), ("market_night", IntakeState.Add), ("old_well", IntakeState.Blocked)],
+                    [("field", IntakeState.Exists), ("market_night", IntakeState.Add), ("old_well", IntakeState.Blocked)],
                     sheet.Rows.Select(r => (r.Name, r.State)));
                 Assert.Equal("PNG가 아니다 — 플레이어는 PNG만 읽는다", sheet.Rows[2].Why);
                 RenderShots.Save(window, "intake-sheet");
@@ -190,7 +190,7 @@ public sealed class IntakeTests
                 Assert.Equal("오디오 가져오기 · 2개 중 1개", window.Editor.IntakeSheet!.Title);
 
                 window.Editor.ConfirmIntake();
-                Assert.Equal(["audio/door", "audio/step"], window.Editor.SoundSections[0].Keys);
+                Assert.Equal(["door", "step"], window.Editor.SoundSections[0].Keys);
             }
             finally
             {
@@ -349,7 +349,7 @@ public sealed class IntakeTests
             var window = Open(project, new FakeOutside { Bin = bin }, FakeScripts.Uses());
             try
             {
-                window.Editor.RemoveItem("소리", "audio/step");
+                window.Editor.RemoveItem("소리", "step");
                 HeadlessUi.Pump(window.Editor.Asking);
                 File.WriteAllBytes(step, FakeWav.Make(frames: 8000));
                 window.Editor.ConfirmRemoval();
@@ -374,7 +374,7 @@ public sealed class IntakeTests
 
             try
             {
-                window.Editor.RemoveItem("소리", "audio/step");
+                window.Editor.RemoveItem("소리", "step");
                 HeadlessUi.Pump(window.Editor.Asking);
 
                 Assert.Equal("대본이 부르지 않는다", window.Editor.RemovalSheet!.Line);

@@ -129,6 +129,7 @@ public sealed partial class AssetsView
                 Add("배경 음악", library.Sounds.Where(sound => usage.SoundCatalogsOf(sound.Key).Contains("bgm")).ToList());
                 Add("효과음", library.Sounds.Where(sound => usage.SoundCatalogsOf(sound.Key).Contains("sfx")).ToList());
                 Add("목소리", library.Sounds.Where(sound => usage.SoundCatalogsOf(sound.Key).Contains("voice")).ToList());
+                Add("템플릿", library.Sounds.Where(sound => usage.SoundCatalogsOf(sound.Key).Contains("audio")).ToList(), includeEmpty: false);
                 Add("미사용 오디오", library.Sounds.Where(sound => usage.SoundCatalogsOf(sound.Key).Count == 0).ToList(), includeEmpty: false);
             }
 

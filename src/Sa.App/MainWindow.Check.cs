@@ -327,7 +327,7 @@ public sealed partial class AssetsView
         return AssetUsage.KindOf(use.Catalog) switch
         {
             UseKind.Background or UseKind.CutInPanel or UseKind.Popup => key,
-            UseKind.Sound when key.StartsWith("audio/", StringComparison.Ordinal) => key[6..],
+            UseKind.Sound => key,
             UseKind.Face when AssetLibrary.NormalizeExpressionCode(use.Name) is { Length: > 0 } code &&
                 SafeOutfit(use.Pose ?? "a") => code,
             _ => null
