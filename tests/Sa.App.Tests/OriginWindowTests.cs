@@ -18,11 +18,11 @@ public sealed partial class OriginWindowTests
         Show(root, new FakeBin(bench.Work), body);
     }
 
-    private static void Show(string root, FakeBin bin, Action<MainWindow, string, FakeBin> body)
+    private static void Show(string root, FakeBin bin, Action<MainWindow, string, FakeBin> body, IScriptQuery? scripts = null)
     {
         HeadlessUi.Run(() =>
         {
-            var w = new MainWindow(root, FakeScripts.Uses(), new FakeOutside { Bin = bin });
+            var w = new MainWindow(root, scripts ?? FakeScripts.Uses(), new FakeOutside { Bin = bin });
             w.Show();
             try
             {

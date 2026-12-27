@@ -97,7 +97,7 @@ public sealed partial class AssetsView
             Background = SilverStyle.Panel, Padding = default };
         private readonly TextBlock _count = Caption("", 12);
         private readonly ContentControl _preview = new() { Name = "CompactPreview" };
-        private readonly Button _fold;
+        private readonly Button _fold, _replace;
         private readonly Button _uses;
         private bool _showUses;
         private readonly TextBlock _message = Caption("", 12);
@@ -189,6 +189,9 @@ public sealed partial class AssetsView
                     Message(message);
                 }
             };
+            _replace = view.ReplaceButton("교체…", "CompactReplace");
+            _replace.Classes.Add("accent");
+            view.ReplacementDrop(_preview);
             _uses = ActionButton("사용처", () =>
             {
                 _showUses = !_showUses;
@@ -209,7 +212,7 @@ public sealed partial class AssetsView
             _message.TextWrapping = TextWrapping.Wrap;
             _message.MaxLines = 2;
             _message.IsVisible = false;
-            var bottom = new StackPanel { Children = { Columns("*,Auto,Auto", _count, _uses, _fold), _preview, _message } };
+            var bottom = new StackPanel { Children = { Columns("*,Auto,Auto,Auto", _count, _replace, _uses, _fold), _preview, _message } };
             DockPanel.SetDock(head, Dock.Top);
             DockPanel.SetDock(bottom, Dock.Bottom);
             Root = new DockPanel { Margin = new Thickness(8), LastChildFill = true, Children = { head, bottom, _list } };
@@ -238,6 +241,16 @@ public sealed partial class AssetsView
                 }
             }
             Restore(reveal: entry != null && Here.Offset == default);
+        }
+
+        public RemovalTarget? SelectedTarget => (_list.SelectedItem as Row)?.Item?.Target;
+
+        public void BeforeReplacement()
+        {
+            RememberOffset();
+            _showUses = _collapsed = false;
+            _preview.IsVisible = true;
+            _fold.Content = "접기";
         }
 
         public void Leave()
@@ -360,6 +373,8 @@ public sealed partial class AssetsView
             Control icon = entry.Section == Section.Sound ? SilverUi.Icon("Music", 16)
                 : Thumbnails.Create(entry.File, 24, 24);
             var content = Columns("24,*", icon, Caption(entry.Label));
+            content.Background = Avalonia.Media.Brushes.Transparent;
+            _view.ReplacementDrop(content, entry.File);
             content.Margin = indent;
             ToolTip.SetTip(content, $"{entry.Folder}/{Path.GetFileName(entry.File)}");
             return content;
@@ -370,6 +385,8 @@ public sealed partial class AssetsView
             _play = null;
             _soundInfo = null;
             Message("");
+            _replace.IsVisible = entry != null;
+            _replace.IsEnabled = entry != null && CanReplace(entry.File);
             _uses.IsVisible = entry != null && !_collapsed;
             _uses.Content = _showUses ? "미리보기" : "사용처";
             if (entry == null || _collapsed)

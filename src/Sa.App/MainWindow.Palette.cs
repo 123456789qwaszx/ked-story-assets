@@ -118,6 +118,7 @@ public sealed partial class AssetsView
                 };
                 box.TextChanging += (_, _) => label.Text = Label(outfit.Key, code);
                 button.DoubleTapped += (_, _) => Rename(button, box);
+                ReplacementDrop(button, face.File);
                 Removable(button, "표정", $"{outfit.Key}/{code}", AssetRemoval.ForExpression(character, outfit, face));
                 string id = Fav(outfit.Key, code);
                 var pin = new MenuItem { Header = _favorites.Contains(id) ? "즐겨찾기 해제" : "즐겨찾기 추가" };

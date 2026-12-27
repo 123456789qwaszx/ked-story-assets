@@ -42,7 +42,7 @@ internal static class Thumbnails
         foreach (var update in group.Images.ToArray()) update(digest);
     }
 
-    public static Image Create(string file, double width, double height, int? pixels = null, Action<bool>? ready = null)
+    public static Image Create(string file, double width, double height, int? pixels = null, Action<bool>? ready = null, string? expectedDigest = null)
     {
         Image image = new() { Width = width, Height = height, Stretch = Stretch.Uniform };
         Entry? held = null;
@@ -92,6 +92,7 @@ internal static class Thumbnails
         }
         void VerifyImage(string? digest)
         {
+            if (expectedDigest != null) return;
             if (digest == null) Release();
             else Load(digest);
         }
@@ -99,7 +100,8 @@ internal static class Thumbnails
         {
             if (!Mounted.TryGetValue(file, out var group)) Mounted[file] = group = new();
             group.Images.Add(VerifyImage);
-            if (group.Inspected) VerifyImage(group.Digest);
+            if (expectedDigest != null) Load(expectedDigest);
+            else if (group.Inspected) VerifyImage(group.Digest);
             else Load(null);
         };
         image.DetachedFromVisualTree += (_, _) =>

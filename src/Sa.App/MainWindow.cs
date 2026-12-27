@@ -251,6 +251,7 @@ public sealed partial class AssetsView : UserControl, IDisposable
         _findings = AssetChecks.Run(_library, _match);
         RefreshCheckTab();
         _refreshReference?.Invoke();
+        if (_replacementUses != null && _replacement != null) _replacementUses.Content = ReferenceList(_replacement);
         _refreshPictures?.Invoke();
         _refreshSounds?.Invoke();
         if (IsCompact) _browser?.MatchFinished();

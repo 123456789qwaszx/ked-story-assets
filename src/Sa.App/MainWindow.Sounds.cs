@@ -39,6 +39,7 @@ public sealed partial class AssetsView
             {
                 if (entry == null) return null;
                 var row = BuildSoundRow(entry.File, entry.Scenes);
+                ReplacementDrop(row, entry.File.File);
                 Removable(row, "소리", entry.File.Key, AssetRemoval.ForSound(entry.File));
                 return row;
             }) };

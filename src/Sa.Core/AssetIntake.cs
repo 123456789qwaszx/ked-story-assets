@@ -133,8 +133,8 @@ public sealed record IntakeItem(
     bool Replace = false, int Width = 0, int Height = 0)
 {
     /// <summary>넣는가 — 넣을 것이거나, 같은 이름이 있는데 바꿔 넣기로 골랐다.</summary>
-    internal string? PreviousHash { get; init; }
-    internal string? SourceHash { get; init; }
+    public string? PreviousHash { get; internal init; }
+    public string? SourceHash { get; internal init; }
     public bool WillPlace => State == IntakeState.Add || (State == IntakeState.Exists && Replace);
 
     /// <summary>원본의 파일 이름.</summary>

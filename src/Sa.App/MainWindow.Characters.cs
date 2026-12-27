@@ -186,11 +186,7 @@ public sealed partial class AssetsView
         var metadata = Hint("");
         var usage = new ContentControl();
         var name = Caption("", 15);
-        var replace = ActionButton("표정 교체…", async () =>
-        {
-            if (outfits.SelectedItem is string o && faces.SelectedItem is string code)
-                await ReplaceAsset(IntakeTarget.Outfit(character, o), code);
-        });
+        var replace = ReplaceButton("표정 교체…", "ReplaceFace");
         var next = AssetIntake.NextOutfit(character);
         var add = PickButton("새 의상의 표정", false, TakeNew);
         void TakeNew(IReadOnlyList<string> files) => OpenIntake(IntakeTarget.Outfit(character, next), files, character);
@@ -230,7 +226,9 @@ public sealed partial class AssetsView
         }
         var rename = ActionButton("이름 편집", () => _renameFace?.Invoke());
         rename.IsEnabled = _edit!.Editable;
-        var photo = new ContentControl();
+        var photo = new ContentControl { Name = "FaceDrop" };
+        ReplacementDrop(photo);
+        ReplacementDrop(viewer);
         var path = FieldLabel("");
         var transform = Caption("", 14);
         var adjust = ActionButton("조정", () => { SetScope(character.Outfits.Count > 1 ? 1 : 0); _selectPlacement?.Invoke(); });
@@ -311,6 +309,7 @@ public sealed partial class AssetsView
             viewer.ShowImage(face?.File, face?.Width ?? 0, face?.Height ?? 0, $"{outfit?.Key}/{face?.Code}");
             costume.IsEnabled = outfit != null;
             portrait.IsEnabled = face != null;
+            replace.IsEnabled = face != null && CanReplace(face.File);
             _refreshReference = () =>
             {
                 usage.Content = ReferenceList(_scope switch
@@ -349,22 +348,6 @@ public sealed partial class AssetsView
             e.Handled = true;
         };
         _characterDetail.Content = body;
-    }
-
-    private async Task ReplaceAsset(IntakeTarget target, string name)
-    {
-        bool sound = target.Kind == IntakeKind.Sound;
-        var files = await PickFilesAsync(sound ? "교체할 WAV 선택" : "교체할 PNG 선택", sound, multiple: false);
-        if (files.Count == 0 || _library?.Project != target.Project) return;
-        CloseSheet();
-        if (target.Existing.TryGetValue(name, out var existing) && string.Equals(Path.GetFullPath(existing),
-            Path.GetFullPath(files[0]), StringComparison.OrdinalIgnoreCase))
-        {
-            SetStatus("같은 파일을 선택했습니다. 교체할 다른 파일를 선택하세요.");
-            return;
-        }
-        _intake = AssetIntake.Plan(target, files).WithName(0, name).WithReplace(0, true);
-        ShowIntake();
     }
 
     private static string FileSize(string file)

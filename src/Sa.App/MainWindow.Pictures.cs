@@ -59,6 +59,7 @@ public sealed partial class AssetsView
         var view = new ComboBox { ItemsSource = new[] { "작게", "보통", "크게", "목록" }, SelectedIndex = state.View, FontSize = 12 };
         var rows = new ListBox { Background = Brushes.Transparent, Padding = new Thickness(0), AutoScrollToSelectedItem = false };
         var preview = new ImageViewer();
+        ReplacementDrop(preview);
         var browser = new DockPanel();
         var large = new ContentControl();
         var center = new Grid { Children = { browser, large } };
@@ -180,6 +181,8 @@ public sealed partial class AssetsView
             thumb.HorizontalAlignment = HorizontalAlignment.Stretch;
             thumb.Content = Thumbnails.Create(p.File, 235, 135, 560);
             ToolTip.SetTip(thumb, "확대 보기");
+            thumb.Name = "PictureDrop";
+            ReplacementDrop(thumb, p.File);
             info.Children.Add(thumb);
             info.Children.Add(Hint($"{entry.Category}   ·   {p.Width} × {p.Height}   ·   {FileSize(p.File)}"));
             info.Children.Add(OriginInfo(p.File));
@@ -204,8 +207,12 @@ public sealed partial class AssetsView
             if (entry.Intake == IntakeKind.Background && _standBackgroundBox != null)
                 info.Children.Add(ActionButton("인물 미리보기 배경으로 선택", () => { ChooseStand(background: p.Key); _selectPlacement?.Invoke(); SelectTab(0); }));
             if (state.Selected.Count == 1)
-                info.Children.Add(Tools(ActionButton("교체…", async () => await ReplaceAsset(IntakeTarget.Pictures(library, entry.Intake), p.Key)),
+            {
+                var replace = ReplaceButton("교체…", "ReplacePicture");
+                replace.IsEnabled = CanReplace(p.File);
+                info.Children.Add(Tools(replace,
                     ActionButton("삭제…", () => StartRemoval(target))));
+            }
             inspector.Content = Scroll(info);
             if (expanded) preview.ShowImage(p.File, p.Width, p.Height);
         }
@@ -268,6 +275,7 @@ public sealed partial class AssetsView
             tile.DetachedFromVisualTree += (_, _) => visible.Remove(tile);
             tile.AddHandler(PointerPressedEvent, (_, e) => keys = e.KeyModifiers, Avalonia.Interactivity.RoutingStrategies.Tunnel);
             tile.DoubleTapped += (_, _) => { Select(entry, default); Expand(true); };
+            ReplacementDrop(tile, p.File);
             Removable(tile, $"그림 {entry.Category}", p.Key, _removables[($"그림 {entry.Category}", p.Key)]);
             return tile;
         }

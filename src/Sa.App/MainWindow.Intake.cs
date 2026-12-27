@@ -114,6 +114,14 @@ public sealed partial class AssetsView
             return;
         }
 
+        if (_disposed || _library?.Project != plan.Target.Project) return;
+        var replacement = _replacement;
+        if (replacement != null && (!CanReplace(replacement.Path) || ActiveFile(_library) != replacement.Path))
+        {
+            CloseSheet();
+            SetStatus("선택한 파일이 바뀌었습니다. 다시 확인하세요.");
+            return;
+        }
         FlushCharacterEdit();
         IntakeResult result = AssetIntake.Apply(plan, _outside);
         if (plan.Target.Kind == IntakeKind.Expression && _selectedCharacter is { } key &&
@@ -121,7 +129,7 @@ public sealed partial class AssetsView
         {
             _portraits[key] = (Path.GetFileName(plan.Target.Folder).ToLowerInvariant(), first.Name);
         }
-        if (plan.Target.Kind is IntakeKind.Background or IntakeKind.CutInPanel or IntakeKind.Popup or IntakeKind.Emoji &&
+        if (replacement == null && plan.Target.Kind is IntakeKind.Background or IntakeKind.CutInPanel or IntakeKind.Popup or IntakeKind.Emoji &&
             result.Placed.FirstOrDefault() is { Destination: { } destination })
         {
             _pictures.Query = "";
@@ -133,13 +141,21 @@ public sealed partial class AssetsView
             _pictures.Selected.Clear();
             _pictures.File = destination;
         }
+        var status = result.Describe(plan.Target.Label);
+        if (replacement != null && result.Placed.Count == 1)
+        {
+            if (IsCompact) _browser?.BeforeReplacement();
+            status = "교체 완료 · 게임에서 같은 장면을 다시 재생해 확인하세요.";
+        }
         CloseSheet();
-        Reload(result.Describe(plan.Target.Label));
+        Reload(status);
     }
 
     /// <summary>덮인 한 장을 닫는다(「취소」) — 시험이 쓴다.</summary>
     internal void CloseSheet()
     {
+        _replacement = null;
+        _replacementUses = null;
         _intake = null;
         _intakeCharacter = null;
         _intakeOutfit = null;
@@ -313,13 +329,14 @@ public sealed partial class AssetsView
     private async Task<IReadOnlyList<string>> PickFilesAsync(string title, bool sounds, bool multiple = true)
     {
         if (_owner is not { } owner) return [];
-        IReadOnlyList<IStorageFile> files = await owner.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        var options = new FilePickerOpenOptions
         {
             Title = title,
             AllowMultiple = multiple,
             FileTypeFilter = [sounds ? new FilePickerFileType("WAV") { Patterns = ["*.wav"] } : new FilePickerFileType("PNG") { Patterns = ["*.png"] }],
-        });
-
+        };
+        if (!multiple && ReplacementPicker != null) return await ReplacementPicker(options);
+        IReadOnlyList<IStorageFile> files = await owner.StorageProvider.OpenFilePickerAsync(options);
         if (_owner != owner) return [];
         return [.. files.Select(file => file.TryGetLocalPath()).OfType<string>()];
     }

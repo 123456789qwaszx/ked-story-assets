@@ -91,7 +91,7 @@ public sealed partial class AssetsView
                     }
                     OpenScene(use.Scene!, use.Line);
                 });
-                bool literal = compact;
+                bool literal = compact || _replacement == target;
 #if K05_MODULE
                 literal |= _openUsage != null;
 #endif

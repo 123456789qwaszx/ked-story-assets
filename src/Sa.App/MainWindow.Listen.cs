@@ -115,12 +115,15 @@ public sealed partial class AssetsView
             play.Content = _audio.Playing ? "일시 정지" : "재생";
         };
         _updateTime();
-        var target = IntakeTarget.Sounds(_library);
+        var replace = ReplaceButton("음원 교체…", "ReplaceSound");
+        replace.IsEnabled = CanReplace(sound.File);
+        wave.Name = "SoundDrop";
+        ReplacementDrop(wave, sound.File);
         _soundOrigin = new ContentControl { Content = OriginInfo(sound.File) };
         _soundUses = new ContentControl { Content = ReferenceList(AssetRemoval.ForSound(sound)) };
         _soundDetail.Content = new StackPanel { Spacing = 8, Children =
         {
-            Columns("*,Auto", Caption(sound.Key, 18), ActionButton("음원 교체…", () => _ = ReplaceAsset(target, sound.Key))), Hint($"{info.FormatText}   ·   {FileSize(sound.File)}"),
+            Columns("*,Auto", Caption(sound.Key, 18), replace), Hint($"{info.FormatText}   ·   {FileSize(sound.File)}"),
             _soundOrigin, wave, seek, Columns("*,Auto", message, time),
             Tools(play, stop, loop, Caption("음량"), volume, percent),
             Caption("대본 사용처"), _soundUses, Hint(AssetProject.Relative(_library.Project, sound.File))
