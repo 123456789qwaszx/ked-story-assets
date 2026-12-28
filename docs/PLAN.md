@@ -1,5 +1,7 @@
 # ked-story-assets — 계획
 
+> 기존 실험과 구현 순서를 보존한 문서입니다. 현재 사용법은 [README](../README.md), Workbench 연결 방식은 문서 끝을 참고하세요.
+
 > 현재 기준은 [README](../README.md)와 [R03 검증 보고서](L09-R03-4-REPORT.ko.md)다. 아래 이전 단계의 경로와 출력 형식은 당시 구현 기록이다. 제작 루트는 `ked-project/2`, 사용처는 `st-assets/3`, 오디오 키는 `assets/audio/` 기준이다.
 
 **작품의 재료(인물 · 그림 · 소리)를 한곳에서 보고 · 맞추고 · 점검하는 툴.** ked 툴 셋의 넷째 툴이다.
@@ -550,22 +552,10 @@ M2를 둘로 나눴다(C10). M2a는 이 저장소만 건드린다 — 플레이�
 - 화면이 무엇을 보일지(글 · 무게)는 `Sa.Core`가 정한다(`CharacterSheet` · `Finding`). 화면은 그대로 그린다 — 화면 없이 시험한다.
 - 계획과 어긋나는 일이 필요하면 짓기 전에 소유자에게 묻는다. 단계가 끝나면 §8에 지은 것과 상태를, §7에 정한 것을 적는다.
 
-## K05-1 · 독립 창과 탭의 인물 편집
+## 현재 Workbench 연결 방식
 
-`MainWindow*.cs`의 편집 본문을 `AssetsView`로 분리했다. `StandaloneWindow.cs`의 독립 창은 제목과 창 크기를 맡고, 독립판 앱만 실행 경로를 등록하고 CLI 인자를 해석한다. 스타일은 `AssetsStyles.axaml`에 두고 본문 범위에서 적용한다. 파일 형식·읽기·쓰기·외부 도구 호출은 그대로 둔다.
+`dotnet build KedStoryAssets.sln -c Release`로 독립 실행 파일과 공용 화면을 함께 빌드한다. Workbench는 `KedStoryAssets.dll`과 `Sa.Core.dll`을 고정해 사용한다. `AssetsView.ForProject`에 작품 루트와 사용처 조회기를 넘겨 소재 패널을 만든다.
 
-`dotnet build KedStoryAssets.sln -c Release`로 독립 빌드한다. 실험용 소비자는 `src/Sa.App/bin/Release/net10.0/`의 `KedStoryAssets.dll`과 `Sa.Core.dll`만 받고 `AssetsView.ForProject`로 본문을 만든다. 한 창에 하나만 붙인다. 소유 창의 활성화·비활성화·닫기와 단축키 처리는 화면에 붙은 동안만 연결한다. 탭에서 빠지면 미리듣기와 실시간 연결을 끊고 편집 타이머의 기존 동작을 유지한다. 작품을 닫을 때 소비자가 `Dispose`를 호출한다. 재부착 시 파일 지문을 대조한다.
-
-Linux에서 독립판과 탭의 표정 이름 저장, 설정 보존, 가져오기 취소와 가짜 휴지통을 쓴 교체를 확인했다. Windows IME와 별도 배포 파일의 교체 검증은 남았다. 탭 실험은 소비자 쪽에서 꺼도 독립판을 실행할 수 있다.
-
-## K05-2 화면 패키지 실험
-
-독립판 빌드와 CLI는 그대로 둔다. 별도 화면 빌드만 `artifacts/k05/`의 Ked.Studio.Contract.dll 및 Module.targets를 사용한다. `dotnet build src/Sa.App -c Release -p:K05Module=true -p:Version=1.0.0 --artifacts-path artifacts/k05/out`을 실행해 KedStoryAssets.dll과 Sa.Core.dll을 공급한다. StudioModule은 같은 AssetsView에 현재 작품을 넘기고 확인된 리소스만 선택한다. 인물 설정 쓰기의 결과와 상대 경로를 호스트에 통보한다. 저장 실패 시 닫기를 거부하며 명시적 버리기는 대기 중인 타이머도 멈춘다. 일반판에는 이 계약의 런타임 의존성이 없다.
-
-## K06-1 Studio 인물 확인
-
-화면 계약 2의 PlayerPort로 인물·옷·표정·배경·비교 인물을 전달한다. 실시간 연결에서는 마지막 요청 파일의 시각도 보낸다. 호스트가 다른 요청이나 작품 전환을 확인하면 전송을 멈춘다. 도구를 직접 열면 기존 PlayerLink와 공용 등록 경로를 쓴다.
-
-## K07-3 사용처와 탭 복귀
-
-Studio 화면 계약 4에서는 검사한 사용처의 이야기와 줄 ID를 호스트에 전달한다. 현재 이야기의 유효한 줄을 연출 탭에서 연다. 다른 이야기이거나 ID가 없으면 이유를 표시한다. 독립 실행판은 기존 Story Tools 실행 경로를 유지한다. 다른 탭에서 닫기를 취소해도 인물 설정 알림을 계속 보내도록 폐기할 때만 연결을 해제한다. Studio 전용 빌드에 계약 4 SDK를 사용한다.
+- `LocateLine`이 지정된 패널은 줄 ID를 Workbench에 넘긴다. 독립 창에서는 Story Tools로 이동한다.
+- Workbench가 `IntakeLocked`를 설정하면 추가와 교체를 막는다. 처리 중인 작업은 `HasPendingAction`으로 알린다.
+- `StandaloneWindow`는 독립 창의 제목과 크기를 관리한다. `AssetsView`에는 공용 스타일을 적용하고 작품을 닫을 때 `Dispose`로 이벤트와 자원을 해제한다.

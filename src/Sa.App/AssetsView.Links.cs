@@ -61,7 +61,7 @@ public sealed partial class AssetsView
                         SetStatus("사용처 미확인 · 파일이 변경되었습니다. 새로 고침 후 다시 확인하세요.");
                         return;
                     }
-                    OpenScene(use.Scene!, use.Line);
+                    OpenScene(use.Scene!, use.Line!);
                 });
                 link.Content = new TextBlock { Text = label, TextWrapping = Avalonia.Media.TextWrapping.Wrap };
                 Avalonia.Automation.AutomationProperties.SetName(link, label);
@@ -78,13 +78,10 @@ public sealed partial class AssetsView
         var scroll = Scroll(rows);
         scroll.MaxHeight = inPreview ? 96 : 155;
         string action = LocateLine == null ? "Story Tools에서 열기" : "완본에서 사용처 열기";
-#if K05_MODULE
-        if (_openUsage != null) action = "연출에서 사용처 열기";
-#endif
         return Below(Hint($"{note}{uses.Count}곳 · {action}"), scroll);
     }
 
-    private void OpenScene(string scene, string? line)
+    private void OpenScene(string scene, string line)
     {
         if (_disposed || _library is null) return;
         if (_matching || !CurrentSnapshot())
@@ -92,7 +89,7 @@ public sealed partial class AssetsView
             SetStatus("사용처 미확인 · 새로 고침 후 다시 확인하세요.");
             return;
         }
-        if (LocateLine != null && line != null)
+        if (LocateLine != null)
         {
             LocateLine(line);
             return;
@@ -106,14 +103,6 @@ public sealed partial class AssetsView
             return;
         }
 
-#if K05_MODULE
-        if (_openUsage != null)
-        {
-            if (_openUsage(scene, line) is { } reason) SetStatus(reason);
-            return;
-        }
-#endif
-        string lineNote = line is null ? string.Empty : $" — 줄 {line}";
-        SetStatus(_outside.OpenStoryTools(folder, line) is { } problem ? problem : $"Story Tools로 전송 · {scene}{lineNote}");
+        SetStatus(_outside.OpenStoryTools(folder, line) is { } problem ? problem : $"Story Tools로 전송 · {scene} — 줄 {line}");
     }
 }

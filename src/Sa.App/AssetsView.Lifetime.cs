@@ -84,10 +84,6 @@ public sealed partial class AssetsView
         _disposed = true;
         LocateLine = null;
         Disconnect();
-#if K05_MODULE
-        // 닫기 가능 여부를 확인한 뒤 다른 탭에서 취소될 수 있다. 실제 폐기할 때만 연결을 끊는다.
-        _openUsage = null;
-#endif
         CloseSheet();
         _matchGeneration++;
     }
