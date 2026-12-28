@@ -143,9 +143,16 @@ public sealed partial class AssetsView
             var bottom = new StackPanel { Children = { Columns("*,Auto,Auto,Auto", _count, _replace, _uses, _fold), _preview, Columns("*,Auto", _message, _retry) } };
             DockPanel.SetDock(head, Dock.Top);
             DockPanel.SetDock(bottom, Dock.Bottom);
-            Root = new DockPanel { Margin = new Thickness(8), LastChildFill = true, Children = { head, bottom, _listHost } };
+            var layout = new DockPanel { Margin = new Thickness(8), LastChildFill = true, Children = { head, bottom, _listHost } };
+            Root = layout;
             Root.SizeChanged += (_, e) =>
             {
+                // In the wide Studio pane keep the list and the selected asset side by side.
+                bool side = view.LocateLine != null && e.NewSize.Width >= 550 && e.NewSize.Height < 510;
+                DockPanel.SetDock(bottom, side ? Dock.Right : Dock.Bottom);
+                bottom.Width = side ? Math.Max(275, e.NewSize.Width * .47) : double.NaN;
+                bottom.Margin = side ? new Thickness(8, 0, 0, 0) : default;
+                head.Children[0].IsVisible = !side;
                 _addHint.IsVisible = _addZone.IsVisible && e.NewSize.Height >= 510;
                 if (_preview.Content is StackPanel pane && pane.Children.FirstOrDefault() is Image)
                     pane.Children[0].MaxHeight = e.NewSize.Height < 510 ? 56 : 108;
@@ -391,6 +398,12 @@ public sealed partial class AssetsView
             return content;
         }
 
+        public void UpdateIntake()
+        {
+            _addZone.IsEnabled = !_view.IntakeLocked;
+            _replace.IsEnabled = !_view.IntakeLocked && _list.SelectedItem is Row { Item: { } item } && CanReplace(item.File);
+        }
+
         private void Preview(Entry? entry)
         {
             _view.ReleaseSound();
@@ -398,7 +411,7 @@ public sealed partial class AssetsView
             _soundInfo = null;
             Message("");
             _replace.IsVisible = entry != null;
-            _replace.IsEnabled = entry != null && CanReplace(entry.File);
+            UpdateIntake();
             _uses.IsVisible = entry != null && !_collapsed;
             _uses.Content = _showUses ? "미리보기" : "사용처";
             if (entry == null || _collapsed)

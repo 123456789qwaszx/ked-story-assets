@@ -77,7 +77,7 @@ public sealed partial class AssetsView
         Append();
         var scroll = Scroll(rows);
         scroll.MaxHeight = inPreview ? 96 : 155;
-        string action = "Story Tools에서 열기";
+        string action = LocateLine == null ? "Story Tools에서 열기" : "완본에서 사용처 열기";
 #if K05_MODULE
         if (_openUsage != null) action = "연출에서 사용처 열기";
 #endif
@@ -90,6 +90,11 @@ public sealed partial class AssetsView
         if (_matching || !CurrentSnapshot())
         {
             SetStatus("사용처 미확인 · 새로 고침 후 다시 확인하세요.");
+            return;
+        }
+        if (LocateLine != null && line != null)
+        {
+            LocateLine(line);
             return;
         }
         string story = Path.Combine(_library.Project, AssetProject.StoryFolder);

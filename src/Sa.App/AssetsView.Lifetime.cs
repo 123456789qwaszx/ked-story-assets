@@ -10,6 +10,20 @@ public sealed partial class AssetsView
     private Window? _owner;
     private bool _disposed;
 
+    public Action<string>? LocateLine { get; set; }
+    public bool IntakeLocked
+    {
+        get;
+        set
+        {
+            if (field == value) return;
+            field = value;
+            _browser?.UpdateIntake();
+        }
+    }
+    public bool HasPendingAction => _sheet.IsVisible;
+    public void RefreshProject() => Reload();
+
     // Studio는 현재 프로젝트에 고정한다. 프로젝트 전환은 호스트만 맡는다.
     public static AssetsView ForProject(string project, IScriptQuery? scripts = null, IOutside? outside = null)
     {
@@ -68,6 +82,7 @@ public sealed partial class AssetsView
     {
         if (_disposed) return;
         _disposed = true;
+        LocateLine = null;
         Disconnect();
 #if K05_MODULE
         // 닫기 가능 여부를 확인한 뒤 다른 탭에서 취소될 수 있다. 실제 폐기할 때만 연결을 끊는다.

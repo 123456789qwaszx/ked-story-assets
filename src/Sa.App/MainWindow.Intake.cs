@@ -45,6 +45,12 @@ public sealed partial class AssetsView
             return;
         }
 
+        if (IntakeLocked)
+        {
+            CloseSheet();
+            SetStatus("완본 편집을 종료한 뒤 소재를 추가하거나 교체하세요.");
+            return;
+        }
         if (replacement != null) ReleaseSound();
         var result = AssetIntake.Apply(plan, _outside);
         CloseSheet();
