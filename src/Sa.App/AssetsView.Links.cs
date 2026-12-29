@@ -40,7 +40,7 @@ public sealed partial class AssetsView
         var uses = _usage != null && target.Use is { } kind
             ? _usage.UsesOf(kind, target.Key) : AssetReferences.UsesOf(target, match);
         string note = match.Problems.Count > 0 ? "일부 사용처 미확인 · " : "";
-        if (uses.Count == 0) return Hint(match.Problems.Count > 0 ? "사용처 미확인 · 일부 대본 미검사" : "사용처 없음");
+        if (uses.Count == 0) return Hint(match.Problems.Count > 0 ? "사용처 미확인 · 일부 자료 미검사" : "사용처 없음");
         var rows = new StackPanel { Spacing = 4 };
         var next = new Button { Content = "더 보기" };
         int shown = 0;
@@ -77,7 +77,7 @@ public sealed partial class AssetsView
         Append();
         var scroll = Scroll(rows);
         scroll.MaxHeight = inPreview ? 96 : 155;
-        string action = LocateLine == null ? "사용처" : "완본에서 사용처 열기";
+        string action = LocateLine == null || !uses.Any(u => u.Scene != null && u.Line != null) ? "사용처" : "완본에서 사용처 열기";
         return Below(Hint($"{note}{uses.Count}곳 · {action}"), scroll);
     }
 }

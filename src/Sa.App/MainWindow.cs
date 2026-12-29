@@ -89,7 +89,7 @@ public sealed partial class AssetsView : UserControl, IDisposable
         }
         catch (Exception exception)
         {
-            match = ScriptMatch.Failed($"st에게 묻다가 막혔다 — {exception.Message}");
+            match = ScriptMatch.Failed($"사용처 검사 실패 — {exception.Message}");
         }
 
         if (generation != _matchGeneration || _library?.Project != project)

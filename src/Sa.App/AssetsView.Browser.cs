@@ -500,8 +500,10 @@ public sealed partial class AssetsView
         private void UpdateCatalogs()
         {
             if (_soundInfo == null || _list.SelectedItem is not Row { Item: { } entry }) return;
-            var catalogs = _view._usage?.UsesOf(UseKind.Sound, entry.Target.Key).Select(u => u.Catalog).ToHashSet();
-            string groups = catalogs == null ? "" : catalogs.Count == 0 ? "미사용 오디오" :
+            var uses = _view._match is { Matched: true } match
+                ? AssetReferences.UsesOf(entry.Target, match) : [];
+            var catalogs = uses.Select(u => u.Catalog).ToHashSet();
+            string groups = catalogs.Count == 0 ? (_view._usage == null ? "사용처 미확인" : "미사용 오디오") :
                 string.Join(" / ", new[] { ("bgm", "배경 음악"), ("sfx", "효과음"), ("voice", "목소리"), ("audio", "템플릿") }
                     .Where(pair => catalogs.Contains(pair.Item1)).Select(pair => pair.Item2));
             _soundInfo.Text = groups.Length > 0 ? $"{entry.Info} · {groups}" : entry.Info;

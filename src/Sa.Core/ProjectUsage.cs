@@ -4,10 +4,46 @@ using Ked.AssetKeys;
 
 namespace Sa.Core;
 
-internal static class ProjectUsage
+public static class ProjectUsage
 {
     private const string Template = "game/template-assets.json";
     private const string Emojis = "game/emojis.json";
+
+    // Validate the saved script set before merging references from non-script files.
+    public static ScriptMatch Inspect(string project, string source, string projectId, string fingerprint,
+        int scripts, IEnumerable<ScriptUse> uses, IEnumerable<ScriptProblem> problems)
+    {
+        try
+        {
+            var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+            if (!string.Equals(Path.TrimEndingDirectorySeparator(Path.GetFullPath(project)),
+                    Path.TrimEndingDirectorySeparator(Path.GetFullPath(source)), comparison))
+                return ScriptMatch.Failed("조회한 작품 경로가 다릅니다.");
+
+            var snapshot = UsageSnapshot.Read(project);
+            if (scripts < 1 || snapshot.ProjectId != projectId || snapshot.Fingerprint != fingerprint ||
+                snapshot.Scripts.Count != scripts)
+                return ScriptMatch.Failed("작품 ID, 재생본 지문 또는 대본 수가 다릅니다. 다시 검사하세요.");
+
+            var rows = new List<ScriptUse>();
+            foreach (var use in uses)
+            {
+                if (string.IsNullOrWhiteSpace(use.Scene) || !snapshot.Scripts.Contains(use.Scene + ".yarn")
+                    || use.File != $"game/script/{use.Scene}.yarn" || string.IsNullOrWhiteSpace(use.Catalog)
+                    || string.IsNullOrWhiteSpace(use.Name) || string.IsNullOrWhiteSpace(use.Command)
+                    || use.Line != null && string.IsNullOrWhiteSpace(use.Line)
+                    || use.Catalog is "audio" or "emoji_image" || use.Resolved != UsageSnapshot.Expected(use))
+                    return ScriptMatch.Failed($"대본 위치와 자료 키를 확인하세요 — {use.Where}");
+                rows.Add(use);
+            }
+            return Complete(project, snapshot, rows, [.. problems]);
+        }
+        catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException
+            or FormatException or ArgumentException or JsonException or InvalidOperationException)
+        {
+            return ScriptMatch.Failed("사용처 검사 실패 — " + e.Message);
+        }
+    }
 
     // Keep confirmed locations visible even when another dependency cannot be checked.
     internal static ScriptMatch Complete(string project, UsageSnapshot snapshot, List<ScriptUse> uses, List<ScriptProblem> problems)
