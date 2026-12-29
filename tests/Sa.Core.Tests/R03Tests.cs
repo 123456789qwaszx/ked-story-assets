@@ -35,8 +35,6 @@ public sealed class R03Tests
             Assert.Contains(row[1], error.Message);
             Assert.Contains(row[2], error.Message);
         }
-        var usage = File.ReadAllText(Path.Combine(folder, "usage.json"));
-        Assert.False(StAssetsOutput.Read(0, usage, "", root).Matched);
         FakeProject.AddExpression(root, "Mina", "a", "01");
         var collision = AssetLibrary.Read(root);
         Assert.Contains(collision.Problems, p => p.Contains("/1.png") && p.Contains("/01.png"));

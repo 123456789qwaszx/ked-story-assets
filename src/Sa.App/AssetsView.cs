@@ -12,7 +12,7 @@ public sealed partial class AssetsView : UserControl, IDisposable
     private readonly ContentControl _body = new();
     private readonly IScriptQuery _scripts;
     private readonly IOutside _outside;
-    private AssetBrowser? _browser;
+    private readonly AssetBrowser _browser;
     private AssetLibrary? _library;
     private string _stamp = "";
     private ScriptMatch? _match;
@@ -38,17 +38,9 @@ public sealed partial class AssetsView : UserControl, IDisposable
         root.SetValue(Avalonia.Controls.Documents.TextElement.ForegroundProperty, SilverStyle.Text);
         Content = new ThemeVariantScope { RequestedThemeVariant = Avalonia.Styling.ThemeVariant.Light, Child = root };
         _soundTimer.Tick += (_, _) => Listen(p => p.Tick());
-        OpenProject(startPath);
-    }
-
-    internal void OpenProject(string path)
-    {
-        var project = AssetProject.Find(path) ?? throw new InvalidDataException("작품 폴더를 확인하세요.");
-        if (_library?.Project != project)
-        {
-            _browser = new AssetBrowser(this);
-            _body.Content = _browser.Root;
-        }
+        var project = AssetProject.Find(startPath) ?? throw new InvalidDataException("작품 폴더를 확인하세요.");
+        _browser = new AssetBrowser(this);
+        _body.Content = _browser.Root;
         Load(project);
     }
 
@@ -73,7 +65,7 @@ public sealed partial class AssetsView : UserControl, IDisposable
         _usage = null;
         _matching = true;
         StatusText = "";
-        _browser!.Enter(_library, select);
+        _browser.Enter(_library, select);
         if (action != null) SetStatus(action);
         else if (_library.Problems.Count > 0) SetStatus(string.Join(" · ", _library.Problems));
         Matching = MatchAsync(project, ++_matchGeneration);

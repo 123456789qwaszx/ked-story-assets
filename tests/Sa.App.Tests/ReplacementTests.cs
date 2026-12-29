@@ -142,13 +142,11 @@ public sealed partial class OriginWindowTests
     [Fact]
     public void R05_LatePickerAndStaleConfirm() => Run((w, project, bin) =>
     {
-        var second = FakeProject.Make(Path.GetDirectoryName(project)!, "second");
-        FakeProject.AddPicture(second, "backgrounds", "night");
         Select(w, Night);
         var deferred = new TaskCompletionSource<IReadOnlyList<string>>();
         w.Editor.IntakePicker = _ => deferred.Task;
         Click(w, "CompactReplace");
-        w.Editor.OpenProject(second);
+        w.Editor.RefreshProject();
         HeadlessUi.Pump(w.Editor.Matching);
         Select(w, Night);
         deferred.SetResult([Fixture("Blue.png")]);
@@ -156,7 +154,7 @@ public sealed partial class OriginWindowTests
         Assert.Null(w.Editor.IntakeSheet);
         Pick(w, "CompactReplace", Fixture("Blue.png"));
         var stale = Visible<Button>(w, "ConfirmReplacement");
-        w.Editor.OpenProject(project);
+        w.Editor.RefreshProject();
         stale.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Assert.Empty(bin.Trashed);
         Assert.Null(w.Editor.IntakeSheet);
@@ -238,7 +236,7 @@ public sealed partial class OriginWindowTests
         var before = Directory.GetFiles(project, "*", SearchOption.AllDirectories).ToDictionary(f => f, Hash);
         var other = FakeProject.AddBytes(bench.Work, "새 배경.png", FakePng.Make(1280, 720, 0x217C7EFF));
         var bin = new FakeBin(bench.Work);
-        var scripts = new LibraryQuery(Environment.GetEnvironmentVariable("SA_R05_PACKAGES")!);
+        var scripts = new LibraryQuery();
         Show(project, bin, (w, _, _) =>
         {
             Select(w, target);

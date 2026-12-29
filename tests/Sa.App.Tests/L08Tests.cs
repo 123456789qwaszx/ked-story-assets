@@ -34,7 +34,7 @@ public sealed class L08Tests
         File.WriteAllText(yarn, File.ReadAllText(yarn).Replace("<<at in shot_reset_all 0fr>>", "<<at in bg_spawn bg field>>"));
         var field = FakeProject.AddPicture(project, "backgrounds", "field");
         FakeProject.AddPicture(project, "backgrounds", "unused");
-        var query = new LibraryQuery(Environment.GetEnvironmentVariable("KED_R03_REPOS")!);
+        var query = new LibraryQuery();
         var outside = new FakeOutside { Bin = new FakeBin(bench.Work) };
 
         HeadlessUi.Run(() =>

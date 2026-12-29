@@ -227,7 +227,7 @@ public sealed class CompactTests
             try
             {
                 Assert.Equal(320, w.Width);
-                w.Editor.OpenProject(project);
+                w.Editor.RefreshProject();
                 HeadlessUi.Pump(w.Editor.Matching);
                 Update(w);
                 Assert.EndsWith("room.png", w.Editor.SelectedFile);

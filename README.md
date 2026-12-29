@@ -62,3 +62,9 @@ dotnet test KedStoryAssets.sln -c Release --no-build
 ## 배포
 
 `Sa.Core.dll`과 `KedStoryAssets.dll`은 Workbench에 포함됩니다. 패널을 변경하면 Workbench의 라이브러리와 해시를 함께 갱신하고 통합 테스트를 실행합니다.
+
+## 사용처 검사
+
+Workbench가 전달한 대본 참조를 작품 경로, ID, 재생본 지문과 대조하고 템플릿·이모지·모션 참조와 합친다. 검사가 불완전하면 확인된 사용처만 표시하고 미사용 판정을 보류한다. 관리 패널은 한 작품에 고정하며 작품을 바꾸면 호스트가 새 패널을 만든다.
+
+저장소 간 통합 테스트는 기본적으로 이웃 ked-launcher의 lib/R03을 참조한다. 다른 위치에서는 빌드 속성 LibraryRoot로 지정한다. 제품 라이브러리에는 이 의존성이 없다.

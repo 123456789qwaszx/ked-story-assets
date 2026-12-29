@@ -16,7 +16,7 @@ public static class ProjectUsage
         try
         {
             var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
-            if (!string.Equals(Path.TrimEndingDirectorySeparator(Path.GetFullPath(project)),
+            if (!Path.IsPathFullyQualified(source) || !string.Equals(Path.TrimEndingDirectorySeparator(Path.GetFullPath(project)),
                     Path.TrimEndingDirectorySeparator(Path.GetFullPath(source)), comparison))
                 return ScriptMatch.Failed("조회한 작품 경로가 다릅니다.");
 
@@ -32,6 +32,8 @@ public static class ProjectUsage
                     || use.File != $"game/script/{use.Scene}.yarn" || string.IsNullOrWhiteSpace(use.Catalog)
                     || string.IsNullOrWhiteSpace(use.Name) || string.IsNullOrWhiteSpace(use.Command)
                     || use.Line != null && string.IsNullOrWhiteSpace(use.Line)
+                    || use.Character != null && string.IsNullOrWhiteSpace(use.Character)
+                    || use.Pose != null && string.IsNullOrWhiteSpace(use.Pose)
                     || use.Catalog is "audio" or "emoji_image" || use.Resolved != UsageSnapshot.Expected(use))
                     return ScriptMatch.Failed($"대본 위치와 자료 키를 확인하세요 — {use.Where}");
                 rows.Add(use);

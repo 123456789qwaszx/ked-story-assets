@@ -189,22 +189,20 @@ public sealed partial class OriginWindowTests
     [Fact]
     public void R06_LatePickerAndStaleAdd() => Run((w, project, bin) =>
     {
-        var second = FakeProject.Make(Path.GetDirectoryName(project)!, "second");
         Select(w, Night);
         Text(w);
         var pending = new TaskCompletionSource<IReadOnlyList<string>>();
         w.Editor.IntakePicker = _ => pending.Task;
         Click(w, "CompactAdd");
-        w.Editor.OpenProject(second);
+        w.Editor.RefreshProject();
         HeadlessUi.Pump(w.Editor.Matching);
         pending.SetResult([Fixture("Blue.png")]);
         Text(w);
         Assert.Null(w.Editor.IntakeSheet);
         PickAdd(w, Fixture("Blue.png"));
         var stale = Visible<Button>(w, "ConfirmAdd");
-        w.Editor.OpenProject(project);
+        w.Editor.RefreshProject();
         stale.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        Assert.False(Directory.Exists(Path.Combine(second, "assets")));
         Assert.Single(AssetLibrary.Read(project).Backgrounds);
         Assert.Empty(bin.Trashed);
     });

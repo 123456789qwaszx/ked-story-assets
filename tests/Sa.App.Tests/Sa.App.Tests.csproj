@@ -30,4 +30,14 @@
     <Compile Include="..\Sa.Core.Tests\TestSupport.cs" Link="TestSupport.cs" />
   </ItemGroup>
 
+  <!-- Only cross-repository fixtures need the composition libraries. -->
+  <PropertyGroup>
+    <LibraryRoot Condition="'$(LibraryRoot)' == ''">$(MSBuildThisFileDirectory)../../../ked-launcher/lib/R03</LibraryRoot>
+    <DefineConstants Condition="Exists('$(LibraryRoot)/St.Authoring.dll')">$(DefineConstants);ST_AUTHORING</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup Condition="Exists('$(LibraryRoot)/St.Authoring.dll')">
+    <Reference Include="St.Authoring" HintPath="$(LibraryRoot)/St.Authoring.dll" />
+    <Reference Include="St.Spec" HintPath="$(LibraryRoot)/St.Spec.dll" />
+    <Reference Include="Ked.Presentation.Core" HintPath="$(LibraryRoot)/Ked.Presentation.Core.dll" />
+  </ItemGroup>
 </Project>

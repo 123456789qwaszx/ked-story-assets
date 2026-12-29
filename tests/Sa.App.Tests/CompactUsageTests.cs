@@ -99,13 +99,11 @@ public class CompactUsageTests
     [Theory]
     [InlineData("missing")]
     [InlineData("partial")]
-    [InlineData("old")]
     public void 조회_불가를_미사용으로_보지_않는다(string reason)
     {
         var scripts = reason switch
         {
             "partial" => new FakeScripts(ScriptMatch.Of([], [new("one.yarn", "읽기 실패")])),
-            "old" => new FakeScripts(StAssetsOutput.Read(2, "", "unknown command assets")),
             _ => FakeScripts.None
         };
         Browse(scripts, (w, project, outside) =>

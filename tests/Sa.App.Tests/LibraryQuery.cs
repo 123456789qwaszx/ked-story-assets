@@ -1,37 +1,45 @@
-using System.Reflection;
 using Sa.Core;
+#if ST_AUTHORING
+using Ked.Presentation.Core;
+using St.Authoring.Composing;
+using St.Authoring.Reading;
+#endif
 
 namespace Sa.App.Tests;
 
-// Optional cross-repository fixtures use the same in-process command library as
-// Launcher. The hosted panel gets its real IScriptQuery directly from Workbench.
 internal sealed class LibraryQuery : IScriptQuery
 {
-    private readonly Func<string[],TextWriter,TextWriter,int> _run;
     public bool Unavailable { get; set; }
-
-    public LibraryQuery(string repos)
-    {
-        string path = Path.Combine(repos,"ked-launcher","lib","R03","st.dll");
-        _run = Assembly.LoadFrom(path).GetType("St.Cli.StCli",true)!.GetMethod("Run")!
-            .CreateDelegate<Func<string[],TextWriter,TextWriter,int>>();
-    }
 
     public ScriptMatch Ask(string project)
     {
         if (Unavailable) return ScriptMatch.Failed("대본을 읽을 수 없습니다.");
-        using var output = new StringWriter();
-        using var error = new StringWriter();
-        int status = _run(["assets",project,"--json"],output,error);
-        return StAssetsOutput.Read(status,output.ToString(),error.ToString(),project);
+        try { return Capture(project)(null, null); }
+        catch (Exception e) when (e is IOException or InvalidDataException or FormatException or ArgumentException)
+        { return ScriptMatch.Failed(e.Message); }
     }
 
-    public string Run(string command, string folder)
+    public static Func<string?, string?, ScriptMatch> Capture(string project)
     {
-        using var output = new StringWriter();
-        using var error = new StringWriter();
-        int status = _run([command,folder,"--json"],output,error);
-        Assert.True(status == 0,error.ToString()+output);
-        return output.ToString();
+#if ST_AUTHORING
+        var data = ScriptAssets.Read(project, StageCommandSpecTable.Default);
+        return (id, fingerprint) => ProjectUsage.Inspect(project, data.Project, id ?? data.ProjectId,
+            fingerprint ?? data.Fingerprint, data.Scripts, data.Uses.Select(u =>
+                new ScriptUse(u.Catalog, u.Name, u.Scene, u.File, u.Line, u.Command, u.Character, u.Pose, u.Resolved)),
+            data.Problems.Select(p => new ScriptProblem(p.File, p.Why)));
+#else
+        throw new InvalidOperationException("통합 테스트에 LibraryRoot 설정이 필요합니다.");
+#endif
+    }
+
+    public static void Compose(string stage)
+    {
+#if ST_AUTHORING
+        var settings = ComposeSettings.Load(stage) ?? throw new InvalidDataException(stage);
+        var result = ComposeFolder.Run(stage, settings, false, StageCommandSpecTable.Default);
+        Assert.True(result.Result.Ok && !result.Held, string.Join("\n", result.Result.Errors));
+#else
+        throw new InvalidOperationException("통합 테스트에 LibraryRoot 설정이 필요합니다.");
+#endif
     }
 }

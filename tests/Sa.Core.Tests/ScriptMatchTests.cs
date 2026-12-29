@@ -1,49 +1,7 @@
 namespace Sa.Core.Tests;
 
-/// <summary>
-/// 대본과 맞대기 — <c>st assets --json</c>의 출력(꼴 <c>st-assets/3</c>)을 읽고, <c>st</c>의 자리를 찾는다. 진짜 <c>st</c>와 진짜 자리 파일을 쓰지 않는다 —
-/// 출력은 글로 짓고, 자리 파일은 지어낸 폴더에 둔다.
-/// </summary>
 public sealed class ScriptMatchTests
 {
-    private const string Output = """
-        {
-          "format": "st-assets/3",
-          "ok": true,
-          "project": "C:\\work\\moon",
-          "projectId": "33333333333333333333333333333333",
-          "fingerprint": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-          "scripts": 2,
-          "uses": [
-            { "catalog": "background", "name": "Night_Lane", "scene": "moon_01", "file": "game/script/moon_01.yarn", "line": "mn01_001", "command": "bg_spawn", "resolved": {"kind":"Background","key":"night_lane"} },
-            { "catalog": "face", "name": "07", "scene": "moon_01", "file": "game/script/moon_01.yarn", "line": "mn01_002", "command": "face", "character": "hana", "pose": "b", "resolved": {"kind":"Portrait","key":"hana/b/07"} },
-            { "catalog": "cutin_panel", "name": "panel_rain", "scene": "loose", "file": "game/script/loose.yarn", "line": null, "command": "cutin_open", "resolved": {"kind":"CutInPanel","key":"panel_rain"} },
-            { "catalog": "motion", "name": "g08_bow", "scene": "moon_01", "file": "game/script/moon_01.yarn", "line": "mn01_002", "command": "motion", "resolved": null }
-          ],
-          "problems": [ { "file": "game/script/broken.yarn", "why": "UTF-8이 아니다" } ]
-        }
-        """;
-
-    [Fact]
-    public void 손상된_응답과_부분_검사를_미사용으로_해석하지_않는다()
-    {
-        foreach (var invalid in new[]
-        {
-            Output.Replace("\"scene\"", "\"story\""),
-            Output.Replace("moon_01.yarn", "../moon_01.yarn"),
-            Output.Replace("\"mn01_001\"", "42"),
-            Output.Replace("\"ok\": true", "\"ok\": true, \"ok\": true"),
-            Output.Replace("Night_Lane", " ")
-        })
-            Assert.False(StAssetsOutput.Read(0, invalid, "").Matched);
-
-        var partial = StAssetsOutput.Read(0, Output, "");
-        Assert.Null(AssetUsage.Of(partial));
-        using Bench bench = new();
-        var project = FakeProject.Make(bench.Work);
-        FakeProject.AddSound(project, "theme");
-    }
-
     [Fact]
     public void 요청한_프로젝트의_완전한_결과만_빈_목록으로_받는다()
     {
@@ -53,63 +11,26 @@ public sealed class ScriptMatchTests
         FakeProject.AddFile(project, "game/script/ch.progression.json", "{}");
         FakeProject.AddFile(project, "game/script/demo.yarn", "demo");
         var snapshot = UsageSnapshot.Read(project);
-        string json = System.Text.Json.JsonSerializer.Serialize(new
-        {
-            format = StAssetsOutput.Format, ok = true, project, projectId = snapshot.ProjectId, fingerprint = snapshot.Fingerprint, scripts = 1, uses = Array.Empty<string>(), problems = Array.Empty<string>()
-        });
-        Assert.True(StAssetsOutput.Read(0, json, "", project).Matched);
-        Assert.False(StAssetsOutput.Read(0, json, "", Path.Combine(project, "other")).Matched);
-        Assert.False(StAssetsOutput.Read(0, json.Replace("[]", "[null]"), "", project).Matched);
-        Assert.False(StAssetsOutput.Read(0, json.Replace("problems", "unknown"), "", project).Matched);
-    }
+        var use = new ScriptUse("character", "mina", "demo", "game/script/demo.yarn", "1", "cast");
+        ScriptMatch Check(string? source = null, string? id = null, string? hash = null, int count = 1,
+            ScriptUse? row = null, bool partial = false) => ProjectUsage.Inspect(project, source ?? project,
+                id ?? snapshot.ProjectId, hash ?? snapshot.Fingerprint, count, [row ?? use],
+                partial ? [new(use.File, "incomplete")] : []);
 
-    [Fact]
-    public void 출력을_읽는다()
-    {
-        ScriptMatch match = StAssetsOutput.Read(0, Output, string.Empty);
-
-        Assert.True(match.Matched);
-        Assert.Equal(4, match.Uses.Count);
-        Assert.Equal(new ScriptUse("background", "Night_Lane", "moon_01", "game/script/moon_01.yarn", "mn01_001", "bg_spawn", Resolved: Ked.AssetKeys.AssetKey.Parse(Ked.AssetKeys.AssetKind.Background, "night_lane")), match.Uses[0]);
-        Assert.Equal(("hana", "b"), (match.Uses[1].Character, match.Uses[1].Pose));
-        Assert.Equal("loose", match.Uses[2].Scene);
-        Assert.Equal("game/script/loose.yarn", match.Uses[2].Where);
-        Assert.Equal("game/script/moon_01.yarn · 줄 mn01_001", match.Uses[0].Where);
-        Assert.Equal(new ScriptProblem("game/script/broken.yarn", "UTF-8이 아니다"), Assert.Single(match.Problems));
-    }
-
-    [Fact]
-    public void assets를_모르는_옛_st는_판을_말한다()
-    {
-        ScriptMatch match = StAssetsOutput.Read(2, string.Empty, "쓰는 법: 모르는 명령 'assets' — st help");
-
-        Assert.False(match.Matched);
-        Assert.Contains("st가 assets를 모른다 — st-assets/3 지원 Story Tools", match.Why);
-    }
-
-    [Fact]
-    public void 꼴이_다르면_읽지_않는다()
-    {
-        ScriptMatch match = StAssetsOutput.Read(0, Output.Replace("st-assets/3", "st-assets/1"), string.Empty);
-
-        Assert.Equal("st의 출력을 읽지 못했다 — 꼴이 st-assets/1(이 툴은 st-assets/3을 읽는다)", match.Why);
-    }
-
-    [Fact]
-    public void 읽지_못한_출력은_까닭을_말한다()
-    {
-        Assert.StartsWith("st의 출력을 읽지 못했다 —", StAssetsOutput.Read(0, "표가 아닌 글", string.Empty).Why);
-        Assert.Equal("st의 출력을 읽지 못했다 — JSON 하나가 아니다", StAssetsOutput.Read(0, "[1, 2]", string.Empty).Why);
-        Assert.Equal("st의 출력을 읽지 못했다 — uses가 없다", StAssetsOutput.Read(0, "{ \"format\": \"st-assets/3\" }", string.Empty).Why);
-    }
-
-    [Fact]
-    public void st가_거절하면_그_까닭을_옮긴다()
-    {
-        const string refused = "{ \"format\": \"st-assets/3\", \"ok\": false, \"message\": \"C:\\\\x — 프로젝트 밖이다\" }";
-
-        Assert.Equal("st가 거절했다 — C:\\x — 프로젝트 밖이다", StAssetsOutput.Read(1, refused, "거절: C:\\x — 프로젝트 밖이다").Why);
-        Assert.Equal("st가 거절했다 — 열 수 없다", StAssetsOutput.Read(1, string.Empty, "거절: 열 수 없다\n").Why);
+        Assert.True(Check().Matched);
+        Assert.False(Check(source: ".").Matched);
+        Assert.False(Check(source: Path.Combine(project, "other")).Matched);
+        Assert.False(Check(id: "other").Matched);
+        Assert.False(Check(hash: "stale").Matched);
+        Assert.False(Check(count: 2).Matched);
+        Assert.False(Check(row: use with { File = "other.yarn" }).Matched);
+        Assert.False(Check(row: use with { Catalog = "bgm" }).Matched);
+        Assert.False(Check(row: use with { Character = " " }).Matched);
+        var partial = Check(partial: true);
+        Assert.Contains(use, partial.Uses);
+        Assert.Null(AssetUsage.Of(partial));
+        FakeProject.AddFile(project, "game/script/demo.yarn", "changed");
+        Assert.False(Check().Matched);
     }
 
     [Fact]

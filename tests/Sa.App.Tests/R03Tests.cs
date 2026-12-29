@@ -45,7 +45,7 @@ public sealed class R03Tests
             format = "ked-project/2", projectId, name = "시험 사본",
             template = new { id, version = "0.7.2", fingerprint, contentVersion = 1, saveVersion = 1 }
         }));
-        var query = new LibraryQuery(Environment.GetEnvironmentVariable("KED_R03_REPOS")!);
+        var query = new LibraryQuery();
         var original = query.Ask(root);
         Assert.True(original.Matched, original.Why);
         Assert.Empty(original.Problems);
@@ -57,7 +57,7 @@ public sealed class R03Tests
         string line = variant == "classic" ? "sf01_001" : "cy_open_001";
         var stage = Path.Combine(root, "story", "staging");
         // Packages omit ownership records. Compose unchanged layers before editing the copy.
-        query.Run("compose", stage);
+        LibraryQuery.Compose(stage);
         var path = Path.Combine(stage, scene + ".yarn");
         string text = File.ReadAllText(path);
         var commands = """
@@ -67,8 +67,8 @@ public sealed class R03Tests
             <<at in cast s1 mina a 1>>
             """;
         File.WriteAllText(path, text.Insert(text.IndexOf("<<at in ", StringComparison.Ordinal), commands + "\n"));
-        query.Run("compose", stage);
-        string response = query.Run("assets", root);
+        LibraryQuery.Compose(stage);
+        var recheck = LibraryQuery.Capture(root);
         var match = query.Ask(root);
         Assert.True(match.Matched, match.Why);
         Assert.Empty(match.Problems);
@@ -136,9 +136,8 @@ public sealed class R03Tests
             Assert.Empty(outside.Bin!.Trashed);
         }
 
-        void Reject(string json)
+        void Reject(ScriptMatch rejected)
         {
-            var rejected = StAssetsOutput.Read(0, json, "", root);
             Assert.False(rejected.Matched);
             if (material != "Starter") return;
             HeadlessUi.Run(() =>
@@ -155,12 +154,12 @@ public sealed class R03Tests
                 finally { w.Close(); }
             });
         }
-        Reject(response.Replace(projectId, Guid.NewGuid().ToString("N")));
-        Reject(response[..^4]);
+        Reject(recheck(Guid.NewGuid().ToString("N"), null));
+        Reject(recheck(null, "stale"));
         var yarn = Path.Combine(root, "game", "script", scene + ".yarn");
         string playback = File.ReadAllText(yarn);
         File.WriteAllText(yarn, playback.Replace("bgm summer", "bgm audio/summer"));
-        Reject(response);
+        Reject(recheck(null, null));
         Assert.False(query.Ask(root).Matched);
         File.WriteAllText(yarn, playback);
         Assert.NotNull(AssetUsage.Of(query.Ask(root)));
