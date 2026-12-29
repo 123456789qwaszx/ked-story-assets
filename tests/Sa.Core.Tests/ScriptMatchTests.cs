@@ -113,42 +113,6 @@ public sealed class ScriptMatchTests
     }
 
     [Fact]
-    public void st의_자리는_자리_파일에서_찾는다()
-    {
-        using Bench bench = new();
-        string programs = Path.Combine(bench.Work, "programs");
-        StScriptQuery query = new(programs);
-
-        Assert.Null(query.FindSt(out string why));
-        Assert.Contains("st의 자리가 없다", why);
-        Assert.Contains("런처에서 Story Tools를 받는다", why);
-
-        Directory.CreateDirectory(programs);
-        File.WriteAllText(Path.Combine(programs, StScriptQuery.LocationFileName), "  \n");
-        Assert.Null(query.FindSt(out why));
-        Assert.Contains("비어 있다", why);
-
-        string st = Path.Combine(bench.Work, "tools", "st.exe");
-        File.WriteAllText(Path.Combine(programs, StScriptQuery.LocationFileName), st + "\n");
-        Assert.Null(query.FindSt(out why));
-        Assert.Contains("st의 자리에 실행 파일이 없다", why);
-
-        Directory.CreateDirectory(Path.GetDirectoryName(st)!);
-        File.WriteAllText(st, "지어낸 실행 파일");
-        Assert.Equal(st, query.FindSt(out _));
-    }
-
-    [Fact]
-    public void st를_찾지_못하면_부르지_않고_까닭으로_답한다()
-    {
-        using Bench bench = new();
-        ScriptMatch match = new StScriptQuery(Path.Combine(bench.Work, "없는 곳")).Ask(bench.Work);
-
-        Assert.False(match.Matched);
-        Assert.Contains("st의 자리가 없다", match.Why);
-    }
-
-    [Fact]
     public void 쓰는_곳은_폴더의_키로_묶고_이야기를_센다()
     {
         ScriptMatch match = ScriptMatch.Of(

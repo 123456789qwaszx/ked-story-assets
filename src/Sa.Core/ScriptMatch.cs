@@ -37,7 +37,7 @@ public sealed record ScriptMatch(IReadOnlyList<ScriptUse> Uses, IReadOnlyList<Sc
     public static ScriptMatch Failed(string why) => new([], [], why);
 }
 
-/// <summary>대본에 묻는 쪽 — 진짜는 <see cref="StScriptQuery"/>(<c>st</c>를 부른다), 시험은 가짜를 준다.</summary>
+/// <summary>Workbench가 제공하는 작품 사용처 조회.</summary>
 public interface IScriptQuery
 {
     /// <summary>그 프로젝트의 대본이 부르는 재료. 오래 걸릴 수 있다 — 창의 스레드에서 부르지 않는다. 던지지 않는다.</summary>

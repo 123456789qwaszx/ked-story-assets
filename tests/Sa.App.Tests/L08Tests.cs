@@ -12,8 +12,8 @@ public sealed class L08Tests
     {
         public ToolsFactAttribute()
         {
-            if (Environment.GetEnvironmentVariable("L08_CLASSIC") == null || Environment.GetEnvironmentVariable("L08_ST") == null)
-                Skip = "L08_CLASSIC 및 L08_ST를 지정하면 실제 Tools 검사를 실행합니다.";
+            if (Environment.GetEnvironmentVariable("L08_CLASSIC") == null || Environment.GetEnvironmentVariable("KED_R03_REPOS") == null)
+                Skip = "L08_CLASSIC 및 KED_R03_REPOS를 지정하면 내장 조회 검사를 실행합니다.";
         }
     }
 
@@ -34,9 +34,7 @@ public sealed class L08Tests
         File.WriteAllText(yarn, File.ReadAllText(yarn).Replace("<<at in shot_reset_all 0fr>>", "<<at in bg_spawn bg field>>"));
         var field = FakeProject.AddPicture(project, "backgrounds", "field");
         FakeProject.AddPicture(project, "backgrounds", "unused");
-        var location = Path.Combine(bench.Work, StScriptQuery.LocationFileName);
-        File.WriteAllText(location, Environment.GetEnvironmentVariable("L08_ST"));
-        var query = new StScriptQuery(bench.Work);
+        var query = new LibraryQuery(Environment.GetEnvironmentVariable("KED_R03_REPOS")!);
         var outside = new FakeOutside { Bin = new FakeBin(bench.Work) };
 
         HeadlessUi.Run(() =>
@@ -63,10 +61,10 @@ public sealed class L08Tests
                     HeadlessUi.Pump(editor.Matching);
                     w.UpdateLayout();
                 }
-                File.Delete(location);
+                query.Unavailable = true;
                 Refresh();
                 Assert.Contains(w.GetVisualDescendants().OfType<Button>(), b => b.Name == "RetryUsage");
-                File.WriteAllText(location, Environment.GetEnvironmentVariable("L08_ST"));
+                query.Unavailable = false;
                 Refresh();
                 Assert.True(Link().IsEnabled);
                 File.Delete(yarn);

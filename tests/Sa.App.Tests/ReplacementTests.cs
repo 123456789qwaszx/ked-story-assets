@@ -238,9 +238,7 @@ public sealed partial class OriginWindowTests
         var before = Directory.GetFiles(project, "*", SearchOption.AllDirectories).ToDictionary(f => f, Hash);
         var other = FakeProject.AddBytes(bench.Work, "새 배경.png", FakePng.Make(1280, 720, 0x217C7EFF));
         var bin = new FakeBin(bench.Work);
-        var cli = Path.Combine(Environment.GetEnvironmentVariable("SA_R05_PACKAGES")!, "ked-story-tools", "artifacts", "R03", "cli", "st.exe");
-        File.WriteAllText(Path.Combine(bench.Work, "st.txt"), cli);
-        var scripts = new StScriptQuery(bench.Work);
+        var scripts = new LibraryQuery(Environment.GetEnvironmentVariable("SA_R05_PACKAGES")!);
         Show(project, bin, (w, _, _) =>
         {
             Select(w, target);
