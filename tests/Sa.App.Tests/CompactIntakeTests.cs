@@ -10,7 +10,7 @@ namespace Sa.App.Tests;
 
 public sealed partial class OriginWindowTests
 {
-    private static void PickAdd(MainWindow w, params string[] files)
+    private static void PickAdd(PanelHost w, params string[] files)
     {
         bool asked = false;
         w.Editor.IntakePicker = options =>
@@ -23,7 +23,7 @@ public sealed partial class OriginWindowTests
         Assert.True(asked);
     }
 
-    private static void SubmitAdd(MainWindow w)
+    private static void SubmitAdd(PanelHost w)
     {
         var size = w.ClientSize;
         foreach (var id in new[] { "CancelAdd", "ConfirmAdd" })

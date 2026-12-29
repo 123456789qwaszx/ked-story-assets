@@ -25,13 +25,11 @@ public sealed partial class AssetsView
     public void RefreshProject() => Reload();
 
     // Studio는 현재 프로젝트에 고정한다. 프로젝트 전환은 호스트만 맡는다.
-    public static AssetsView ForProject(string project, IScriptQuery? scripts = null, IOutside? outside = null)
+    public static AssetsView ForProject(string project, IScriptQuery scripts, IOutside? outside = null)
     {
         if (!File.Exists(Path.Combine(project, AssetProject.FileName)))
             throw new DirectoryNotFoundException("작품 폴더를 다시 확인하세요.");
-        var view = new AssetsView(null, scripts ?? new StScriptQuery(), outside);
-        view._open.IsVisible = false;
-        view.OpenProject(project);
+        var view = new AssetsView(project, scripts, outside);
         // 탭으로 돌아왔을 때만 마지막 입력 칸을 찾는다. 사라진 칸은 붙잡지 않는다.
         WeakReference<Control>? last = null;
         view.GotFocus += (_, e) =>
@@ -55,11 +53,13 @@ public sealed partial class AssetsView
         if (_disposed || TopLevel.GetTopLevel(this) is not Window owner) return;
         _owner = owner;
         owner.Activated += OnActivated;
+        owner.Deactivated += OnDeactivated;
         owner.AddHandler(KeyDownEvent, OnSearchKey, RoutingStrategies.Tunnel);
         ReloadIfChanged();
         _browser?.ResumeAudio();
     }
 
+    private void OnDeactivated(object? sender, EventArgs e) => StopPreview();
     private void OnActivated(object? sender, EventArgs e) => ReloadIfChanged();
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {

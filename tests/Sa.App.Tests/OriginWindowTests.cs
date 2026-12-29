@@ -10,7 +10,7 @@ namespace Sa.App.Tests;
 
 public sealed partial class OriginWindowTests
 {
-    private static void Run(Action<MainWindow, string, FakeBin> body, string variant = "original", Action<string>? prepare = null)
+    private static void Run(Action<PanelHost, string, FakeBin> body, string variant = "original", Action<string>? prepare = null)
     {
         using Bench bench = new();
         string root = Copy(bench, variant);
@@ -18,11 +18,11 @@ public sealed partial class OriginWindowTests
         Show(root, new FakeBin(bench.Work), body);
     }
 
-    private static void Show(string root, FakeBin bin, Action<MainWindow, string, FakeBin> body, IScriptQuery? scripts = null)
+    private static void Show(string root, FakeBin bin, Action<PanelHost, string, FakeBin> body, IScriptQuery? scripts = null)
     {
         HeadlessUi.Run(() =>
         {
-            var w = new MainWindow(root, scripts ?? FakeScripts.Uses(), new FakeOutside { Bin = bin });
+            var w = new PanelHost(root, scripts ?? FakeScripts.Uses(), new FakeOutside { Bin = bin });
             w.Show();
             try
             {
@@ -33,7 +33,7 @@ public sealed partial class OriginWindowTests
         });
     }
 
-    private static string Text(MainWindow w)
+    private static string Text(PanelHost w)
     {
         Dispatcher.UIThread.RunJobs();
         w.UpdateLayout();
@@ -43,13 +43,13 @@ public sealed partial class OriginWindowTests
         return string.Join("\n", labels.Select(t => t.Text));
     }
 
-    private static string Select(MainWindow w, string path)
+    private static string Select(PanelHost w, string path)
     {
         Assert.True(w.Editor.OpenAsset(path));
         return Text(w);
     }
 
-    private static void Reload(MainWindow w)
+    private static void Reload(PanelHost w)
     {
         w.Editor.Reload();
         HeadlessUi.Pump(w.Editor.Matching);

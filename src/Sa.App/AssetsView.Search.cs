@@ -12,11 +12,9 @@ public sealed partial class AssetsView
 
     private void OnSearchKey(object? sender, KeyEventArgs e)
     {
-        if (_sheet.IsVisible || _disposed || LocateLine != null && !IsKeyboardFocusWithin) return;
+        if (_sheet.IsVisible || _disposed || !IsKeyboardFocusWithin) return;
         if (_finder.IsVisible && e.Key == Key.Escape) HideFinder();
         else if (e.KeyModifiers == KeyModifiers.Control && e.Key == Key.K && _library != null) ShowFinder();
-        else if (e.KeyModifiers == KeyModifiers.Control && e.Key == Key.O && _open.IsVisible && !_finder.IsVisible)
-            _ = PickFolderAsync();
         else return;
         e.Handled = true;
     }

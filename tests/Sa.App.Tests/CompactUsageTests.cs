@@ -22,7 +22,7 @@ public class CompactUsageTests
     private static bool Shows(Window w, string text) => w.GetVisualDescendants().OfType<TextBlock>()
         .Any(t => t.IsEffectivelyVisible && t.Text?.Contains(text) == true);
 
-    private static void Browse(FakeScripts scripts, Action<MainWindow, string, FakeOutside> test)
+    private static void Browse(FakeScripts scripts, Action<PanelHost, string, FakeOutside> test)
     {
         using var bench = new Bench();
         string project = FakeProject.Make(bench.Work);
@@ -32,7 +32,7 @@ public class CompactUsageTests
         var outside = new FakeOutside { Bin = new FakeBin(bench.Work) };
         HeadlessUi.Run(() =>
         {
-            var w = new MainWindow(project, scripts, outside);
+            var w = new PanelHost(project, scripts, outside);
             try
             {
                 Assert.True(w.Editor.OpenAsset("assets/portraits/lily/a/06.png"));
@@ -64,19 +64,18 @@ public class CompactUsageTests
             Assert.False(Link("줄 미지정").IsEnabled);
             Click(Link("줄 미지정"));
             Assert.False(Shows(w, "other"));
-            Assert.Empty(outside.Opened);
+            Assert.Empty(outside.Lines);
             Click(Link("s_2"));
-            Assert.Equal(Path.Combine(project, "story", "staging"), Assert.Single(outside.Opened));
-            Assert.Equal("s_2", outside.LastLine);
+            Assert.Equal("s_2", Assert.Single(outside.Lines));
             var stale = Link("s_1");
             FakeProject.AddFile(project, "game/script/changed.yarn");
             Click(stale);
-            Assert.Single(outside.Opened);
+            Assert.Single(outside.Lines);
             Assert.Contains("미확인", w.Editor.StatusText);
             w.Editor.Reload();
             HeadlessUi.Pump(w.Editor.Matching);
             Click(stale);
-            Assert.Single(outside.Opened);
+            Assert.Single(outside.Lines);
         });
     }
 
@@ -93,7 +92,7 @@ public class CompactUsageTests
             Click(Buttons(w).Single(b => b.Name == "RetryUsage"));
             HeadlessUi.Pump(w.Editor.Matching);
             Assert.True(Shows(w, "사용처 없음"));
-            Assert.Empty(outside.Opened);
+            Assert.Empty(outside.Lines);
         });
     }
 
@@ -116,7 +115,7 @@ public class CompactUsageTests
             Assert.False(Shows(w, "사용처 없음"));
             Assert.Empty(outside.Bin!.Trashed);
             Assert.True(File.Exists(Path.Combine(project,"assets/portraits/lily/a/06.png")));
-            Assert.Empty(outside.Opened);
+            Assert.Empty(outside.Lines);
         });
     }
 
@@ -130,6 +129,6 @@ public class CompactUsageTests
             string file = FakeProject.AddExpression(FakeProject.Make(other.Work),"lily","b","06");
             Assert.False(w.Editor.OpenAsset(file));
             Assert.Equal(Path.GetFullPath("assets/portraits/lily/a/06.png", project), w.Editor.SelectedFile);
-            Assert.Empty(outside.Opened);
+            Assert.Empty(outside.Lines);
         });
 }

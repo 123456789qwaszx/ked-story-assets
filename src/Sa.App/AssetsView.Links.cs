@@ -61,11 +61,11 @@ public sealed partial class AssetsView
                         SetStatus("사용처 미확인 · 파일이 변경되었습니다. 새로 고침 후 다시 확인하세요.");
                         return;
                     }
-                    OpenScene(use.Scene!, use.Line!);
+                    LocateLine?.Invoke(use.Line!);
                 });
                 link.Content = new TextBlock { Text = label, TextWrapping = Avalonia.Media.TextWrapping.Wrap };
                 Avalonia.Automation.AutomationProperties.SetName(link, label);
-                link.IsEnabled = located;
+                link.IsEnabled = located && LocateLine != null;
                 link.HorizontalAlignment = HorizontalAlignment.Stretch;
                 link.HorizontalContentAlignment = HorizontalAlignment.Left;
                 ToolTip.SetTip(link, use.Where);
@@ -77,32 +77,7 @@ public sealed partial class AssetsView
         Append();
         var scroll = Scroll(rows);
         scroll.MaxHeight = inPreview ? 96 : 155;
-        string action = LocateLine == null ? "Story Tools에서 열기" : "완본에서 사용처 열기";
+        string action = LocateLine == null ? "사용처" : "완본에서 사용처 열기";
         return Below(Hint($"{note}{uses.Count}곳 · {action}"), scroll);
-    }
-
-    private void OpenScene(string scene, string line)
-    {
-        if (_disposed || _library is null) return;
-        if (_matching || !CurrentSnapshot())
-        {
-            SetStatus("사용처 미확인 · 새로 고침 후 다시 확인하세요.");
-            return;
-        }
-        if (LocateLine != null)
-        {
-            LocateLine(line);
-            return;
-        }
-        string story = Path.Combine(_library.Project, AssetProject.StoryFolder);
-        string folder = Path.Combine(story, AssetProject.StagingFolder);
-        if (!Directory.Exists(folder) || new DirectoryInfo(story).Attributes.HasFlag(FileAttributes.ReparsePoint)
-            || new DirectoryInfo(folder).Attributes.HasFlag(FileAttributes.ReparsePoint))
-        {
-            SetStatus("story/staging/ 연출 폴더가 없습니다.");
-            return;
-        }
-
-        SetStatus(_outside.OpenStoryTools(folder, line) is { } problem ? problem : $"Story Tools로 전송 · {scene} — 줄 {line}");
     }
 }

@@ -44,21 +44,12 @@ public sealed partial class OriginWindowTests
         FakeBin bin = new(bench.Work);
         HeadlessUi.Run(() =>
         {
-            var w = new MainWindow(project, FakeScripts.None, new FakeOutside { Bin = bin });
+            var w = new PanelHost(project, FakeScripts.None, new FakeOutside { Bin = bin });
             w.Show();
             HeadlessUi.Pump(w.Editor.Matching);
             try
             {
-                var session = Ked.Workspace.WorkspaceWire.NewId();
-                w.ConnectWorkspace(session,project);
-                var wire = new Ked.Workspace.WorkspaceWire(session,"assets",project);
-                void Focus()
-                {
-                    var task = wire.Send(wire.Create("focus"));
-                    HeadlessUi.Pump(task);
-                    Assert.Equal("completed",task.GetAwaiter().GetResult()?.Result);
-                }
-                Focus();
+                w.Editor.Focus();
                 Assert.True(w.Editor.OpenAsset("assets/backgrounds/field.png"));
                 Text(w);
                 Pick(w, "CompactReplace", Source(bench.Work,"Field.png",FakePng.Make(400,250)));
@@ -70,7 +61,7 @@ public sealed partial class OriginWindowTests
                 Text(w);
                 Pick(w, "CompactReplace", Source(bench.Work,"02.png",FakePng.Make(270,540)));
                 Accept(w);
-                Focus();
+                w.Editor.Focus();
                 Assert.EndsWith("02.png", w.Editor.SelectedFile);
                 Assert.Equal(2,bin.Trashed.Count);
                 Assert.Contains("작가",new AssetOrigin(project).Inspect(bin.Trashed.Last()).Source?.Creator);

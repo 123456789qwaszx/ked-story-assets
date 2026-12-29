@@ -1,7 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
-using Avalonia.Platform.Storage;
 using Sa.Core;
 
 namespace Sa.App;
@@ -10,8 +9,6 @@ public sealed partial class AssetsView : UserControl, IDisposable
 {
     private static readonly IBrush WrongBrush = SilverStyle.Brush("#B83B2C");
     private static readonly IBrush LookBrush = SilverStyle.Brush("#925800");
-    private readonly Button _open = ActionButton("프로젝트 열기…");
-    private readonly TextBlock _welcome = Hint("작품 폴더를 선택하세요.");
     private readonly ContentControl _body = new();
     private readonly IScriptQuery _scripts;
     private readonly IOutside _outside;
@@ -23,39 +20,30 @@ public sealed partial class AssetsView : UserControl, IDisposable
     private bool _matching;
     private int _matchGeneration;
     internal Task Matching { get; private set; } = Task.CompletedTask;
-    internal string Title { get; private set; } = "Story Assets";
-    internal event Action<string>? TitleChanged;
     internal string StatusText { get; private set; } = "";
     internal string? SelectedFile => _browser?.SelectedTarget?.Path;
     protected override Type StyleKeyOverride => typeof(UserControl);
 
-    internal AssetsView(string? startPath, IScriptQuery scripts, IOutside? outside = null)
+    private AssetsView(string startPath, IScriptQuery scripts, IOutside? outside = null)
     {
         _scripts = scripts;
-        _outside = outside ?? new DesktopOutside(scripts as StScriptQuery ?? new StScriptQuery());
+        _outside = outside ?? new DesktopOutside();
         var styles = new Uri("avares://KedStoryAssets/AssetsStyles.axaml");
         Styles.Add(new Avalonia.Markup.Xaml.Styling.StyleInclude(styles) { Source = styles });
         FontFamily = new FontFamily("avares://KedStoryAssets/Fonts#Pretendard");
         FontSize = 13;
         Background = SilverStyle.Shell;
         Focusable = true;
-        _open.Click += async (_, _) => await PickFolderAsync();
-        _body.Content = new StackPanel { Margin = new(12), Spacing = 10,
-            Children = { Caption(Title, 15), _welcome, _open } };
         var root = new Grid { Children = { _body, _finder, _sheet } };
         root.SetValue(Avalonia.Controls.Documents.TextElement.ForegroundProperty, SilverStyle.Text);
         Content = new ThemeVariantScope { RequestedThemeVariant = Avalonia.Styling.ThemeVariant.Light, Child = root };
         _soundTimer.Tick += (_, _) => Listen(p => p.Tick());
-        if (startPath != null) OpenProject(startPath);
+        OpenProject(startPath);
     }
 
     internal void OpenProject(string path)
     {
-        if (AssetProject.Find(path) is not { } project)
-        {
-            SetStatus($"유효한 ked-project/2 작품 폴더를 선택하세요. {path}");
-            return;
-        }
+        var project = AssetProject.Find(path) ?? throw new InvalidDataException("작품 폴더를 확인하세요.");
         if (_library?.Project != project)
         {
             _browser = new AssetBrowser(this);
@@ -84,8 +72,6 @@ public sealed partial class AssetsView : UserControl, IDisposable
         _match = null;
         _usage = null;
         _matching = true;
-        Title = $"Story Assets — {_library.Name}";
-        TitleChanged?.Invoke(Title);
         StatusText = "";
         _browser!.Enter(_library, select);
         if (action != null) SetStatus(action);
@@ -120,22 +106,10 @@ public sealed partial class AssetsView : UserControl, IDisposable
         _browser?.MatchFinished();
     }
 
-    private async Task PickFolderAsync()
-    {
-        if (!_open.IsVisible || _owner is not { } owner) return;
-        var folders = await owner.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
-        {
-            Title = "작품 폴더 선택", AllowMultiple = false
-        });
-        if (_owner == owner && folders.Count > 0 && folders[0].TryGetLocalPath() is { } path)
-            OpenProject(path);
-    }
-
     private void SetStatus(string text)
     {
         StatusText = text;
-        if (_browser == null) _welcome.Text = text;
-        else _browser.Message(text);
+        _browser?.Message(text);
     }
 
     private static TextBlock Hint(string text) => new()

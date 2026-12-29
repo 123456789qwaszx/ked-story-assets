@@ -106,7 +106,7 @@ public sealed class R03Tests
             var outside = new FakeOutside { Bin = new FakeBin(bench.Work) };
             HeadlessUi.Run(() =>
             {
-                var w = new MainWindow(root, query, outside);
+                var w = new PanelHost(root, query, outside);
                 w.Show();
                 try
                 {
@@ -120,8 +120,7 @@ public sealed class R03Tests
                     var link = w.GetVisualDescendants().OfType<Button>().First(b => (b.Content as TextBlock)?.Text ==
                         $"{scene} · game/script/{scene}.yarn · {line} · bg_spawn");
                     link.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                    Assert.Equal(stage, Assert.Single(outside.Opened));
-                    Assert.Equal(line, outside.LastLine);
+                    Assert.Equal(line, Assert.Single(outside.Lines));
                     var declaration = Path.Combine(root, "game", "template-assets.json");
                     var previous = File.ReadAllText(declaration);
                     File.Delete(declaration);
@@ -134,10 +133,10 @@ public sealed class R03Tests
                 finally { w.Close(); }
             });
             HeadlessUi.Run(() => VerifyEditorLine(Path.Combine(bench.Work, "settings.json"),
-                outside.Opened[0], outside.LastLine!));
+                stage, outside.Lines.Single()));
         }
 
-        static void AssertIncomplete(MainWindow w, FakeOutside outside)
+        static void AssertIncomplete(PanelHost w, FakeOutside outside)
         {
             var uses = w.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "CompactUses");
             if (uses.Content as string == "사용처") uses.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
@@ -154,7 +153,7 @@ public sealed class R03Tests
             HeadlessUi.Run(() =>
             {
                 var outside = new FakeOutside { Bin = new FakeBin(bench.Work) };
-                var w = new MainWindow(root, new FakeScripts(rejected), outside);
+                var w = new PanelHost(root, new FakeScripts(rejected), outside);
                 w.Show();
                 try
                 {

@@ -1,50 +1,12 @@
-using System.Diagnostics;
-
 namespace Sa.Core;
 
 public interface IOutside
 {
-    string? OpenStoryTools(string path, string? line = null);
     string? Trash(string path);
 }
 
-public sealed class DesktopOutside(StScriptQuery st) : IOutside
+public sealed class DesktopOutside : IOutside
 {
-    // Story Tools의 화면 실행 파일 — Windows의 것이 먼저다(st와 한 폴더).
-    private static readonly string[] StoryToolsNames = ["St.App.exe", "St.App"];
-
-    public string? OpenStoryTools(string path, string? line = null)
-    {
-        if (st.FindSt(out string why) is not { } executable)
-        {
-            return $"Story Tools를 찾지 못했다 — {why}";
-        }
-
-        string folder = Path.GetDirectoryName(executable) ?? string.Empty;
-
-        if (StoryToolsNames.Select(name => Path.Combine(folder, name)).FirstOrDefault(File.Exists) is not { } app)
-        {
-            return $"Story Tools를 찾지 못했다 — st 곁에 {StoryToolsNames[0]}이 없다({folder})";
-        }
-
-        try
-        {
-            ProcessStartInfo info = new(app) { UseShellExecute = false, WorkingDirectory = folder };
-            info.ArgumentList.Add(path);
-            if (!string.IsNullOrEmpty(line))
-            {
-                info.ArgumentList.Add("--line");
-                info.ArgumentList.Add(line);
-            }
-            using Process? process = Process.Start(info);
-            return process is null ? "Story Tools를 켜지 못했다" : null;
-        }
-        catch (Exception exception) when (exception is InvalidOperationException or System.ComponentModel.Win32Exception or IOException)
-        {
-            return $"Story Tools를 켜지 못했다 — {exception.Message}";
-        }
-    }
-
     public string? Trash(string path)
     {
         if (!OperatingSystem.IsWindows())

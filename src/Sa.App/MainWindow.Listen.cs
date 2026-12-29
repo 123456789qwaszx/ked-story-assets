@@ -9,6 +9,8 @@ public sealed partial class AssetsView
     private AudioPreview? _audio;
     internal Func<WavInfo, IAudioOutput> OpenAudio { get; set; } = format => new WaveOutput(format);
 
+    public void StopPreview() => Listen(player => player.Stop());
+
     private void ReleaseSound()
     {
         _soundTimer.Stop();

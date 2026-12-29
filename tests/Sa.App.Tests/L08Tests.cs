@@ -41,7 +41,7 @@ public sealed class L08Tests
 
         HeadlessUi.Run(() =>
         {
-            var w = new MainWindow(project, query, outside);
+            var w = new PanelHost(project, query, outside);
             w.Show();
             var editor = w.Editor;
             try
@@ -55,8 +55,7 @@ public sealed class L08Tests
                     .Single(b => (b.Content as TextBlock)?.Text?.Contains("demo_001") == true);
                 w.UpdateLayout();
                 Link().RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                Assert.Equal(Path.Combine(project, "story", "staging"), Assert.Single(outside.Opened));
-                Assert.Equal("demo_001", outside.LastLine);
+                    Assert.Equal("demo_001", Assert.Single(outside.Lines));
 
                 void Refresh()
                 {

@@ -10,8 +10,17 @@ internal interface IAudioOutput : IDisposable
 }
 
 /// <summary>화면 타이머가 끝난 블록을 회수한다. 장치로 넘긴 위치와 실제로 끝난 위치를 따로 둔다.</summary>
-internal sealed class AudioPreview(WavPreview source, Func<WavInfo, IAudioOutput> open) : IDisposable
+public sealed class AudioPreview : IDisposable
 {
+    private readonly WavPreview source;
+    private readonly Func<WavInfo, IAudioOutput> open;
+    public AudioPreview(string path) : this(new WavPreview(path), info => new WaveOutput(info)) { }
+    internal AudioPreview(WavPreview source, Func<WavInfo, IAudioOutput> open)
+    {
+        this.source = source;
+        this.open = open;
+    }
+
     private IAudioOutput? _output;
     private long _cursor;
     private int _pending;

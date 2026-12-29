@@ -66,7 +66,7 @@ internal static class HeadlessUi
 public static class TestAppBuilder
 {
     public static AppBuilder BuildAvaloniaApp() => AppBuilder
-        .Configure<App>()
+        .Configure<PanelTestApp>()
         .WithInterFont()
         .UseSkiaIfRendering()
         .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = !RenderShots.Enabled });

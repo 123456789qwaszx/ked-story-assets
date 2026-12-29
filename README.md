@@ -1,12 +1,11 @@
 # Story Assets
 
-Story Assets는 KED 작품의 배경·그림·인물·오디오 파일을 찾고 미리 보는 도구입니다. Workbench 왼쪽 아래의 소재 패널과 독립 창에서 같은 목록을 사용합니다.
+Story Assets는 Workbench 상단 **리소스**에서 사용하는 관리 패널입니다. 하단 **오디오** 목록과 관리 패널에서 같은 WAV 미리듣기 모듈을 사용합니다.
 
 ## 작품 열기와 탐색
 
 Workbench에서는 현재 작품의 소재가 자동으로 열립니다. 완본을 직접 편집하거나 저장·반영하는 동안 소재 추가와 교체가 잠깁니다. 목록과 사용처는 계속 확인할 수 있습니다.
 
-- 독립 창에서 다른 작품을 열려면 **Ctrl+O**로 `ked-project.json`이 있는 제작 프로젝트 루트를 선택합니다. 독립 창의 기본 폭은 320이고 280까지 줄일 수 있습니다.
 - 각 분류에서 이름이나 폴더를 검색합니다. **Enter**는 첫 결과를 선택하고 **Esc**는 검색어를 지웁니다. **전체** 또는 **Ctrl+K**로 모든 분류를 검색합니다.
 - 분류별로 선택한 파일과 검색어, 접은 폴더와 스크롤 위치를 기억합니다. **접기**로 미리보기를 숨기면 목록이 길어집니다.
 - 인물은 인물 키와 의상별로 실제 PNG가 있는 번호만 나열합니다. `character.json`의 공통 이름이 있으면 번호 옆에 표시합니다. 인물 설정 파일은 수정하지 않습니다.
@@ -21,7 +20,7 @@ Workbench에서는 현재 작품의 소재가 자동으로 열립니다. 완본�
 
 ## 사용처
 
-**사용처**에서 현재 파일을 참조한 장면, 파일, 줄 ID와 명령을 확인합니다. 줄 ID가 있는 항목을 누르면 Workbench에서는 완본의 해당 줄로 이동합니다. 독립 창에서는 Story Tools로 해당 줄을 엽니다. 검사하지 못한 대본이 있으면 미확인 상태를 표시합니다. Story Tools 도감의 **Story Assets에서 보기**는 현재 작품에 속한 파일을 목록에서 선택합니다.
+**사용처**에서 현재 파일을 참조한 장면, 파일, 줄 ID와 명령을 확인합니다. 줄 ID를 선택하면 Workbench의 완본에서 해당 줄로 이동합니다. 검사하지 못한 대본이 있으면 미확인 상태를 표시합니다.
 
 ## 출처 확인
 
@@ -43,9 +42,9 @@ Launcher의 `ked-sources/2`를 읽고 최초 기준과 실제 파일을 비교�
     emojis/<이름>.png                        이모지의 그림
     audio/<이름>.wav                         소리 — 대본에는 <이름>만 적는다
   game/emojis.json                           이모지의 움직임(Character Rig가 쓴다)
-  story/staging/                             연출 도구에 전달할 폴더
+  story/staging/                             줄별 연출 원본
   game/template-assets.json                 템플릿 고유 자료 선언. 참조가 없어도 assets 배열 필요
-  game/script/*.yarn                 재생 대본 — Assets가 지문을 확인하고 Story Tools(st)가 사용처를 분석한다
+  game/script/*.yarn                 재생 대본 — Assets가 지문을 확인하고 Workbench가 사용처를 분석한다
 ```
 
 그림은 PNG만, 소리는 WAV만 읽는다(PCM 8 · 16 · 24 · 32비트 · 부동소수 32비트). 이름은 대소문자를 가리지 않는다(이모지의 이름만 가린다).
@@ -56,13 +55,10 @@ Launcher의 `ked-sources/2`를 읽고 최초 기준과 실제 파일을 비교�
 ```bash
 dotnet build KedStoryAssets.sln -c Release
 dotnet test KedStoryAssets.sln -c Release --no-build
-dotnet run --project src/Sa.App -- <프로젝트 폴더>
 ```
 
 화면을 캡처하려면 다음 명령을 사용합니다. `SA_RENDER_DIR=<폴더> dotnet test tests/Sa.App.Tests -c Release`.
 
-## 릴리스
+## 배포
 
-`dev`를 `main`으로 fast-forward하고 `v<판>` 태그를 밀면 워크플로(`.github/workflows/release.yml`)가 시험을 돌리고 Windows용 zip과 `release.json`을 릴리스에 붙인다.
-`release.json`은 런처가 읽는 설명 파일이다(꼴은 `ked-launcher` `docs/SPEC.md` §1) — 저장소 뿌리의 것은 바탕이고, 판 번호 · zip의 이름과 지문은 워크플로가 채운다.
-릴리스 노트를 따로 쓰려면 `docs/releases/v<판>.md`를 둔다.
+`Sa.Core.dll`과 `KedStoryAssets.dll`은 Workbench에 포함됩니다. 패널을 변경하면 Workbench의 라이브러리와 해시를 함께 갱신하고 통합 테스트를 실행합니다.

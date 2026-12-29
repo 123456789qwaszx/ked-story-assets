@@ -16,10 +16,10 @@ namespace Sa.App.Tests;
 
 public sealed partial class OriginWindowTests
 {
-    private static T Visible<T>(MainWindow w, string name) where T : Control =>
+    private static T Visible<T>(PanelHost w, string name) where T : Control =>
         w.GetVisualDescendants().OfType<T>().Single(c => c.IsEffectivelyVisible && c.Name == name);
 
-    private static void Click(MainWindow w, string name)
+    private static void Click(PanelHost w, string name)
     {
         var button = Visible<Button>(w, name);
         Assert.True(button.IsEffectivelyEnabled, name);
@@ -27,7 +27,7 @@ public sealed partial class OriginWindowTests
         Text(w);
     }
 
-    private static void Drop(MainWindow w, string name, params string[] names)
+    private static void Drop(PanelHost w, string name, params string[] names)
     {
         var area = name == "SelectedRow"
             ? Visible<ListBox>(w, "CompactList").GetVisualDescendants().OfType<TextBlock>().Single(t => t.Text == "night.png")
@@ -45,7 +45,7 @@ public sealed partial class OriginWindowTests
         Text(w);
     }
 
-    private static void Pick(MainWindow w, string button, string? file)
+    private static void Pick(PanelHost w, string button, string? file)
     {
         bool asked = false;
         w.Editor.IntakePicker = options =>
@@ -58,7 +58,7 @@ public sealed partial class OriginWindowTests
         Assert.True(asked);
     }
 
-    private static void Accept(MainWindow w)
+    private static void Accept(PanelHost w)
     {
         Click(w, "ConfirmReplacement");
         HeadlessUi.Pump(w.Editor.Matching);

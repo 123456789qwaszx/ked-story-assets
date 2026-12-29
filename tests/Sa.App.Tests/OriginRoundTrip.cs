@@ -9,7 +9,7 @@ namespace Sa.App.Tests;
 
 public sealed partial class OriginWindowTests
 {
-    private static Bitmap CompactImage(MainWindow w) => Assert.IsAssignableFrom<Bitmap>(
+    private static Bitmap CompactImage(PanelHost w) => Assert.IsAssignableFrom<Bitmap>(
         w.GetVisualDescendants().OfType<Image>().Single(i => i.IsEffectivelyVisible && i.Width == 224).Source);
 
     private static byte[] Encode(Bitmap bitmap)

@@ -175,7 +175,6 @@ public sealed class FakeBin(string work)
     private sealed class BinOnly(FakeBin bin) : IOutside
     {
 
-        public string? OpenStoryTools(string path, string? line = null) => "쓰지 않는다";
 
         public string? Trash(string path) => bin.Trash(path);
     }

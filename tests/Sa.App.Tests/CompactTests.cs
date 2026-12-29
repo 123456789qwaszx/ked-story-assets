@@ -28,7 +28,7 @@ public sealed class CompactTests
         Update(w);
     }
 
-    private static void Browse(Action<MainWindow,string,FakeOutside> test)
+    private static void Browse(Action<PanelHost,string,FakeOutside> test)
     {
         using var bench = new Bench();
         string project = FakeProject.Make(bench.Work);
@@ -42,7 +42,7 @@ public sealed class CompactTests
         var outside = new FakeOutside();
         HeadlessUi.Run(() =>
         {
-            var w = new MainWindow(project, FakeScripts.None, outside);
+            var w = new PanelHost(project, FakeScripts.None, outside);
             w.Show();
             try
             {
@@ -98,7 +98,7 @@ public sealed class CompactTests
         Assert.Same(list, Visible<ListBox>(w, "CompactList"));
         Assert.EndsWith("밤.png", w.Editor.SelectedFile);
         Assert.Equal("시장/밤", search.Text);
-        Assert.Empty(outside.Opened);
+        Assert.Empty(outside.Lines);
         Assert.Equal(before.Keys.Order(), files());
         foreach (var (path, bytes) in before) Assert.Equal(bytes, File.ReadAllBytes(path));
     });
@@ -149,7 +149,7 @@ public sealed class CompactTests
             Assert.Empty(devices);
             Click(w, "CompactPlay");
             Assert.False(Assert.Single(devices).Closed);
-            w.Editor.StopWorkspacePreview();
+            w.Editor.StopPreview();
             Assert.True(devices[0].Closed);
             devices.Clear();
             Click(w, "CompactPlay");
@@ -222,7 +222,7 @@ public sealed class CompactTests
         FakeProject.AddPicture(project, "backgrounds", "room");
         HeadlessUi.Run(() =>
         {
-            var w = new MainWindow(null, FakeScripts.None);
+            var w = new PanelHost(project, FakeScripts.None);
             w.Show();
             try
             {

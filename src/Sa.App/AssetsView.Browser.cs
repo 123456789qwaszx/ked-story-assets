@@ -77,7 +77,6 @@ public sealed partial class AssetsView
             var reload = ActionButton("새로 고침", () => view.Reload());
             reload.Name = "Reload";
             var title = Caption("Story Assets", 15);
-            if (view._open.IsVisible) ToolTip.SetTip(title, "다른 작품 열기 (Ctrl+O)");
             var find = ActionButton("전체", view.ShowFinder);
             ToolTip.SetTip(find, "통합 검색 (Ctrl+K)");
             var add = ActionButton("추가…", async () =>
