@@ -17,6 +17,48 @@ public sealed class PreviewTests
     }
 
     [Fact]
+    public void SeekVolumeAndLoopRespectConsumedFramesAndPause()
+    {
+        using Bench bench = new();
+        var wave = FakeWav.Make(frames: 310, sampleRate: 1000);
+        for (int i = 0; i < 310; i++)
+            System.Buffers.Binary.BinaryPrimitives.WriteInt16LittleEndian(wave.AsSpan(wave.Length - 620 + i * 2), (short)(i * 4));
+        string file = FakeProject.AddSound(FakeProject.Make(bench.Work), "move", wave);
+        Output device = new();
+        using var player = new AudioPreview(new WavPreview(file), _ => device = new Output());
+        Assert.Equal(.31, player.Duration);
+        player.Volume = .5;
+        player.Toggle();
+        Assert.Equal(0, player.Position);
+        device.Finished = 2;
+        player.Tick();
+        Assert.Equal(.1, player.Position);
+        var first = device;
+        player.Seek(.2);
+        Assert.True(first.Disposed);
+        Assert.True(player.Playing);
+        Assert.Equal(400, device.Blocks[0][0]);
+        player.Toggle();
+        player.Seek(.26);
+        Assert.True(device.Disposed);
+        Assert.False(player.Playing);
+        player.Repeat = true;
+        player.Volume = 2;
+        player.Toggle();
+        Assert.Equal(1040, device.Blocks[0][0]);
+        Assert.Equal(0, device.Blocks[1][0]);
+        device.Finished = 2;
+        player.Volume = 0;
+        player.Tick();
+        Assert.Equal(.05, player.Position);
+        Assert.All(device.Blocks[^1], sample => Assert.Equal(0, sample));
+        player.Stop();
+        Assert.True(device.Disposed);
+        Assert.Equal(0, player.Position);
+        Assert.Equal(wave, File.ReadAllBytes(file));
+    }
+
+    [Fact]
     public void 재생_일시정지_다시재생_종료()
     {
         using Bench bench = new();
