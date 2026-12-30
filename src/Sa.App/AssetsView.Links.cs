@@ -61,11 +61,16 @@ public sealed partial class AssetsView
                         SetStatus("사용처 미확인 · 파일이 변경되었습니다. 새로 고침 후 다시 확인하세요.");
                         return;
                     }
+                    if (_browser == null)
+                    {
+                        if (_intake != null) return;
+                        CloseSheet();
+                    }
                     LocateLine?.Invoke(use.Line!);
                 });
                 link.Content = new TextBlock { Text = label, TextWrapping = Avalonia.Media.TextWrapping.Wrap };
                 Avalonia.Automation.AutomationProperties.SetName(link, label);
-                link.IsEnabled = located && LocateLine != null;
+                link.IsEnabled = located && LocateLine != null && (_browser != null || _intake == null);
                 link.HorizontalAlignment = HorizontalAlignment.Stretch;
                 link.HorizontalContentAlignment = HorizontalAlignment.Left;
                 ToolTip.SetTip(link, use.Where);

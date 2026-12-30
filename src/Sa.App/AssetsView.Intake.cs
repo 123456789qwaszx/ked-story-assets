@@ -35,8 +35,7 @@ public sealed partial class AssetsView
 
     private void ConfirmIntake()
     {
-        if (_disposed || _intake is not { PlaceCount: > 0 } plan || _library?.Project != plan.Target.Project ||
-            _browser is not { } browser) return;
+        if (_disposed || _intake is not { PlaceCount: > 0 } plan || _library?.Project != plan.Target.Project) return;
         var replacement = _replacement;
         if (replacement != null && (!CanReplace(replacement.Path) || SelectedFile != replacement.Path))
         {
@@ -54,6 +53,11 @@ public sealed partial class AssetsView
         if (replacement != null) ReleaseSound();
         var result = AssetIntake.Apply(plan, _outside);
         CloseSheet();
+        if (_browser is not { } browser)
+        {
+            FinishShelfIntake(plan, result, replacement != null);
+            return;
+        }
         if (replacement != null)
         {
             browser.RevealPreview();

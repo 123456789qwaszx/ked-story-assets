@@ -17,7 +17,7 @@ public sealed partial class AssetsView
     private AssetTarget? SelectedReplacement()
     {
         if (_library == null || _disposed || _sheet.IsVisible || _finder.IsVisible) return null;
-        return _browser?.SelectedTarget;
+        return _browser?.SelectedTarget ?? _shelfTarget;
     }
 
     private static bool CanReplace(string file)

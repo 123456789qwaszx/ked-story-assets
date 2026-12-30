@@ -12,7 +12,7 @@ public sealed partial class AssetsView : UserControl, IDisposable
     private readonly ContentControl _body = new();
     private readonly IScriptQuery _scripts;
     private readonly IOutside _outside;
-    private readonly AssetBrowser _browser;
+    private readonly AssetBrowser? _browser;
     private AssetLibrary? _library;
     private string _stamp = "";
     private ScriptMatch? _match;
@@ -21,10 +21,10 @@ public sealed partial class AssetsView : UserControl, IDisposable
     private int _matchGeneration;
     internal Task Matching { get; private set; } = Task.CompletedTask;
     internal string StatusText { get; private set; } = "";
-    internal string? SelectedFile => _browser?.SelectedTarget?.Path;
+    internal string? SelectedFile => (_browser?.SelectedTarget ?? _shelfTarget)?.Path;
     protected override Type StyleKeyOverride => typeof(UserControl);
 
-    private AssetsView(string startPath, IScriptQuery scripts, IOutside? outside = null)
+    private AssetsView(string startPath, IScriptQuery scripts, IOutside? outside = null, bool shelf = false)
     {
         _scripts = scripts;
         _outside = outside ?? new DesktopOutside();
@@ -39,8 +39,18 @@ public sealed partial class AssetsView : UserControl, IDisposable
         Content = new ThemeVariantScope { RequestedThemeVariant = Avalonia.Styling.ThemeVariant.Light, Child = root };
         _soundTimer.Tick += (_, _) => Listen(p => p.Tick());
         var project = AssetProject.Find(startPath) ?? throw new InvalidDataException("작품 폴더를 확인하세요.");
-        _browser = new AssetBrowser(this);
-        _body.Content = _browser.Root;
+        if (shelf)
+        {
+            Background = Brushes.Transparent;
+            _body.IsVisible = IsVisible = false;
+            _sheet.PropertyChanged += OverlayChanged;
+            _finder.PropertyChanged += OverlayChanged;
+        }
+        else
+        {
+            _browser = new AssetBrowser(this);
+            _body.Content = _browser.Root;
+        }
         Load(project);
     }
 
@@ -51,7 +61,7 @@ public sealed partial class AssetsView : UserControl, IDisposable
 
     private void ReloadIfChanged()
     {
-        if (!_sheet.IsVisible && _library != null && AssetLibrary.StampOf(_library.Project) != _stamp)
+        if (!HasPendingAction && _library != null && AssetLibrary.StampOf(_library.Project) != _stamp)
             Reload();
     }
 
@@ -65,7 +75,8 @@ public sealed partial class AssetsView : UserControl, IDisposable
         _usage = null;
         _matching = true;
         StatusText = "";
-        _browser.Enter(_library, select);
+        _shelfTarget = null;
+        _browser?.Enter(_library, select);
         if (action != null) SetStatus(action);
         else if (_library.Problems.Count > 0) SetStatus(string.Join(" · ", _library.Problems));
         Matching = MatchAsync(project, ++_matchGeneration);
@@ -102,6 +113,7 @@ public sealed partial class AssetsView : UserControl, IDisposable
     {
         StatusText = text;
         _browser?.Message(text);
+        ShelfMessage?.Invoke(text);
     }
 
     private static TextBlock Hint(string text) => new()

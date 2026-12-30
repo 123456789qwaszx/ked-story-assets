@@ -301,6 +301,9 @@ public sealed partial class AssetsView
             return i < 0 ? "" : path[..i];
         }
 
+        public static AssetTarget? FindTarget(AssetLibrary library, string file) =>
+            Entries(library).FirstOrDefault(entry => entry.File == file)?.Target;
+
         private static IEnumerable<Entry> Entries(AssetLibrary library)
         {
             foreach (var (category, pictures, kind) in new[] { ("배경", library.Backgrounds, (UseKind?)UseKind.Background),
@@ -457,17 +460,7 @@ public sealed partial class AssetsView
         {
             _retry.IsVisible = true;
             ToolTip.SetTip(_retry, string.Join("\n", result.Failed.Select(f => $"{f.Item.SourceName} · {f.Why}")));
-            _retryFailed = () =>
-            {
-                if (_view._browser != this || _view._library is not { } library || _view._sheet.IsVisible) return;
-                var current = AssetLibrary.Read(library.Project);
-                var target = kind == IntakeKind.Sound ? IntakeTarget.Sounds(current) : IntakeTarget.Pictures(current, kind);
-                var plan = AssetIntake.Plan(target, result.Failed.Select(f => f.Item.Source));
-                var errors = result.Failed.ToDictionary(f => f.Item.Source);
-                for (int i = 0; i < plan.Sources.Count; i++)
-                    plan = plan.WithName(i, errors[plan.Sources[i]].Item.Name);
-                _view.ShowIntake(plan, errors.ToDictionary(e => e.Key, e => e.Value.Why));
-            };
+            _retryFailed = () => _view.RetryIntake(kind, result);
         }
 
         public void Message(string text)

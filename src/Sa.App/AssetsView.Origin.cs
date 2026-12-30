@@ -53,7 +53,7 @@ public sealed partial class AssetsView
             if (token.IsCancellationRequested || _origins != index) return;
             if (!replacing && file.EndsWith(".png", StringComparison.OrdinalIgnoreCase))
                 Thumbnails.Verify(file, result.Selected.Sha256);
-            label.Text = OriginText(result, !replacing);
+            label.Text = OriginText(result, !replacing && _browser != null);
             ToolTip.SetTip(label, OriginText(result, false) + ((result.Problem ?? result.Selected.Problem) is { } why
                 ? "\n" + why : ""));
         }

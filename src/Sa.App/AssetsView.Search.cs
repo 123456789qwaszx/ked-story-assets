@@ -12,7 +12,12 @@ public sealed partial class AssetsView
 
     private void OnSearchKey(object? sender, KeyEventArgs e)
     {
-        if (_sheet.IsVisible || _disposed || !IsKeyboardFocusWithin) return;
+        if (_disposed || !IsKeyboardFocusWithin) return;
+        if (_sheet.IsVisible)
+        {
+            if (_browser == null && e.Key == Key.Escape) { CloseSheet(); e.Handled = true; }
+            return;
+        }
         if (_finder.IsVisible && e.Key == Key.Escape) HideFinder();
         else if (e.KeyModifiers == KeyModifiers.Control && e.Key == Key.K && _library != null) ShowFinder();
         else return;
@@ -61,7 +66,8 @@ public sealed partial class AssetsView
         {
             if (!_finder.IsVisible || _library != lib || results.SelectedItem is not Hit hit) return;
             HideFinder();
-            OpenAsset(hit.File);
+            if (_browser != null) OpenAsset(hit.File);
+            else ShelfSelected?.Invoke(hit.File);
         }
         query.TextChanging += (_, _) => Refresh();
         results.DoubleTapped += (_, _) => Go();

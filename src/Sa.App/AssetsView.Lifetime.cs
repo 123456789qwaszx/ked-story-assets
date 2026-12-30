@@ -21,8 +21,11 @@ public sealed partial class AssetsView
             _browser?.UpdateIntake();
         }
     }
-    public bool HasPendingAction => _sheet.IsVisible;
-    public void RefreshProject() => Reload();
+    public bool HasPendingAction => _sheet.IsVisible || (_browser == null && (_finder.IsVisible || _pickingShelf || _pickingReplacement));
+    public void RefreshProject()
+    {
+        if (_browser != null || !HasPendingAction) Reload();
+    }
 
     // Studio는 현재 프로젝트에 고정한다. 프로젝트 전환은 호스트만 맡는다.
     public static AssetsView ForProject(string project, IScriptQuery scripts, IOutside? outside = null)
